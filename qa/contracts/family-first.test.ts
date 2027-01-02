@@ -19,12 +19,12 @@ test("existing family child creation allows optional class",()=>{
   assert.equal(createFamilyChildInput.safeParse({displayName:""}).success,false);
 });
 test("staff provisioning validates teacher/admin accounts and strong passwords",()=>{
-  const staff={role:"teacher",displayName:"Sara",email:"sara@example.com",password:"Abc1!x",workPhone:null};
+  const staff={role:"teacher",displayName:"Sara",email:"sara@example.com",password:"Abc1!xxx",workPhone:null};
   assert.equal(directStaffAccountInput.safeParse(staff).success,true);
   assert.equal(directStaffAccountInput.safeParse({...staff,role:"admin"}).success,true);
   assert.equal(directStaffAccountInput.safeParse({...staff,role:"office"}).success,false);
   assert.equal(directStaffAccountInput.safeParse({...staff,password:"123"}).success,false);
-  for (const password of ["Ab1!x", "abc1!x", "ABC1!X", "Abcd!x", "Abcd12"]) {
+  for (const password of ["Abc1!xx", "abc1!xxx", "ABC1!XXX", "Abcd!xxx", "Abcd1234"]) {
     assert.equal(directStaffAccountInput.safeParse({...staff,password}).success,false);
   }
 });

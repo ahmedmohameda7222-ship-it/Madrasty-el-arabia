@@ -36,21 +36,12 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
 
     await page.goto("/de/school/home");
     const main = page.locator("#school-content");
-    const openChild = main.getByRole("link", { name: "Kind öffnen", exact: true });
-    await expect(openChild).toBeVisible({ timeout: 15_000 });
+    const openChild = page.locator('.school-nav a[href*="/school/children"]');
+    await expect(main.locator("[data-parent-home-identity]")).toBeVisible({ timeout: 15_000 });
+    await expect(openChild).toHaveAttribute("href",/child=[a-f0-9-]+$/);
     const id = new URL(await openChild.getAttribute("href") ?? "", localOrigin).searchParams.get("child");
     expect(id).toBeTruthy();
-    const shortcuts=main.locator("[data-guardian-home-actions]");
-    await expect(shortcuts.getByRole("link",{name:"Abwesenheit entschuldigen",exact:true})).toHaveAttribute("href",`/de/school/children/${id}/excuse?returnChild=${id}&from=home`);
-    await expect(shortcuts.getByRole("link",{name:"Finanzen",exact:true})).toHaveAttribute("href",`/de/school/more/finance-reports?returnChild=${id}&student=${id}&from=home`);
-    await expect(shortcuts.getByRole("link")).toHaveCount(4);
-    await shortcuts.getByRole("link",{name:"Finanzen",exact:true}).click();
-    await expect(page).toHaveURL(url=>url.pathname.endsWith("/finance-reports")&&url.searchParams.get("student")===id);
-    const backHome=page.locator('a.more-back-link[href="/de/school/home"]:visible').first();
-    await expect(backHome).toBeVisible({timeout:15000});
-    await backHome.click();
-    await expect(page).toHaveURL(url=>url.pathname==="/de/school/home");
-    await expect(openChild).toHaveAttribute("href",`/de/school/children?child=${id}`);
+    await expect(main.locator("[data-guardian-home-actions]")).toHaveCount(0);
     const greeting = await main.locator("h1").innerText();
     if (stage === "before" || stage === "after") {
       await page.screenshot({ path: `${directory}/home-long-name-${stage}.png`, animations: "disabled" });
@@ -62,7 +53,10 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
       return current.pathname === "/de/school/children" && current.searchParams.get("child") === id;
     }, { timeout: 20_000 }).toBe(true);
     const actions = main.locator(".guardian-child-panel a");
-    await expect(actions).toHaveCount(13, { timeout: 15_000 });
+    await expect(actions).toHaveCount(10, { timeout: 15_000 });
+    await expect(actions.filter({hasText:"Veranstaltungskalender"})).toHaveCount(0);
+    await expect(actions.filter({hasText:"Bewertete Aktivitäten"})).toHaveCount(0);
+    await expect(page.locator(".school-nav").getByRole("link",{name:"Kalender",exact:true})).toBeVisible();
     if (stage === "before" || stage === "after") {
       await page.screenshot({ path: `${directory}/children-selected-${stage}.png`, animations: "disabled" });
       await actions.last().scrollIntoViewIfNeeded();
@@ -72,22 +66,28 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
     const links = await actions.evaluateAll(nodes => nodes.map(node => (node as HTMLAnchorElement).href));
     const expected = [
       `more/homework?returnChild=${id}&child=${id}`, `children/${id}/excuse?returnChild=${id}`, `more/finance-reports?returnChild=${id}&student=${id}`,
-      ...["timetable", "reports", "exams", "evaluations", "academics", "curriculum"].map(
+      ...["timetable", "exams", "evaluations", "curriculum"].map(
         name => `more/${name}?returnChild=${id}&child=${id}`,
       ),
       `children/${id}/attendance?returnChild=${id}`, `more/enrollment-stops?returnChild=${id}&student=${id}`,
-      `more/news?returnChild=${id}`, `calendar?returnChild=${id}`,
+      `more/news?returnChild=${id}`,
     ];
     expect(links).toEqual(expected.map(path => `${localOrigin}/de/school/${path}`));
     for (const group of ["Schnellzugriff", "Lernfortschritt", "Anwesenheit", "Zahlungen und Teilnahme", "Schule"]) {
       await expect(main.getByRole("heading", { name: group, exact: true })).toBeVisible();
     }
-    stamp("click Lernbericht");
-    await actions.getByText("Lernbericht", { exact: true }).click();
-    await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/reports"&&url.searchParams.get("returnChild")===id&&url.searchParams.get("child")===id,{timeout:performanceProduction?5_000:20_000});
-    await expect(main.getByRole("heading",{name:"Lernbericht",exact:true})).toBeVisible();
+    await actions.filter({hasText:"Finanzen"}).click();
+    await expect(page).toHaveURL(url=>url.pathname.endsWith("/finance-reports")&&url.searchParams.get("student")===id);
+    const backFromFinance=page.locator(".school-header-context").getByRole("link",{name:"Zurück zum Kinderprofil",exact:true});
+    await expect(backFromFinance).toBeVisible();
+    await backFromFinance.click();
+    await expect(page).toHaveURL(url=>url.pathname==="/de/school/children"&&url.searchParams.get("child")===id);
+    await expect(actions.getByText("Lernbericht", {exact:true})).toHaveCount(0);
+    stamp("click Prüfungen");
+    await actions.getByText("Prüfungen", { exact: true }).click();
+    await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/exams"&&url.searchParams.get("returnChild")===id&&url.searchParams.get("child")===id,{timeout:performanceProduction?5_000:20_000});
+    await expect(main.getByRole("heading",{name:"Anstehende Prüfungen",exact:true})).toBeVisible();
     await expect(main.locator(".guardian-inline-scope bdi").first()).toBeVisible();
-    await expect(main.getByRole("combobox",{name:"Schuljahr",exact:true})).toBeVisible();
     const back = page.locator(".school-header-context").getByRole("link", { name: "Zurück zum Kinderprofil", exact: true });
     await expect(back).toBeVisible();
     await expect(back).toHaveAttribute("href",`/de/school/children?child=${id}`);
@@ -98,7 +98,7 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
     await expect(back).toBeVisible();
     await back.click();
     await expect(page).toHaveURL(url=>url.pathname==="/de/school/children"&&url.searchParams.get("child")===id);
-    await expect(actions).toHaveCount(13,{timeout:20_000});
+    await expect(actions).toHaveCount(10,{timeout:20_000});
     // Each direct entry is its own document, independent of the preceding
     // router.replace transition. Verify that the destination actually renders.
     for(const detail of ["attendance","excuse"]){
@@ -119,7 +119,7 @@ test("Parent home keeps the whole identity and the child hub presents all scoped
         await expect(directBack).toBeVisible();
         await directBack.click();
         await expect(direct).toHaveURL(url=>url.pathname==="/de/school/children"&&url.searchParams.get("child")===id,{timeout:20_000});
-        await expect(direct.locator(".guardian-child-panel a")).toHaveCount(13,{timeout:20_000});
+        await expect(direct.locator(".guardian-child-panel a")).toHaveCount(10,{timeout:20_000});
         await expect(direct).toHaveURL(url=>url.pathname==="/de/school/children"&&url.searchParams.get("child")===id);
       }finally{await direct.close();}
     }
@@ -181,7 +181,8 @@ test("Multi-child parent Home shares a single selected identity across Home, Kin
     await expect(hero.locator(".guardian-child-choice")).toHaveCount(2);
     await hero.locator(".guardian-child-choice").filter({hasText:"نور"}).click();
     await expect(hero.locator(".guardian-child-trigger bdi")).toHaveText("نور");
-    await expect(hero.locator("a.hero-action")).toHaveAttribute("href", "/ar/school/children?child="+ids.omar);
+    await expect(hero.locator("a.hero-action")).toHaveCount(0);
+    await expect(page.locator('.school-nav a[href*="/school/children"]')).toHaveAttribute("href", "/ar/school/children?child="+ids.omar);
     await page.reload();
     await expect(hero.locator(".guardian-child-trigger bdi")).toHaveText("نور");
     await page.goto("/ar/school/children");
@@ -205,6 +206,6 @@ test("Multi-child parent Home shares a single selected identity across Home, Kin
     await expect(homework.locator(".guardian-child-trigger bdi")).not.toHaveText("نور");
     await expect(page.locator(".guardian-academic-list").locator(".group-list,[data-async-state=empty]").first()).toBeVisible({timeout:30000});
     await page.goto("/ar/school/home");
-    await expect(hero.locator("a.hero-action")).toHaveAttribute("href", "/ar/school/children?child="+ids.ahmed);
+    await expect(page.locator('.school-nav a[href*="/school/children"]')).toHaveAttribute("href", "/ar/school/children?child="+ids.ahmed);
   }finally{await school.close();}
 });

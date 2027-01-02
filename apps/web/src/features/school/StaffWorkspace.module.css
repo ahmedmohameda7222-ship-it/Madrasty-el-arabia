@@ -103,3 +103,22 @@
 .card:global(.class-teachers-surface) .role{min-block-size:28px;align-items:center}
 .card:global(.class-teachers-surface) :is(.input,.select)[aria-invalid="true"]{border-color:var(--error)}
 .card:global(.class-teachers-surface) .smallButton{white-space:normal;overflow-wrap:anywhere;max-inline-size:100%}
+
+/* Compact personnel directory; isolated from existing provisioning and assignment forms. */
+.directory{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.directoryTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;border-radius:14px;background:var(--inset)}
+.directoryTabs button{border:0;border-radius:10px;background:transparent;color:var(--ink);font:inherit;font-weight:650;min-block-size:48px}
+.directoryTabs button[aria-pressed=true]{background:var(--selected-container);color:var(--on-selected-container)}
+.directoryList{display:grid;gap:12px;min-inline-size:0}
+.directoryList .list{background:var(--card);border:1px solid var(--rule);border-radius:16px;overflow:hidden}
+.directoryList .person{min-block-size:64px;padding:12px 16px}
+.directoryList .person>svg{flex:none;color:var(--muted)}
+.directoryList .list>li+li::before{inset-inline-start:16px}
+.staffAssignments{display:grid;gap:8px}
+.staffAssignments h3,.grantList{margin:0}
+.staffAssignments .person{min-block-size:64px;text-decoration:none}
+.grantList{list-style:none;padding:0;display:grid;gap:8px}
+.grantList li{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.grantList small{color:var(--muted)}
+
+.staffDirectoryRoot{max-inline-size:900px;margin-inline:auto;width:100%}

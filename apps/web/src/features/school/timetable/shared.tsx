@@ -13,7 +13,7 @@ export const timetableWords = {
   ar: {
     title:"الجدول الأسبوعي", previous:"الأسبوع السابق", next:"الأسبوع التالي", date:"الأسبوع الذي يتضمن", today:"هذا الأسبوع",
     canceled:"عطلة أو يوم بدون تدريس", substitute:"مدرس بديل", noLessons:"لا توجد دروس مجدولة في هذا الأسبوع.",
-    selectChild:"اختر طالب", allClasses:"كل الفصول", choose:"اختر", back:"عودة", edit:"تعديل موعد", build:"إعداد الجدول",
+    selectChild:"اختر طالب", allClasses:"كل الفصول", choose:"اختر", back:"عودة", edit:"تعديل موعد", build:"إضافة حصة",
     classroom:"الفصل", teacher:"المدرس", room:"القاعة", rooms:"القاعات", createRoom:"إضافة قاعة", roomCode:"رمز القاعة",
     nameAr:"الاسم بالعربية", nameDe:"الاسم بالألمانية", year:"السنة الدراسية", assignment:"تكليف المادة",
     weekday:"اليوم", start:"بداية الحصة (HH:MM)", end:"نهاية الحصة (HH:MM)", from:"أول يوم في الفترة",
@@ -26,7 +26,7 @@ export const timetableWords = {
   de: {
     title:"Wochenplan", previous:"Vorige Woche", next:"Nächste Woche", date:"Woche mit Datum", today:"Diese Woche",
     canceled:"Ferien oder unterrichtsfrei", substitute:"Vertretung", noLessons:"Für diese Woche sind keine Stunden geplant.",
-    selectChild:"Kind auswählen", allClasses:"Alle Klassen", choose:"Auswählen", back:"Zurück", edit:"Termin bearbeiten", build:"Stundenplan erstellen",
+    selectChild:"Kind auswählen", allClasses:"Alle Klassen", choose:"Auswählen", back:"Zurück", edit:"Termin bearbeiten", build:"Unterricht hinzufügen",
     classroom:"Klasse",teacher:"Lehrkraft",room:"Raum",rooms:"Räume",createRoom:"Raum hinzufügen",roomCode:"Raumcode",
     nameAr:"Name auf Arabisch",nameDe:"Name auf Deutsch",year:"Schuljahr",assignment:"Fachzuordnung",
     weekday:"Wochentag",start:"Beginn (HH:MM)",end:"Ende (HH:MM)",from:"Gültig ab",

@@ -16,17 +16,17 @@ const instrumentStep='Verify the exact authenticated emulator method';
 const uploadStep='Run actions/upload-artifact@v4';
 const widths=[320,390], profiles=['ios','android','web'];
 const webOwners={
-  classNews:{lane:'news-publish-teacher-class',stem:'news-publish-held-retry-teacher-class',role:'teacher-class',stages:['held','rejected','published']},
+  classNews:{lane:'news-publish-teacher-class',stem:'news-publish-held-retry-teacher-class',role:'admin-class',stages:['held','rejected','published']},
   schoolNews:{lane:'news-publish-held-retry',stem:'news-publish-held-retry',role:'admin-school',stages:['held','rejected','published']},
   calendar:{lane:'calendar-event-publish-held-retry',stem:'calendar-event-publish-held-retry',role:'calendar-class',stages:['held','rejected','published']},
   homework:{lane:'homework-create-held-retry',stem:'homework-create-held-retry',stages:['held','rejected','confirmed']},
 };
 const nativeOwners={
-  classNews:{method:optionalNativeJourneys.nativeClassNewsRetry,stem:'teacher-de-news-publish',stages:['held','rejected','confirmed'],
+  classNews:{method:optionalNativeJourneys.nativeClassNewsRetry,stem:'admin-class-de-news-publish',stages:['held','rejected','confirmed'],
     marker:'Verified real class News: one draft, identical explicit retry, one confirmed publication and no duplicate row.'},
   schoolNews:{method:optionalNativeJourneys.nativeSchoolwideNewsRetry,stem:'admin-de-news-publish',stages:['held','rejected','committed-held','confirmed'],
     marker:'Verified signed Admin schoolwide News through provider confirmation held before UI delivery.'},
-  calendar:{method:'nativeCalendarDraftExitAndPublicationPersistAcrossRoles',variant:'publication-retry',stem:'teacher-de-calendar-publish',stages:['held','rejected','retried'],
+  calendar:{method:'nativeCalendarDraftExitAndPublicationPersistAcrossRoles',variant:'publication-retry',stem:'admin-de-calendar-publish',stages:['held','rejected','retried'],
     marker:'Verified one isolated Native Calendar publication rejected before forwarding and one successful authoritative retry.'},
   homework:{method:optionalNativeJourneys.homeworkCreateRetry,stem:'teacher-de-homework-create-retry',stages:['held','rejected','confirmed'],
     marker:'Verified real Native Homework held/rejected/identical retry, one scoped create, no collateral and confirmed after delivery.'},

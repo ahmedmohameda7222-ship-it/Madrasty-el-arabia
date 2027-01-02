@@ -34,6 +34,22 @@ const assignmentTodayField=(tx:Transaction)=>tx`case when p.role <> 'teacher' or
 async function profile(tx: Transaction, id: string, lock = false, includeToday=false) {
   const [row] = await tx`select ${profileFields(tx)}${includeToday?tx`, ${assignmentTodayField(tx)}`:tx``} from app.staff_profile p where id = ${id} ${lock ? tx`for update` : tx``}`;
   if (!row) throw new ApiError("not_found");
+  if(includeToday&&row.assignmentToday?.state==="assigned"){
+    row.currentAssignments=await tx`
+      select t.id,t.class_id as "classId", c.year_id as "yearId",c.code as "classCode",c.name_ar as "classNameAr",c.name_de as "classNameDe",
+        s.name_ar as "subjectNameAr",s.name_de as "subjectNameDe",t.kind,false as cover
+      from app.teaching_assignment t join app.school_class c on c.id=t.class_id
+      left join app.class_subject o on o.id=t.offering_id left join app.subject s on s.id=o.subject_id
+      where t.staff_id=${id} and t.revoked_at is null and t.effective_from<=app.school_today() and app.school_today()<t.effective_until
+      union all
+      select d.id,t.class_id,c.year_id,c.code,c.name_ar,c.name_de,s.name_ar,s.name_de,t.kind,true
+      from app.substitute_assignment d join app.teaching_assignment t on t.id=d.assignment_id join app.school_class c on c.id=t.class_id
+      left join app.class_subject o on o.id=t.offering_id left join app.subject s on s.id=o.subject_id
+      where d.staff_id=${id} and t.revoked_at is null and d.revoked_at is null
+        and t.effective_from<=app.school_today() and app.school_today()<t.effective_until
+        and d.effective_from<=app.school_today() and app.school_today()<d.effective_until
+      order by "classCode",id`;
+  }
   return staffSchema.parse(row);
 }
 
@@ -57,6 +73,10 @@ export function listStaff(ctx: ActorContext, input: z.infer<typeof staffListInpu
       select ${profileFields(tx)}, ${assignmentTodayField(tx)}
       from app.staff_profile p where
         (${input.cursor ?? null}::uuid is null or id > ${input.cursor ?? null}::uuid)
+        and (${input.directoryRole??null}::text is null
+          or (${input.directoryRole??null}::text='teacher' and (p.role='teacher' or coalesce((app.staff_workspace_membership(account_id)->'personas') ? 'teacher',false)))
+          or (${input.directoryRole??null}::text='admin' and (p.role='admin' or coalesce((app.staff_workspace_membership(account_id)->>'wasAdmin')::boolean,false)
+              or coalesce((app.staff_workspace_membership(account_id)->'personas') ? 'admin',false))))
         and (${term} = '' or strpos(lower(display_name || ' ' || coalesce(work_email, '') || ' ' || coalesce(app.staff_workspace_membership(account_id)->>'email', '')), ${term}) > 0)
       order by id limit ${input.limit + 1}`;
     const rows = staffSchema.array().parse(records);

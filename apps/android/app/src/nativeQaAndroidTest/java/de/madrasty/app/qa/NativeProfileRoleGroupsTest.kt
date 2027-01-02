@@ -123,17 +123,17 @@ class NativeProfileRoleGroupsTest {
    shown(search).performTextReplacement(item.getString("query"))
    androidx.test.espresso.Espresso.closeSoftKeyboard();settleIme()
    val rows=hasTestTag("native-student-directory-row")
-   // The independently signed automatic query must settle before explicitly
-   // refreshing it. Waiting only for the search button races the debounce.
+   // The compact directory resolves the debounced authorized query without
+   // a redundant search button.
    compose.waitUntil(25_000){compose.onAllNodes(rows and isEnabled()).fetchSemanticsNodes().size==2}
    exact(rows and hasText(isolate(first.getString("displayName")),substring=false)).assertExists()
    exact(rows and hasText(isolate(second.getString("displayName")),substring=false)).assertExists()
-   tap(action("Suchen"))
+   compose.onNodeWithText("Suchen",substring=false).assertDoesNotExist()
    compose.waitUntil(25_000){compose.onAllNodes(rows and isEnabled()).fetchSemanticsNodes().size==2}
    exact(rows and hasText(isolate(first.getString("displayName")),substring=false)).assertExists()
    tap(exact(rows and hasText(isolate(second.getString("displayName")),substring=false)))
    shown(heading(isolate(second.getString("displayName"))))
-   val academic=shown(heading("Überblick und Einschreibung"))
+   val academic=shown(heading("Schule"))
    val finance=exact(heading("Finanzen und Teilnahme"))
    val monitor=action("Schülerakte")
    val confirmed=read("/school/students/$student").getJSONObject("data")
@@ -147,10 +147,12 @@ class NativeProfileRoleGroupsTest {
    assertTrue(academic.getUnclippedBoundsInRoot().top<monitor.getUnclippedBoundsInRoot().top)
    assertTrue(monitor.getUnclippedBoundsInRoot().top<finance.getUnclippedBoundsInRoot().top)
    capture("admin-grouped-actions")
+   compose.onAllNodesWithTag("native-student-editor").assertCountEquals(0)
+   tap(action("Bearbeiten"))
    val metadataToggle=action("Weitere Schülerdaten (optional)")
    tap(metadataToggle)
    fun metadataField(label:String)=shown(hasText(label,substring=false) and hasSetTextAction())
-   metadataField("Offizielle Schülernummer").assertTextContains(metadata.getString("officialNumber"))
+   shown(hasText("Offizielle Schülernummer",substring=false)).assertTextContains(metadata.getString("officialNumber")).assertIsNotEnabled()
    metadataField("Staatsangehörigkeit").assertTextContains(metadata.getString("nationality"))
    metadataField("Name des Vaters (unbestätigt)").assertTextContains(metadata.getString("rawFatherName"))
    metadataField("Name der Mutter (unbestätigt)").assertTextContains(metadata.getString("rawMotherName"))
@@ -165,6 +167,7 @@ class NativeProfileRoleGroupsTest {
    for(index in 0 until phoneValues.length())phones.assertTextContains(phoneValues.getString(index),substring=true)
    capture("admin-contact-metadata")
    tap(metadataToggle)
+   tap(action("Abbrechen"))
    tap(monitor)
    compose.waitUntil(25_000){nav.page==WorkspacePage.StudentMonitor(item.getString("classId"),student)}
    shown(hasText(isolate(second.getString("displayName")),substring=false))
@@ -184,7 +187,7 @@ class NativeProfileRoleGroupsTest {
    androidx.test.espresso.Espresso.closeSoftKeyboard();settleIme()
    compose.waitUntil(25_000){compose.onAllNodes(rows and isEnabled()).fetchSemanticsNodes().size==1}
    exact(rows and hasText(isolate(second.getString("displayName")),substring=false)).assertExists()
-   tap(action("Suchen"))
+   compose.onNodeWithText("Suchen",substring=false).assertDoesNotExist()
    compose.waitUntil(25_000){compose.onAllNodes(rows and isEnabled()).fetchSemanticsNodes().size==1}
    exact(rows and hasText(isolate(second.getString("displayName")),substring=false)).assertExists()
    signOut()
@@ -216,19 +219,21 @@ class NativeProfileRoleGroupsTest {
    signOut()
    signIn("teacher",Persona.Teacher)
    compose.runOnIdle{nav.open(WorkspacePage.Report(child))}
+   compose.waitUntil(25_000){nav.page==WorkspacePage.Tabs&&nav.tab==SchoolTab.More}
    val report=item.getJSONObject("reportStudent")
-   val identity=shown(heading(isolate(report.getString("displayName"))))
-   shown(hasText(item.getString("childOfficial"),substring=true))
-   val classContext=shown(hasText("Klassen im Bericht:",substring=true))
-   classContext.assertTextContains(item.getString("classCode"),substring=true)
+   val actual=read("/academics/reports/students/$child?from="+item.getString("day")+"&to="+item.getString("day")).getJSONObject("data")
+   assertEquals(report.getString("displayName"),actual.getJSONObject("student").getString("displayName"))
+   assertEquals(item.getString("childOfficial"),actual.getJSONObject("student").getString("officialNumber"))
    denied("/school/students/$child",403)
    denied("/school/monitor/classes/"+item.getString("classId")+"/students/$child",403)
-   capture("teacher-authorized-report")
+   compose.runOnIdle{nav.open(WorkspacePage.Unterricht())}
+   compose.waitUntil(25_000){nav.page==WorkspacePage.Unterricht()}
+   shown(hasText("Unterricht",substring=false) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+   capture("teacher-authorized-unterricht")
    val other=item.getString("other")
    denied("/academics/reports/students/$other?from="+item.getString("day")+"&to="+item.getString("day"),404)
    compose.runOnIdle{nav.replace(WorkspacePage.Report(other))}
-   compose.waitUntil(25_000){compose.onAllNodesWithText("Dieser Inhalt ist für Ihr Konto nicht mehr verfügbar.",substring=true).fetchSemanticsNodes().isNotEmpty()}
-   compose.onNode(heading(isolate(report.getString("displayName")))).assertDoesNotExist()
+   compose.waitUntil(25_000){nav.page==WorkspacePage.Tabs&&nav.tab==SchoolTab.More}
    compose.onNodeWithText("Klassen im Bericht:",substring=true).assertDoesNotExist()
    compose.onNodeWithText("Zahlungspflichtige Person",substring=false).assertDoesNotExist()
   }finally{

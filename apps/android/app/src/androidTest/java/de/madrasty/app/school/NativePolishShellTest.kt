@@ -477,6 +477,7 @@ class NativePolishShellTest {
                                     .put("iban","DE00000000000000000000").put("versionId","8b6c983f-f121-4795-9eb5-aaff7ccb52fd")
                                     .put("effectiveAt",java.time.Instant.now().toString()))
                             }
+                            "/finance/receipt-options" to "GET" -> JSONObject().put("cashEnabled",true)
                             "/finance/bank/preview" to "POST" -> proposal
                             "/finance/bank/step-up" to "POST" -> JSONObject().put("stepUpProof","B".repeat(43)).put("expiresAt",java.time.Instant.now().plusSeconds(600).toString())
                             "/finance/bank" to "PUT" -> {
@@ -492,6 +493,7 @@ class NativePolishShellTest {
                 }
             }
         }
+        compose.onNodeWithText("Bearbeiten", substring = false).performScrollTo().performClick()
         val fields = compose.onAllNodes(hasSetTextAction())
         val review = compose.onNodeWithText("Daten prüfen", substring = false)
         review.performScrollTo()

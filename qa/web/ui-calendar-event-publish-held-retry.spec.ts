@@ -43,7 +43,7 @@ test("UI-T05-04 actual Class Calendar event preserves signed date and audience o
     await page.goto("/de/school/calendar?"+selectedParams);
     await expect(shell).toHaveAttribute("data-platform",adapter);
     await expect(shell).toHaveAttribute("data-persona","admin");
-    await activate(page.getByRole("button",{name:"Neue Veranstaltung",exact:true}));
+    await activate(page.getByRole("button",{name:"Veranstaltung",exact:true}));
     const title="QA Kalendertermin "+randomUUID().slice(0,8),body="Synthetischer Termin für den Veröffentlichungstest.";
     const dayLabel=(value:string)=>new Intl.DateTimeFormat("de-DE",{dateStyle:"medium",timeZone:"UTC",calendar:"gregory"})
       .format(new Date(value+"T12:00:00Z"));
@@ -61,13 +61,13 @@ test("UI-T05-04 actual Class Calendar event preserves signed date and audience o
     await page.getByLabel("Text",{exact:true}).fill(body);
     await activate(page.getByRole("button",{name:"Vorschau",exact:true}));
     const createdResponse=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/events"&&response.request().method()==="POST");
-    await activate(page.getByRole("button",{name:"Speichern",exact:true}));
+    await activate(page.getByRole("button",{name:"Anhang hinzufügen (optional)",exact:true}));
     const created=await createdResponse;
     expect(created.status()).toBe(201);
     const draft=schoolEventEntry.parse((await created.json()).data);
     expect(draft).toMatchObject({kind:"event",state:"draft",audience:{kind:"class",classId:apple.id},
       sourceLocale:"de",copy:{de:{title,body}},timezone:schoolClock.timeZone,timing});
-    const path="/api/v1/events/"+draft.id;
+    const path="/api/v1/events/publish";
     const authoritative=async()=>schoolEventEntry.parse((
       await fixtureApi(school,"/events/"+draft.id,{token:admin,persona:"admin"})
     ).payload.data);
@@ -94,7 +94,7 @@ test("UI-T05-04 actual Class Calendar event preserves signed date and audience o
     let providerStatus:number|undefined;
     await context.route(url=>url.origin===localOrigin&&url.pathname===path,async route=>{
       const request=route.request();
-      if(request.method()!=="PATCH")return route.continue();
+      if(request.method()!=="POST")return route.continue();
       attempts.push({body:request.postData(),key:request.headers()["idempotency-key"]});
       if(attempts.length===1){
         // Release this one real browser request as a transport failure before it reaches
@@ -142,13 +142,13 @@ test("UI-T05-04 actual Class Calendar event preserves signed date and audience o
     const captures:{path:string;sha256:string}[]=[];
     const capture=async(phase:string)=>{
       const path=`qa-artifacts/ui-after/${stem}-${phase}.png`;
-      const image=await preview.screenshot({path,animations:"disabled",timeout:8000});
+      const image=await (phase==="published"?page.locator("[data-events-ready=true]"):preview).screenshot({path,animations:"disabled",timeout:8000});
       captures.push({path,sha256:createHash("sha256").update(image).digest("hex")});
     };
     await activate(publish);
     await expect.poll(()=>attempts.length).toBe(1);
     expect(attempts[0].key).toMatch(/^[A-Za-z0-9._~-]{1,128}$/);
-    expect(JSON.parse(attempts[0].body??"null")).toEqual({revision:draft.revision,action:"publish"});
+    expect(JSON.parse(attempts[0].body??"null")).toEqual({target:{id:draft.id,revision:draft.revision},content:{audience:{kind:"class",classId:apple.id},sourceLocale:"de",copy:{de:{title,body}},timing:{...timing,reminderEnabled:false}}});
     await retain();
     await repeatWhileDisabled();
     expect(await authoritative()).toEqual(initial);
@@ -165,7 +165,7 @@ test("UI-T05-04 actual Class Calendar event preserves signed date and audience o
     await expectScope(0);
     await capture("rejected");
 
-    const realResponse=page.waitForResponse(response=>new URL(response.url()).pathname===path&&response.request().method()==="PATCH");
+    const realResponse=page.waitForResponse(response=>new URL(response.url()).pathname===path&&response.request().method()==="POST");
     await activate(publish);
     await expect.poll(()=>providerStatus).toBe(200);
     expect(attempts).toEqual([attempts[0],attempts[0]]);

@@ -100,12 +100,12 @@ export function FeeLines({locale,lines,currency}:{locale:Locale;lines:FeeLine[];
 }
 
 /** Shared payer/admin invoice row. Partial balances remain separate from the invoice total. */
-export function InvoiceSummaryRow({locale,item,href,staff=false,onOpen}:{locale:Locale;item:z.infer<typeof invoiceSummary>;href:string;staff?:boolean;onOpen?:MouseEventHandler<HTMLAnchorElement>}){
-  const text=billingCopy[locale],outstanding=staff&&item.balanceMinor>0;
+export function InvoiceSummaryRow({locale,item,href,staff=false,showStudent=true,onOpen}:{locale:Locale;item:z.infer<typeof invoiceSummary>;href:string;staff?:boolean;showStudent?:boolean;onOpen?:MouseEventHandler<HTMLAnchorElement>}){
+  const text=billingCopy[locale];
   if(!staff)return <Link className={`${css.recordRow} ${css.payerInvoiceRow}`} href={href} onClick={onOpen} data-invoice-id={item.id}>
     <span className={css.payerInvoiceIdentity}>
-      <strong><bdi>{item.studentName}</bdi></strong>
-      <small><bdi>{financeDate(item.period,locale,"month")}</bdi> · <bdi>{item.invoiceNumber}</bdi></small>
+      <strong><bdi>{showStudent?item.studentName:financeDate(item.period,locale,"month")}</bdi></strong>
+      <small>{showStudent&&<><bdi>{financeDate(item.period,locale,"month")}</bdi> · </>}<bdi>{item.invoiceNumber}</bdi></small>
       <small data-state={item.state}>{text[item.state]}</small>
       {item.balanceMinor>0&&item.state!=="cancelled"&&<small>{text.due} · <bdi>{financeDate(item.dueDate,locale)}</bdi></small>}
     </span>
@@ -114,8 +114,13 @@ export function InvoiceSummaryRow({locale,item,href,staff=false,onOpen}:{locale:
       {item.state==="partial"&&<><small>{text.allocated}: <bdi dir="ltr">{financeAmount(item.allocatedMinor,item.currency,locale)}</bdi></small><small>{text.balance}: <bdi dir="ltr">{financeAmount(item.balanceMinor,item.currency,locale)}</bdi></small></>}
     </span><span className={css.chevron} aria-hidden="true"/>
   </Link>;
-  return <Link className={`${css.recordRow} ${css.invoiceRow}`} href={href} onClick={onOpen} data-invoice-id={item.id}>
-    <span><strong><bdi>{item.studentName}</bdi></strong><small><bdi>{financeDate(item.period,locale,"month")}</bdi> · <bdi>{item.invoiceNumber}</bdi></small>{item.balanceMinor>0&&item.state!=="cancelled"&&<small>{text.due} · <bdi>{financeDate(item.dueDate,locale)}</bdi></small>}</span>
-    <span className={css.recordValue}><small>{outstanding?text.balance:text.total}</small><strong><bdi dir="ltr">{financeAmount(outstanding?item.balanceMinor:item.totalMinor,item.currency,locale)}</bdi></strong><small data-state={item.state}>{text[item.state]}</small>{item.state==="partial"&&<><small>{text.total}: <bdi dir="ltr">{financeAmount(item.totalMinor,item.currency,locale)}</bdi></small><small>{text.allocated}: <bdi dir="ltr">{financeAmount(item.allocatedMinor,item.currency,locale)}</bdi></small></>}</span><span className={css.chevron} aria-hidden="true"/>
+  return <Link className={`${css.recordRow} ${css.adminInvoiceRow}`} href={href} onClick={onOpen} data-invoice-id={item.id}>
+    <span className={css.adminInvoiceIdentity}><strong><bdi>{item.studentName}</bdi></strong><small><bdi>{item.studentNumber}</bdi> · <bdi>{item.invoiceNumber}</bdi></small>
+      {!!item.familyNames?.length?<small><bdi>{item.familyNames.join(" · ")}</bdi></small>:item.payerName&&<small>{locale==="ar"?"مسؤول السداد":"Zahlungspflichtig"}: <bdi>{item.payerName}</bdi></small>}
+      <small><bdi>{financeDate(item.period,locale,"month")}</bdi> · {text[item.kind]}</small>
+      <small data-state={item.state}>{text[item.state]}</small>{item.balanceMinor>0&&item.state!=="cancelled"&&<small>{text.due} · <bdi>{financeDate(item.dueDate,locale)}</bdi></small>}</span>
+    <span className={css.adminInvoiceValues}>
+      {([ [locale==="ar"?"الإجمالي":"Gesamt",item.totalMinor],[locale==="ar"?"المدفوع":"Bezahlt",item.allocatedMinor],[locale==="ar"?"المتبقي":"Offen",item.balanceMinor] ] as const).map(([label,value])=><span key={label}><small>{label}</small><strong><bdi dir="ltr">{financeAmount(value,item.currency,locale)}</bdi></strong></span>)}
+    </span><span className={css.chevron} aria-hidden="true"/>
   </Link>;
 }

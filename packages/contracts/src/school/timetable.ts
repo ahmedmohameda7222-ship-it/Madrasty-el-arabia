@@ -69,13 +69,14 @@ export const timetableWeekSchema = z.object({
     start: z.int().min(0).max(1439), end: z.int().min(1).max(1440), revision: revisionSchema,
   }).array(),
 });
+/** Exact scoped direct teaching link, emitted only for actual authorized teacher occurrences. */
+export const homeTeachingContextSchema=z.object({assignmentId:z.uuid(),classId:z.uuid(),offeringId:z.uuid(),date:schoolDateSchema});
 export const timetableTodaySchema = z.object({
   date: schoolDateSchema.nullable(),
   timezone: z.string().nullable(),
-  slots: timetableWeekSchema.shape.slots,
+  slots: timetableWeekSchema.shape.slots.element.extend({teachingContext:homeTeachingContextSchema.nullable().optional()}).array(),
 });
 /** Internal route context; clients must still revalidate dated assignment and offering authority. */
-export const homeTeachingContextSchema=z.object({assignmentId:z.uuid(),classId:z.uuid(),offeringId:z.uuid(),date:schoolDateSchema});
 export type HomeTeachingContext=z.infer<typeof homeTeachingContextSchema>;
 export type DraftSlot = z.infer<typeof timetableDraftSlot>;
 export type TimetableIssue = z.infer<typeof timetableIssue>;

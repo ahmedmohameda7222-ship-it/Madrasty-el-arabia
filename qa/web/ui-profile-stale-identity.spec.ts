@@ -56,10 +56,10 @@ test(title,async({browser,browserName})=>{
       await expect(page).toHaveURL(href(home),{timeout:30_000});
       await expect(shell).toHaveAttribute("data-platform",scope);
     };
-    const menu=async(section:"profile"|"preferences")=>{
+    const menu=async(section:"profile"|"preferences",teacher=false)=>{
       const opener=header.getByRole("button",{name:"Profil",exact:true});
       await expect(opener).toBeEnabled();await press(opener);
-      const link=header.getByRole("dialog",{name:"Profil",exact:true}).getByRole("link",{name:section==="profile"?"Profil":"App-Einstellungen",exact:true});
+      const link=header.getByRole("dialog",{name:"Profil",exact:true}).getByRole("link",{name:teacher?"Profil & Einstellungen":section==="profile"?"Profil":"App-Einstellungen",exact:true});
       await expect(link).toHaveAttribute("href",routeFor(section));await press(link);
       await expect(page).toHaveURL(href(routeFor(section)));
     };
@@ -128,7 +128,9 @@ test(title,async({browser,browserName})=>{
     const current=await claims(await token()),teacher=await read("teacher"),name=teacher.displayName?.trim();
     expect(current.activePersona).toBe("teacher");expect(current.accountId).not.toBe(previous.accountId);expect(current.sessionId).not.toBe(previous.sessionId);
     if(!name||name===oldName)throw Error("Expected distinct authoritative new identity");
-    await menu("profile");await expect(shell).toHaveAttribute("data-persona","teacher");await expect(identity).toHaveText(name);
+    await menu("profile",true);await expect(shell).toHaveAttribute("data-persona","teacher");
+    const teacherIdentity=main.locator(".profile-data-row").filter({has:page.getByText("Name",{exact:true})}).locator("dd");
+    await expect(teacherIdentity).toHaveText(name);await expect(identity).toHaveCount(0);
     await expect.poll(()=>newCompleted).toBeGreaterThan(0);
     await page.evaluate(oldName=>{
       let frames=0,stale=0,settled=false;
@@ -142,7 +144,7 @@ test(title,async({browser,browserName})=>{
     release();await expect.poll(()=>oldAttempts.every(a=>a.settled!=="waiting")).toBe(true);expect(routeError).toBe(false);
     await page.evaluate(()=>Reflect.get(window,"__profileSettled")());
     await expect.poll(()=>page.evaluate(()=>Reflect.get(window,"__profileProbe")())).toEqual({frames:45,stale:0});
-    await expect(identity).toHaveText(name);await expect(main.getByText(oldName,{exact:true})).toHaveCount(0);
+    await expect(teacherIdentity).toHaveText(name);await expect(main.getByText(oldName,{exact:true})).toHaveCount(0);
     await expect(main.locator("input[name=phone]")).toHaveCount(0);
     expect(profileWrites).toBe(0);expect(await read("teacher")).toEqual(teacher);
     // The isolated dev lane can replay effects; the surviving real response

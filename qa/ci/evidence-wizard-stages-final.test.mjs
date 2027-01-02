@@ -7,15 +7,15 @@ test('F14 enumerates every applicable approved existing wizard producer exactly 
   assert.equal(rows.length,15);
   assert.equal(new Set(rows.map(row=>row.key)).size,15);
   assert.deepEqual(rows.filter(row=>row.kind==='web').map(row=>[row.owner,row.profile,row.screenshots.length]),[
-    ...['family','import','invoice'].flatMap((owner,index)=>['ios','android','web'].map(profile=>[owner,profile,[1,3,5][index]])),
+    ...['family','import-retired','invoice'].flatMap((owner,index)=>['ios','android','web'].map(profile=>[owner,profile,[1,6,5][index]])),
   ]);
   assert.deepEqual(rows.filter(row=>row.kind==='native').map(row=>[row.owner,row.width]),[
-    ['family',390],['import-resume',390],['import-commit',390],['invoice-edit-issue',390],['invoice-issue',320],['invoice-issue',390],
+    ['family',390],['import-retired-resume',390],['import-retired-commit',390],['invoice-edit-issue',390],['invoice-issue',320],['invoice-issue',390],
   ]);
 });
 
 test('Import history or an edited preview alone does not qualify as exact current signed F14 commit',()=>{
-  const source=wizardSources().find(row=>row.lane==='family-import-mapping-edit-ios');
+  const source={kind:'web',owner:'import',profile:'ios',sidecar:'historical-only',screenshots:['legacy-mapping.png','legacy-review.png','legacy-receipt.png']};
   const screenshots=source.screenshots.map((path,i)=>({path,sha256:String(i).repeat(64)}));
   const witness={caseId:'UI-T06-06',owner:'WF-068',adapter:'ios',fixture:'signed-isolated-revised-guardian-mapping',
     stages:[2,3,2,3,3,2,3,4,4],total:4,priorColumn:6,revisedColumn:9,uploads:1,mappingWrites:3,
@@ -48,7 +48,7 @@ test('Invoice must issue only the authorized revised 46.23 after confirmation, n
 });
 
 test('Native named import authority marker must be on the successful instrument step after the exact method starts',()=>{
-  const row=wizardSources().find(row=>row.owner==='import-commit');
+  const row=wizardSources().find(row=>row.owner==='import-retired-commit');
   const job={steps:[{name:'Verify the exact authenticated emulator method',status:'completed',conclusion:'success',
     started_at:'2026-12-12T10:00:00Z',completed_at:'2026-12-12T10:01:00Z'}]};
   const lines=[

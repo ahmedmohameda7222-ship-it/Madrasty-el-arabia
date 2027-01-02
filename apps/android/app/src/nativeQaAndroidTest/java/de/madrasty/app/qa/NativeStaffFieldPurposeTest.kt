@@ -136,8 +136,8 @@ class NativeStaffFieldPurposeTest {
             tap(exact(button("Admin") and isEnabled() and !hasTestTag("workspace-role-switch")))
             tap(exact(button("Lehrkräfte und Verwaltung")))
             compose.waitUntil(25_000){nav.page==WorkspacePage.Assignments()}
-            val add=button("Lehrkraft hinzufügen")
-            exact(hasText("Mitarbeitende",substring=false)).assertIsSelected()
+            val add=button("+ Hinzufügen")
+            exact(hasText("Lehrkräfte",substring=false)).assertIsSelected()
             tap(exact(add))
 
             val name="QA Native Staff Input"

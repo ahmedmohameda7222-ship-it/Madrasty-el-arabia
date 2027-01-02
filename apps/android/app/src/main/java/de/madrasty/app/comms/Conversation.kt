@@ -149,7 +149,7 @@ private fun nativeThreadRows(values:List<JSONObject>,thread:String):List<JSONObj
 
 internal data class Outgoing(val id:String,val body:String,val replyTo:String?,val media:String?,val pending:Boolean)
 
-internal data class NativeChatDraft(val body:String,val quote:JSONObject?=null,val requestId:String?=null,val retry:Outgoing?=null,val openMedia:Boolean=false)
+internal data class NativeChatDraft(val body:String,val quote:JSONObject?=null,val requestId:String?=null,val retry:Outgoing?=null,val openMedia:Boolean=false,val openVoice:Boolean=false)
 // In-memory only; the owning SchoolNavigation is keyed by account/session/persona.
 internal class NativeChatDrafts {
     private val drafts=mutableMapOf<String,NativeChatDraft>()
@@ -160,7 +160,7 @@ internal class NativeChatDrafts {
     }
     fun read(id:String)=drafts[id]
     fun write(id:String,value:NativeChatDraft){
-        if(value.body.isEmpty()&&value.quote==null&&value.requestId==null&&!value.openMedia)drafts.remove(id)
+        if(value.body.isEmpty()&&value.quote==null&&value.requestId==null&&!value.openMedia&&!value.openVoice)drafts.remove(id)
         else drafts[id]=value
     }
     fun remove(id:String){drafts.remove(id)}
@@ -172,7 +172,7 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
     val id=thread.getString("id")
     val path="/threads/$id"
     val restored=remember(id){drafts.read(id)}
-    LaunchedEffect(id){drafts.read(id)?.takeIf{it.openMedia}?.let{drafts.write(id,it.copy(openMedia=false))}}
+    LaunchedEffect(id){drafts.read(id)?.takeIf{it.openMedia||it.openVoice}?.let{drafts.write(id,it.copy(openMedia=false,openVoice=false))}}
     var typed by remember(id){mutableStateOf(restored?.body.orEmpty())}
     var quote by remember(id){mutableStateOf(restored?.quote)}
     fun editDraft(value:String,reply:JSONObject?=quote){typed=value;quote=reply;drafts.write(id,NativeChatDraft(value,reply))}
@@ -180,14 +180,16 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
     var search by remember(id){mutableStateOf("")}
     var outgoing by remember(id){mutableStateOf(restored?.retry?.copy(pending=false))}
     var acknowledged by remember(id){mutableStateOf<JSONObject?>(null)}
-    var attachment by remember(id){mutableStateOf<String?>(null)}
+    var attachment by remember(id){mutableStateOf(restored?.retry?.media)}
     var consumed by remember(id){mutableStateOf<String?>(null)}
     var preparing by remember(id){mutableStateOf(false)}
     var forbidden by remember(id){mutableStateOf(false)}
     var sendingInFlight by remember(id){mutableStateOf(false)}
     val canSend=readable&&thread.optBoolean("canReply")&&!forbidden
     val latestCanSend by rememberUpdatedState(canSend)
-    val protectComposer = !forbidden && (preparing || attachment != null || sendingInFlight || outgoing?.pending == true)
+    val uncertainAttachment=outgoing?.pending==false&&outgoing?.media!=null
+    val composerFrozen=preparing||attachment!=null||sendingInFlight
+    val protectComposer = !forbidden && (preparing || attachment != null && !uncertainAttachment || sendingInFlight || outgoing?.pending == true)
     DisposableEffect(drafts, id, protectComposer) {
         drafts.composerActive(id, protectComposer)
         onDispose { drafts.composerActive(id, false) }
@@ -211,7 +213,7 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
         if(sendingInFlight||outgoing?.pending==true||!latestCanSend)return
         val sending=outgoing?.copy(pending=true)?:Outgoing(UUID.randomUUID().toString(),typed.trim(),quote?.getString("id"),media,true)
         sendingInFlight=true;outgoing=sending
-        drafts.write(id,NativeChatDraft(typed,quote,sending.id,sending.takeIf{it.media==null}))
+        drafts.write(id,NativeChatDraft(typed,quote,sending.id,sending))
         scope.launch{
             try{
                 val body=JSONObject().put("clientMessageId",sending.id)
@@ -253,7 +255,7 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
     var preferencePending by remember(id){mutableStateOf(false)}
     var preferenceFailure by remember(id){mutableStateOf(false)}
     suspend fun writePreference(key:String,next:Boolean){
-        if(!readable||preferencePending)return
+        if(!readable||preferencePending||model.session?.actor?.persona==Persona.Guardian&&key=="archived")return
         preferencePending=true;preferenceFailure=false
         try{
             val result=model.chatCommand("$path/state",JSONObject().put(key,next),"PATCH")
@@ -273,12 +275,12 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
                 TextButton(onClick=closeOptions,modifier=Modifier.heightIn(min=48.dp)){Text(stringResource(R.string.close))}
             }
             if(preferenceFailure)Text(stringResource(R.string.generic_error),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
-            Submit(!preferencePending,if(archived)R.string.chat_restore else R.string.chat_archive,success=null){writePreference("archived",!archived)}
+            if(model.session?.actor?.persona!=Persona.Guardian)Submit(!preferencePending,if(archived)R.string.chat_restore else R.string.chat_archive,success=null){writePreference("archived",!archived)}
             Submit(!preferencePending,if(pinned)R.string.chat_unpin else R.string.chat_pin,success=null){writePreference("pinned",!pinned)}
             Submit(!preferencePending,if(muted)R.string.chat_unmute else R.string.chat_mute,success=null){writePreference("muted",!muted)}
             TextButton(onClick={retryTimeline++;changed()}){Text(stringResource(R.string.retry))}
             TextButton(onClick={mediaOpen=true;closeOptions()}){Text(stringResource(R.string.chat_shared_media))}
-            if(archived)Text(stringResource(R.string.chat_archived))
+            if(model.session?.actor?.persona!=Persona.Guardian&&archived)Text(stringResource(R.string.chat_archived))
             Field(R.string.chat_search_thread,search){search=it.take(120)}
             TextButton(onClick={term=search.trim();closeOptions()}){Text(stringResource(R.string.staff_search))}
             if(term.isNotEmpty())TextButton(onClick={term="";search="";closeOptions()}){Text(stringResource(R.string.clear_filter))}
@@ -334,7 +336,7 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
     key(id,term){
         MessageTimeline(model,thread,term,acknowledged,::deny,::recognize,readable=readable,retryTimeline=retryTimeline,
             anchors=timelineAnchors,onPrepend={prepend=timelineAnchors.captureAnchor()}){message->
-            if(latestCanSend&&!sendingInFlight){editDraft(typed,message);outgoing=null}
+            if(latestCanSend&&!composerFrozen&&!uncertainAttachment){editDraft(typed,message);outgoing=null}
         }
     }
     outgoing?.let{message->
@@ -364,14 +366,14 @@ internal fun Conversation(model:IdentityViewModel,thread:JSONObject,modifier:Mod
             Text(stringResource(R.string.chat_reply)+" · "+chatAuthor(quoted))
             quoted.string("body")?.let{Text(isolate(it.take(140)),maxLines=2,overflow=TextOverflow.Ellipsis)}
         }
-        TextButton(enabled=canSend&&!sendingInFlight,onClick={editDraft(typed,null);outgoing=null}){Text(stringResource(R.string.chat_cancel_reply))}
+        TextButton(enabled=canSend&&!composerFrozen&&!uncertainAttachment,onClick={editDraft(typed,null);outgoing=null}){Text(stringResource(R.string.chat_cancel_reply))}
     }
-    MediaComposer(model,id,locked=!canSend||sendingInFlight,consumed=consumed,initialMenuOpen=restored?.openMedia==true,onReady={
+    MediaComposer(model,id,locked=!canSend||sendingInFlight||uncertainAttachment,consumed=consumed,initialMenuOpen=restored?.openMedia==true,initialVoice=restored?.openVoice==true,onReady={
         if(attachment!=it&&outgoing?.pending!=true)outgoing=null
         attachment=it
     },onBusy={preparing=it},onSendReady={send(it)}){recordVoice->
     val persona = model.session?.actor?.persona
-    ChatInputField(typed, canSend&&!sendingInFlight, persona == Persona.Guardian || persona == Persona.Teacher) {
+    ChatInputField(typed, canSend&&!composerFrozen&&!uncertainAttachment, persona == Persona.Guardian || persona == Persona.Teacher) {
         editDraft(it)
         outgoing = null
     }

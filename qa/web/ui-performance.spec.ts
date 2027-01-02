@@ -96,7 +96,7 @@ for(const scenario of [
       const tabs=[scenario.tab,"messages","calendar","more","home"];
       const headerSettings=scenario.persona==="guardian"&&await page.locator(".school-header a.account-settings-action").count()>0;
       const accountMenuSettings=scenario.persona==="guardian"&&!headerSettings;
-      const destination=(tab:string)=>scenario.persona==="guardian"&&tab==="more"?`/${scenario.locale}/account/preferences`:root+tab;
+      const destination=(tab:string)=>scenario.persona==="guardian"&&tab==="more"?`/${scenario.locale}/account/${baselineDiagnostic?"preferences":"profile"}`:root+tab;
       for(let iteration=range.start;iteration<range.end;iteration++)for(const tab of tabs){
         if(accountMenuSettings&&tab==="home"){
           // The approved standalone Settings screen has no main tabs. Return
@@ -114,7 +114,7 @@ for(const scenario of [
             const profile=header.locator("button.account-profile-action");
             await expect(profile).toBeVisible();
             await profile.click();
-            link=header.locator('dialog.account-actions[open] a[href*="/account/preferences"]');
+            link=header.locator(baselineDiagnostic?'dialog.account-actions[open] a[href*="/account/preferences"]':'dialog.account-actions[open] a[href*="/account/profile"]');
           }
         }
         await expect(link).toBeVisible();

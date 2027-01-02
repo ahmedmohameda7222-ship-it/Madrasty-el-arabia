@@ -14,7 +14,6 @@
     <string name="queue_noncontinuation">Anträge zur Abmeldung</string>
     <string name="queue_settlements">Zahlungen zur Prüfung</string>
     <string name="home_attendance_action">Anwesenheit öffnen</string>
-    <string name="home_child_action">Kind öffnen</string>
     <string name="home_lessons_today">Unterricht heute</string>
     <string name="home_no_lessons">Für heute sind keine Stunden geplant.</string>
 </resources>

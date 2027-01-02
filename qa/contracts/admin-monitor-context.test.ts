@@ -28,19 +28,19 @@ test('attendance deep link chooses the year containing its requested date before
 
 // Keep the implementation in the original screen owner, separate from frozen AX-026.
 const owner=readFileSync(new URL('../../apps/web/src/features/school/AdminClassMonitor.tsx',import.meta.url),'utf8');
-const start=owner.indexOf("function monitorClearAttendanceDate(");
+const start=owner.indexOf("function monitorUserHistoryState(");
 const end=owner.indexOf("const readMonitorPanel",start);
 assert.ok(start>=0&&end>start);
-const {monitorClearAttendanceDate,monitorUserHistoryState}=new Function(
-  stripTypeScriptTypes(owner.slice(start,end))+"\nreturn {monitorClearAttendanceDate,monitorUserHistoryState};",
+const {monitorQueryReplacement,monitorUserHistoryState}=new Function(
+  stripTypeScriptTypes(owner.slice(start,end))+"\nreturn {monitorQueryReplacement,monitorUserHistoryState};",
 )();
 
 test('clear attendance day keeps the active tab and exact class, year and existing caller metadata',()=>{
   const before=new URLSearchParams('year=year-1&class=class-1&date=2026-11-22&monitorCaller=classes');
-  const after=monitorClearAttendanceDate(before,'attendance');
+  const after=monitorQueryReplacement(before,{date:undefined,panel:"attendance"});
   assert.equal(after.toString(),'year=year-1&class=class-1&monitorCaller=classes&panel=attendance');
   assert.equal(before.get('date'),'2026-11-22');
-  assert.equal(monitorClearAttendanceDate(new URLSearchParams('date=2026-11-22')).toString(),'');
+  assert.equal(monitorQueryReplacement(new URLSearchParams('date=2026-11-22'),{date:undefined}).toString(),'');
 });
 
 test('monitor user query replacement keeps app history state without compiler-private router markers',()=>{

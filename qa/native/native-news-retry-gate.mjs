@@ -74,7 +74,7 @@ export function createNewsRetryGate({readTarget,verifyDraft,verifyPublished,barr
 
 export async function independentNewsAuthority({ca,run,password,publishableKey,classId,scope="class"}){
   assert.ok(scope==="class"||scope==="school");
-  const persona=scope==="school"?"admin":"teacher";
+  const persona="admin";
   const expectedTitle=scope==="school"?schoolwideNewsTitle:newsTitle;
   assert.ok(/^qa-[a-f0-9]{32}$/.test(run??"")&&typeof password==="string"&&password.length>0&&
     typeof publishableKey==="string"&&publishableKey.startsWith("sb_publishable_")&&(scope==="class"?uuid.test(classId??""):classId===undefined),

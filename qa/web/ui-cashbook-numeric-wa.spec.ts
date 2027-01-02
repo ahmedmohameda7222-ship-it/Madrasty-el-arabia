@@ -103,13 +103,15 @@ test("UI-T12-13 signed Android Web Cashbook renders a negative expense and verif
     await expect(page.locator(".school-shell")).toHaveAttribute("data-platform","android");
     await expect(page.locator("html")).toHaveAttribute("dir",locale==="de"?"ltr":"rtl");
     const shell=page.locator("#school-content"),ar=locale==="ar";
-    await expect(shell.getByRole("heading",{name:ar?"دفتر الخزنة":"Kassenbuch",exact:true})).toBeVisible();
+    await expect(shell.getByRole("heading",{name:ar?"الخزنة والبنك":"Kasse & Bank",exact:true})).toBeVisible();
     const format=(minor:number)=>clean(new Intl.NumberFormat(ar?"ar-EG":"de-DE",{style:"currency",currency:"EUR"}).format(minor/100));
+    await shell.getByRole("tab",{name:ar?"البنك":"Bank",exact:true}).click();
     const bank=shell.getByRole("region",{name:ar?"الحركات البنكية المسجلة":"Erfasste Bankbewegungen",exact:true});
     await expect(bank).toBeVisible();
     await expect(bank).toContainText(ar?"لا تمثل رصيد البنك أو كشف الحساب البنكي":"kein Bankkontostand und kein Bankauszug");
     await expect.poll(async()=>clean(await bank.getByText(ar?"صافي الحركات المسجلة":"Netto erfasst",{exact:true}).locator("..").locator("strong bdi").innerText())).toBe(format(2000));
-    const label=shell.getByText(ar?"رصيد الخزنة الحالي":"Aktueller Kassenbestand",{exact:true});
+    await shell.getByRole("tab",{name:ar?"الخزنة":"Kasse",exact:true}).click();
+    const label=shell.getByText(ar?"رصيد الخزنة المسجل للفترة":"Erfasster Kassenbestand zum Periodenende",{exact:true});
     const balance=label.locator(".."),expenseRow=shell.getByRole("listitem").filter({has:page.getByText(expense,{exact:true})});
     const total=balance.locator("strong bdi"),negative=expenseRow.locator(":scope > strong bdi");
     await expect(negative).toBeVisible();
@@ -235,6 +237,7 @@ test("UI-T12-13 signed Android Web Cashbook renders a negative expense and verif
       });
       const page=await ctx.newPage();
       expect((await page.goto("/"+locale+"/school/more/receipts?view=cashbook"))?.status()).toBe(200);
+      await page.getByRole("tab",{name:ar?"البنك":"Bank",exact:true}).click();
       const statement=page.getByRole("region",{name:ar?"مطابقة كشف البنك":"Bankauszug abstimmen",exact:true});
       await statement.getByRole("button",{name:ar?"إقرار مطابقة جديد":"Neue Erklärung",exact:true}).click();
       await statement.getByLabel(ar?"رصيد البداية من الكشف":"Anfangsbestand laut Auszug",{exact:true}).fill("100.00");

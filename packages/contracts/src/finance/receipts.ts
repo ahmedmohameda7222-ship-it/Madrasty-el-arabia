@@ -14,6 +14,11 @@ const allocateLine=z.object({invoiceId:id,amountMinor:lineAmount,invoiceRevision
 export const recordReceiptInput=z.object({
   externalReceiptRef:externalReference,method,receivedDate:schoolDateSchema,currency,amountMinor:positive,invoiceId:id.optional(),allocations:allocateLine.array().min(1).max(100).optional(),verified:z.literal(true),
 }).strict().refine(value=>!value.allocations||(!value.invoiceId&&new Set(value.allocations.map(line=>line.invoiceId)).size===value.allocations.length&&value.allocations.reduce((sum,line)=>sum+line.amountMinor,0)<=value.amountMinor),{path:["allocations"]});
+/** Legacy input remains parseable only for existing idempotent command
+ * outcomes. All newly committed ordinary payments must be exactly allocated. */
+export function hasExactReceiptAllocations(value:z.infer<typeof recordReceiptInput>){
+  return !value.invoiceId&&!!value.allocations?.length&&value.allocations.reduce((sum,line)=>sum+line.amountMinor,0)===value.amountMinor;
+}
 export const receiptAllocationInput=z.object({
   revision:revisionSchema,lines:allocateLine.array().min(1).max(100),
 }).strict().refine((value)=>new Set(value.lines.map((line)=>line.invoiceId)).size===value.lines.length,{path:["lines"]});
@@ -46,7 +51,7 @@ export const receiptPayerDetail=receiptCommon.extend({
 });
 export const receiptDetail=z.discriminatedUnion("scope",[receiptStaffDetail,receiptPayerDetail]);
 export const receiptPostingItem=z.object({
-  allocationId:id,invoiceId:id,invoiceRevision:revisionSchema,studentId:id,payerId:id,payerReceiptId:id,balanceMinor:nonnegative,
+  allocationId:id,invoiceId:id,invoiceRevision:revisionSchema,studentId:id,payerId:id.nullable(),payerReceiptId:id,balanceMinor:nonnegative,
 });
 export const receiptPosting=z.object({
   receiptId:id,postingId:id,revision:revisionSchema,kind:postingKind,items:receiptPostingItem.array(),

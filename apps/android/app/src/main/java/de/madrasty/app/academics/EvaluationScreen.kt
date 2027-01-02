@@ -131,11 +131,11 @@ fun EvaluationScreen(model:IdentityViewModel,persona:Persona,child:String?,initi
         val space=when{maxWidth>=840.dp->32.dp;maxWidth>=600.dp->24.dp;else->16.dp}
         Column(Modifier.widthIn(max=760.dp).fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(scroll).padding(space),
             verticalArrangement=Arrangement.spacedBy(8.dp)){
-            PolishDetailHeader(R.string.evaluation_title,::back,backEnabled=draftGate?.pending!=true)
-            Text(stringResource(R.string.academic_evaluation_context),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            PolishDetailHeader(if(persona==Persona.Guardian)R.string.guardian_evaluation_title else R.string.evaluation_title,::back,backEnabled=draftGate?.pending!=true)
             if(actor?.persona==persona)key(actor){
-                AssessmentScope(model,persona,language,child,initial,version,scroll,draftGate,{it.optBoolean("canGrade")||it.optBoolean("canPublish")}){
-                    EvaluationList(model,it,language,version,scroll,{evaluationDetailBack=it},{draftGate=it}){version++}
+                AssessmentScope(model,persona,language,child,initial,version,scroll,draftGate,{it.optBoolean("canGrade")||it.optBoolean("canPublish")},compactGuardian=persona==Persona.Guardian){
+                    if(persona==Persona.Teacher)TeacherPeriodEvaluationList(model,it,language,version,scroll,{evaluationDetailBack=it},{draftGate=it}){version++}
+                    else EvaluationList(model,it,language,version,scroll,{evaluationDetailBack=it},{draftGate=it}){version++}
                 }
             }
         }
@@ -212,7 +212,7 @@ private fun EvaluationList(model:IdentityViewModel,scope:AssessmentContext,langu
             scroll.scrollTo(anchor.offset.coerceIn(0,scroll.maxValue));returning=null
         }
     }
-    Text(stringResource(R.string.evaluation_overview),Modifier.focusRequester(overview).focusable().semantics{heading()},style=MaterialTheme.typography.titleLarge)
+    if(child==null)Text(stringResource(R.string.evaluation_overview),Modifier.focusRequester(overview).focusable().semantics{heading()},style=MaterialTheme.typography.titleLarge)
     if(actor?.persona==Persona.Teacher&&offering?.optBoolean("canGrade")==true)
         SchoolButton(stringResource(R.string.evaluation_create),enabled=evaluationCreateReady,variant=SchoolButtonVariant.Primary,
             modifier=evaluationRowFocus("create",returning,evaluationCreateReady,scroll){returning=null},onClick={
@@ -221,12 +221,14 @@ private fun EvaluationList(model:IdentityViewModel,scope:AssessmentContext,langu
     if(rows.isNotEmpty()&&!evaluationBrowseCurrent)Text(stringResource(R.string.read_only),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
     AsyncSurface(history.state,SkeletonShape.Records){page->
         if(page.data.isEmpty()&&evaluationBrowseCurrent)AsyncSurface<Nothing>(AsyncState.Empty()){}
-        val groups=if(child!=null)page.data.groupBy{it.getString("periodStart")+"|"+it.getString("periodEnd")} else mapOf(null to page.data)
+        val groups=if(child!=null)page.data.groupBy{it.getString("periodStart")+"|"+it.getString("periodEnd")}
+            .entries.sortedWith(compareByDescending<Map.Entry<String,List<JSONObject>>>{it.key.substringAfter("|")}.thenByDescending{it.key.substringBefore("|")})
+            .associate{it.key to it.value} else mapOf(null to page.data)
         for((period,group)in groups){
             if(period!=null&&group.isNotEmpty()){
                 val first=group.first()
                 Text(isolate(reportDate(first.getString("periodStart"),language))+" – "+isolate(reportDate(first.getString("periodEnd"),language)),
-                    Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
+                    (if(period==groups.keys.first())Modifier.focusRequester(overview).focusable() else Modifier).semantics{heading()},style=MaterialTheme.typography.titleMedium)
             }
             if(group.isNotEmpty())PolishGroup{
                 group.forEachIndexed{index,row->
@@ -236,7 +238,7 @@ private fun EvaluationList(model:IdentityViewModel,scope:AssessmentContext,langu
                         val subject=row.getString(if(language=="ar")"subjectNameAr" else "subjectNameDe")
                         val dates=isolate(reportDate(row.getString("periodStart"),language))+" – "+isolate(reportDate(row.getString("periodEnd"),language))
                         val status=if(child==null)stringResource(if(row.isNull("publishedId"))R.string.curriculum_draft else R.string.evaluation_published) else null
-                        val subtitle=if(child!=null)isolate(subject) else listOfNotNull(isolate(row.getString("studentName")),dates,status).joinToString(" · ")
+                        val subtitle=if(child!=null)listOf(isolate(subject),guardianEvaluationScores(EvaluationFields.read(row),language)).joinToString("\n") else listOfNotNull(isolate(row.getString("studentName")),dates,status).joinToString(" · ")
                         PolishRow(title=isolate(row.getString("title")),subtitle=subtitle,enabled=evaluationBrowseCurrent,
                             modifier=evaluationRowFocus(entry,returning,evaluationBrowseCurrent,scroll){returning=null},onClick={
                                 if(evaluationBrowseCurrent){origin=EvaluationOrigin(entry,scroll.value);
@@ -391,11 +393,11 @@ private fun EvaluationFieldsEditor(value:EvaluationFields,language:String,teache
 }
 
 @Composable
-internal fun EvaluationScale(label:Int,value:Int?,language:String,teacher:Boolean,enabled:Boolean=true,change:(Int?)->Unit){
+internal fun EvaluationScale(label:Int,value:Int?,language:String,teacher:Boolean,enabled:Boolean=true,unassessedLabel:Int=R.string.evaluation_unfilled,change:(Int?)->Unit){
     val number=NumberFormat.getIntegerInstance(Locale.forLanguageTag(language))
     Text(stringResource(label))
     val choices: @Composable () -> Unit = {
-        FilterChip(value==null,enabled=enabled,onClick={change(null)},label={Text(stringResource(R.string.evaluation_unfilled))})
+        FilterChip(value==null,enabled=enabled,onClick={change(null)},label={Text(stringResource(unassessedLabel))})
         for(score in 1..5){
             FilterChip(value==score,enabled=enabled,onClick={change(score)},label={Text(number.format(score))})
         }
@@ -405,12 +407,21 @@ internal fun EvaluationScale(label:Int,value:Int?,language:String,teacher:Boolea
 }
 
 @Composable
-private fun EvaluationValues(value:EvaluationFields,language:String){
+private fun guardianEvaluationScores(value:EvaluationFields,language:String):String {
+    val number=NumberFormat.getIntegerInstance(Locale.forLanguageTag(language))
+    return listOf(R.string.evaluation_participation to value.participation,
+        R.string.evaluation_understanding to value.understanding,R.string.evaluation_preparation to value.preparation)
+        .map{(label,score)->
+            stringResource(label)+" · "+(if(score==null)stringResource(R.string.guardian_evaluation_unassessed) else isolate(number.format(score)+" / "+number.format(5)))
+        }.joinToString("\n")
+}
+@Composable
+private fun EvaluationValues(value:EvaluationFields,language:String,guardian:Boolean=false){
     val number=NumberFormat.getIntegerInstance(Locale.forLanguageTag(language))
     val scores=listOf(R.string.evaluation_participation to value.participation,
         R.string.evaluation_understanding to value.understanding,R.string.evaluation_preparation to value.preparation)
     for((label,score) in scores){
-        val text=if(score==null)stringResource(R.string.evaluation_unfilled) else isolate(number.format(score)+" / "+number.format(5))
+        val text=if(score==null)stringResource(if(guardian)R.string.guardian_evaluation_unassessed else R.string.evaluation_unfilled) else isolate(number.format(score)+" / "+number.format(5))
         Text(stringResource(label)+" · "+text)
     }
     for((label,notes) in listOf(R.string.evaluation_strengths to value.strengths,R.string.evaluation_improvements to value.improvements)){
@@ -523,7 +534,7 @@ private fun EvaluationDetails(model:IdentityViewModel,value:JSONObject,language:
             else Text(stringResource(R.string.curriculum_draft))
             if(teacher&&publication!=null&&value.optInt("publishedRevision")!=value.getInt("revision"))Text(stringResource(R.string.curriculum_draft_changes))
             if(!ready)Text(stringResource(R.string.read_only),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
-            EvaluationValues(fields,language)
+            EvaluationValues(fields,language,guardian)
         }
     }
     fun begin(mode:EvaluationMode){
@@ -657,5 +668,201 @@ private fun EvaluationReview(
         })
         if(reviewedNow!=null)TextButton(enabled=!inFlight,onClick={reviewed=null}){Text(stringResource(R.string.evaluation_edit))}
         TextButton(enabled=!inFlight,onClick={requestExit(cancel)}){Text(stringResource(R.string.cancel))}
+    }
+}
+
+private data class TeacherEvaluationPeriod(val from:String,val until:String){
+    val valid get()=timetableDate(from)&&timetableDate(until)&&from<=until
+}
+private fun teacherPeriodRows(source:List<JSONObject>):List<JSONObject>{
+    val rows=linkedMapOf<String,JSONObject>()
+    for(row in source){
+        val student=row.optString("studentId");val enrollment=row.optString("enrollmentId")
+        val id=row.string("evaluationId");val revision=row.opt("revision");val publication=row.string("publishedId")
+        if(!examUuid.matches(student)||!examUuid.matches(enrollment)||id!=null&&!examUuid.matches(id)||
+            (id==null)!=(row.isNull("revision"))||id!=null&&(revision !is Number||revision.toInt()<=0)||
+            publication!=null&&(id==null||!examUuid.matches(publication))||row.opt("canPublish") !is Boolean||row.opt("canCorrect") !is Boolean||
+            row.optBoolean("canPublish")&&row.optBoolean("canCorrect")||rows[student]?.toString()?.let{it!=row.toString()}==true)
+            throw HttpFailure(404,"not_found")
+        rows[student]=row
+    }
+    return rows.values.toList()
+}
+@Composable
+private fun TeacherPeriodEvaluationList(model:IdentityViewModel,scope:AssessmentContext,language:String,version:Int,scroll:ScrollState,
+    detailBack:((() -> Unit)?)->Unit,publish:(NativeTeachingGate?)->Unit,refreshScope:()->Unit){
+    val offering=scope.offering?.getString("id")?:return
+    val actor=model.session?.actor
+    val initial=scope.initialEvaluation
+    val initialPeriod=initial?.let{TeacherEvaluationPeriod(it.getString("periodStart"),it.getString("periodEnd"))}
+    var input by remember(actor,offering){mutableStateOf(initialPeriod?:TeacherEvaluationPeriod("",""))}
+    var period by remember(actor,offering){mutableStateOf(initialPeriod)}
+    var selected by remember(actor,offering){mutableStateOf<JSONObject?>(null)}
+    var direct by remember(actor,offering){mutableStateOf(initial?.string("id"))}
+    var revision by remember(actor,offering){mutableStateOf(0)}
+    var notice by remember(actor,offering){mutableStateOf<Int?>(null)}
+    var origin by remember(actor,offering){mutableStateOf<EvaluationOrigin?>(null)}
+    var returning by remember(actor,offering){mutableStateOf<EvaluationOrigin?>(null)}
+    val activePeriod=period
+    val path=activePeriod?.let{"/academics/evaluations/period?offeringId=${Uri.encode(offering)}&periodStart=${Uri.encode(it.from)}&periodEnd=${Uri.encode(it.until)}&limit=50"}
+    val roster=teachingPager(model,path.orEmpty(),offering,version+revision,path!=null&&scope.scopeCurrent,
+        identity={it.getString("studentId")},mergePages={first,last->teacherPeriodRows(first+last)},validate=::teacherPeriodRows)
+    val rows=(roster.state as? AsyncState.WithContent)?.content?.data.orEmpty()
+    val current=scope.scopeCurrent&&roster.current&&!roster.morePending&&!roster.moreError
+    LaunchedEffect(current,rows,direct){
+        val requested=direct?:return@LaunchedEffect
+        if(current&&selected==null){
+            val match=rows.find{it.string("evaluationId")==requested&&it.getString("studentId")==initial?.getString("studentId")}
+            if(match!=null){selected=match;direct=null}
+            else if((roster.state as? AsyncState.WithContent)?.content?.nextCursor!=null)roster.more()
+            else {direct=null;notice=R.string.generic_error}
+        }
+    }
+    val latestBack by rememberUpdatedState(detailBack)
+    fun clear(){selected=null;returning=origin;origin=null}
+    DisposableEffect(selected!=null){val nested=selected!=null;if(nested)latestBack(::clear);onDispose{if(nested)latestBack(null)}}
+    notice?.let{Text(stringResource(it),Modifier.semantics{liveRegion=LiveRegionMode.Polite})}
+    val chosen=selected
+    if(chosen!=null&&activePeriod!=null){
+        val exact=rows.find{it.getString("studentId")==chosen.getString("studentId")}?.toString()==chosen.toString()
+        TeacherPeriodEvaluationEntry(model,chosen,offering,activePeriod,language,current&&exact,version+revision,publish,
+            retry={revision++},cancel=::clear,saved={message->clear();notice=message;revision++})
+        return
+    }
+    PolishGroup{
+        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            PolishDateField(R.string.evaluation_period_start,input.from,enabled=scope.scopeCurrent,adaptiveDialog=true){input=input.copy(from=it)}
+            PolishDateField(R.string.evaluation_period_end,input.until,enabled=scope.scopeCurrent,adaptiveDialog=true,errorMessage=
+                if(timetableDate(input.from)&&timetableDate(input.until)&&input.from>input.until)stringResource(R.string.history_invalid_range)else null){input=input.copy(until=it)}
+            SchoolButton(stringResource(R.string.teacher_evaluation_show_period),enabled=scope.scopeCurrent&&input.valid,variant=SchoolButtonVariant.Primary,onClick={period=input;notice=null})
+        }
+    }
+    if(path!=null&&activePeriod!=null){
+        Text(stringResource(R.string.teacher_evaluation_pupils),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
+        Text(isolate(reportDate(activePeriod.from,language))+" – "+isolate(reportDate(activePeriod.until,language)))
+        if(rows.isNotEmpty()&&!current)Text(stringResource(R.string.read_only),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+        AsyncSurface(roster.state,SkeletonShape.Roster){page->
+            if(page.data.isEmpty()&&current)AsyncSurface<Nothing>(AsyncState.Empty()){}
+            if(page.data.isNotEmpty())PolishGroup{
+                page.data.forEachIndexed{index,row->
+                    val student=row.getString("studentId")
+                    key(student){
+                        if(index>0)HorizontalDivider(Modifier.padding(horizontal=16.dp))
+                        PolishRow(title=isolate(row.getString("studentName")),subtitle=isolate(row.studentReference())+" · "+stringResource(if(row.isNull("publishedId"))R.string.teacher_evaluation_open else R.string.evaluation_published),
+                            enabled=current&&(row.optBoolean("canPublish")||row.optBoolean("canCorrect")),
+                            modifier=evaluationRowFocus(student,returning,current,scroll){returning=null},onClick={
+                                if(current){origin=EvaluationOrigin(student,scroll.value);selected=row;notice=null}
+                            })
+                    }
+                }
+            }
+            if(page.nextCursor!=null)Submit(current,R.string.staff_more,success=null){roster.more()}
+            if(roster.moreError)Text(stringResource(R.string.generic_error),color=MaterialTheme.colorScheme.error)
+        }
+    }
+}
+@Composable
+private fun TeacherPeriodEvaluationEntry(model:IdentityViewModel,row:JSONObject,offering:String,period:TeacherEvaluationPeriod,language:String,current:Boolean,
+    revision:Int,publish:(NativeTeachingGate?)->Unit,retry:()->Unit,cancel:()->Unit,saved:(Int)->Unit){
+    val actor=model.session?.actor
+    val entry=row.string("evaluationId")
+    if(entry==null){
+        TeacherPeriodEvaluationForm(model,row,offering,period,language,EvaluationFields(),current&&row.optBoolean("canPublish"),publish,retry,cancel,saved)
+        return
+    }
+    val detail=scheduleRead("/academics/evaluations/${Uri.encode(entry)}",revision,{request->
+        val value=model.timetableObject(request)
+        if(value.string("id")!=entry||value.string("studentId")!=row.string("studentId")||value.string("offeringId")!=offering||
+            value.string("periodStart")!=period.from||value.string("periodEnd")!=period.until||
+            value.optInt("revision")!=row.optInt("revision")||value.string("publishedId")!=row.string("publishedId"))throw HttpFailure(404,"not_found")
+        EvaluationClaim(value,revision)
+    },retainConfirmed=true,retainedScope=actor)
+    val ready=current&&(detail as? AsyncState.Ready)?.content?.revision==revision
+    AsyncSurface(detail,SkeletonShape.Detail){receipt->
+        val item=receipt.item
+        if(row.isNull("publishedId")){
+            TeacherPeriodEvaluationForm(model,row,offering,period,language,EvaluationFields.read(item),ready&&row.optBoolean("canPublish"),publish,retry,cancel,saved)
+        }else{
+            val history=scheduleRead("/academics/evaluations/${Uri.encode(entry)}/history",revision,{request->
+                val records=model.records(request)
+                if(!validNativeEvaluationHistory(records,item))throw HttpFailure(404,"not_found")
+                VersionedAcademicScope(records,revision)
+            },retainConfirmed=true,retainedScope=actor)
+            val historyCurrent=ready&&(history as? AsyncState.Ready)?.content?.revision==revision
+            AsyncSurface(history,SkeletonShape.Detail){result->result.rows.firstOrNull()?.let{prior->
+                TeacherPeriodEvaluationForm(model,row,offering,period,language,EvaluationFields.read(prior),historyCurrent&&row.optBoolean("canCorrect"),publish,retry,cancel,saved)
+            }}
+        }
+    }
+}
+@Composable
+private fun TeacherPeriodEvaluationForm(model:IdentityViewModel,row:JSONObject,offering:String,period:TeacherEvaluationPeriod,language:String,initial:EvaluationFields,current:Boolean,
+    publish:(NativeTeachingGate?)->Unit,retry:()->Unit,cancel:()->Unit,saved:(Int)->Unit){
+    val actor=model.session?.actor
+    val correction=!row.isNull("publishedId")
+    val original=remember{initial}
+    var value by remember{mutableStateOf(original)}
+    var reason by remember{mutableStateOf("")}
+    var reviewing by remember{mutableStateOf(false)}
+    var pending by remember{mutableStateOf(false)}
+    var error by remember{mutableStateOf<Int?>(null)}
+    val dirty=value!=original||reason.isNotBlank()||reviewing
+    val requestExit=examTaskExit(dirty,pending,publish)
+    val heading=remember{FocusRequester()}
+    val attempts=remember{mutableMapOf<String,Pair<String,String>>()}
+    val coroutine=rememberCoroutineScope()
+    val eligible=current&&actor?.persona==Persona.Teacher&&(!correction||reason.trim().isNotBlank()&&value!=original)
+    val ready by rememberUpdatedState(eligible)
+    ActiveTask(preventBack=pending)
+    LaunchedEffect(reviewing){withFrameNanos{};runCatching{heading.requestFocus()}}
+    PolishEditor(true){
+        Text(if(reviewing)stringResource(R.string.evaluation_review)else isolate(row.getString("studentName")),Modifier.focusRequester(heading).focusable().semantics{heading()},style=MaterialTheme.typography.titleLarge)
+        if(reviewing)Text(isolate(row.getString("studentName")))
+        Text(isolate(reportDate(period.from,language))+" – "+isolate(reportDate(period.until,language)))
+        if(reviewing){
+            EvaluationValues(value,language,true)
+            if(correction){Text(stringResource(R.string.evaluation_reason),style=MaterialTheme.typography.titleMedium);Text(isolate(reason))}
+        }else{
+            EvaluationScale(R.string.evaluation_participation,value.participation,language,true,current&&!pending,R.string.guardian_evaluation_unassessed){value=value.copy(participation=it)}
+            EvaluationScale(R.string.evaluation_understanding,value.understanding,language,true,current&&!pending,R.string.guardian_evaluation_unassessed){value=value.copy(understanding=it)}
+            EvaluationScale(R.string.evaluation_preparation,value.preparation,language,true,current&&!pending,R.string.guardian_evaluation_unassessed){value=value.copy(preparation=it)}
+            AcademicLongField(R.string.teacher_evaluation_strengths_optional,value.strengths,6000,enabled=current&&!pending){value=value.copy(strengths=it)}
+            AcademicLongField(R.string.teacher_evaluation_improvements_optional,value.improvements,6000,enabled=current&&!pending){value=value.copy(improvements=it)}
+            if(correction)AcademicLongField(R.string.evaluation_reason,reason,500,enabled=current&&!pending){reason=it}
+        }
+        if(!current)Text(stringResource(R.string.read_only),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+        error?.let{Text(stringResource(it),Modifier.semantics{liveRegion=LiveRegionMode.Polite},color=MaterialTheme.colorScheme.error)}
+        SchoolButton(stringResource(if(reviewing){if(correction)R.string.evaluation_confirm else R.string.teacher_evaluation_confirm_publish}else if(correction)R.string.evaluation_correct else R.string.evaluation_publish),
+            enabled=eligible&&!pending,variant=SchoolButtonVariant.Primary,busy=pending,reserveBusy=true,onClick={
+                if(!ready||pending)return@SchoolButton
+                if(!reviewing){reviewing=true;return@SchoolButton}
+                pending=true;error=null
+                coroutine.launch{
+                    try{
+                        val entry=row.string("evaluationId")
+                        if(correction){
+                            check(entry!=null)
+                            val body=JSONObject().put("revision",row.getInt("revision")).put("changes",value.body()).put("reason",reason.trim())
+                            model.schoolCommand(attempts,"/academics/evaluations/${Uri.encode(entry)}/correct","POST",body){result->
+                                check(examUuid.matches(result.getString("publicationId"))&&result.getString("publicationId")!=row.getString("publishedId")&&result.opt("revision") is Number&&result.optDouble("revision")==row.getInt("revision")+1.0&&runCatching{java.time.Instant.parse(result.getString("publishedAt"))}.isSuccess)
+                            }
+                        }else{
+                            val body=value.body().apply{remove("title")}.put("offeringId",offering).put("studentId",row.getString("studentId")).put("enrollmentId",row.getString("enrollmentId"))
+                                .put("periodStart",period.from).put("periodEnd",period.until).put("evaluationId",entry?:JSONObject.NULL).put("revision",if(entry==null)JSONObject.NULL else row.getInt("revision"))
+                            model.schoolCommand(attempts,"/academics/evaluations/period","POST",body){result->
+                                check(examUuid.matches(result.getString("evaluationId"))&&examUuid.matches(result.getString("publicationId"))&&
+                                    (entry==null||result.getString("evaluationId")==entry)&&result.opt("revision") is Number&&
+                                    result.optDouble("revision")== (if(entry==null)1.0 else row.getInt("revision")+1.0)&&runCatching{java.time.Instant.parse(result.getString("publishedAt"))}.isSuccess)
+                            }
+                        }
+                        if(model.session?.actor==actor)saved(if(correction)R.string.teacher_evaluation_corrected else R.string.teacher_evaluation_published)
+                    }catch(cancelled:CancellationException){throw cancelled}
+                    catch(problem:HttpFailure){error=if(problem.status==409)R.string.conflict else R.string.generic_error;if(problem.status in listOf(401,403,404,409))retry()}
+                    catch(_:Exception){error=R.string.generic_error}
+                    finally{pending=false}
+                }
+            })
+        if(reviewing)TextButton(enabled=!pending,onClick={reviewing=false}){Text(stringResource(R.string.teacher_evaluation_continue))}
+        TextButton(enabled=!pending,onClick={requestExit(cancel)}){Text(stringResource(R.string.back))}
     }
 }

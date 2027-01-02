@@ -23,7 +23,7 @@ export default async function PaymentPage({params,searchParams}:{
   // a staff payment row to the default family-grouped invoice view.
   if(query.view==="all")list.set("view","all");
   if(period)list.set("period",period);if(student)list.set("student",student);
-  if(query.state==="open"||invoiceState.safeParse(query.state).success)list.set("state",query.state!);
+  if(query.state==="open"||query.state==="applied"||invoiceState.safeParse(query.state).success)list.set("state",query.state!);
   if(typeof query.q==="string")list.set("q",query.q.slice(0,100));
   return <><ActiveTask/><FinanceNavigation locale={locale} section="invoices" read={read} post={post} issue={issue} bank={bank}/><RecordPayment locale={locale} invoice={invoice} advanced={query.advanced==="1"} listQuery={list.toString()} fromList={query.from==="list"}/></>;
 }

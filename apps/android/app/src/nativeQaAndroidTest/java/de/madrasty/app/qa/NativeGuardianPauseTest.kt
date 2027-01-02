@@ -127,6 +127,7 @@ class NativeGuardianPauseTest {
                     tap(action("Admin") and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab))
                     compose.waitUntil(25_000){nav.value.tab==SchoolTab.More}
                     tap(action("Teilnahmepause"));compose.waitUntil(25_000){nav.value.page==WorkspacePage.Stops()}
+                    tap(filter("Verlauf"));shown(filter("Verlauf")).assertIsSelected()
                 }else{
                     assertEquals(originals.map{it.getString("studentId")}.toSet(),childNames.keys)
                     tap(action("Kinder") and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab))
@@ -148,22 +149,22 @@ class NativeGuardianPauseTest {
                             compose.waitUntil(25_000){nav.value.child==child}
                         }
                         tap(action("Teilnahmepause"));compose.waitUntil(25_000){nav.value.page==listOwner}
-                        val historyAction=action("Pausenanträge ansehen")
+                        val historyAction=action("Bisherige Teilnahmepausen")
                         val exactChild=hasText(childNames.getValue(child),substring=true) and selectedKey
                         val exactSibling=hasText(childNames.getValue(otherChild),substring=true) and selectedKey
                         shown(exactChild).assertIsSelected()
-                        shown(action("Pausenantrag senden")).assertIsEnabled()
+                        shown(action("Pause mitteilen")).assertIsEnabled()
                         if(index==0){
                             // A dirty sibling edit may not silently change the original route,
                             // and staying on the form must preserve it until explicit discard.
                             tap(exactSibling and hasClickAction());shown(exactSibling).assertIsSelected()
                             tap(historyAction)
                             tap(action("Weiter bearbeiten") and hasAnyAncestor(isDialog()))
-                            shown(exactSibling).assertIsSelected();shown(action("Pausenantrag senden")).assertIsEnabled()
+                            shown(exactSibling).assertIsSelected();shown(action("Pause mitteilen")).assertIsEnabled()
                             tap(historyAction)
                             tap(action("Änderungen verwerfen") and hasAnyAncestor(isDialog()))
                         }else tap(historyAction)
-                        compose.waitUntil(25_000){compose.onAllNodes(action("Pausenantrag senden")).fetchSemanticsNodes().isEmpty()}
+                        compose.waitUntil(25_000){compose.onAllNodes(action("Pause mitteilen")).fetchSemanticsNodes().isEmpty()}
                         shown(filter("Alle Status")).assertIsSelected()
                         shown(row).assertIsEnabled()
                         compose.onAllNodes(otherRow).assertCountEquals(0)
@@ -297,12 +298,13 @@ class NativeGuardianPauseTest {
         fun action(text:String)=hasText(text,substring=false) and hasClickAction()
         fun childrenTab()=action("Kinder") and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab)
         fun showMonths(){
-            shown(label("Letzter Teilnahmemonat (YYYY-MM) · "+months[0]))
-            shown(label("Beginn der Pause · "+months[1]))
-            shown(label("Wiederaufnahme ab · "+months[2]))
+            fun month(index:Int):String=java.time.YearMonth.parse(months[index]).format(java.time.format.DateTimeFormatter.ofPattern("LLLL yyyy",java.util.Locale.GERMAN))
+            shown(label("Letzter Teilnahmemonat · "+month(0)))
+            shown(label("Beginn der Pause · "+month(1)))
+            shown(label("Wiederaufnahme ab · "+month(2)))
         }
-        val warningDe="Der Antrag gilt nur für den nächsten Monat. Die Pause beginnt erst nach bestätigter Genehmigung im Schulsystem. Der Beitrag für diesen Monat bleibt unverändert; Änderungen späterer Beiträge werden nach der Entscheidung bestätigt."
-        val warningAr="الطلب للشهر القادم فقط. يبدأ التوقف فقط بعد تأكيد الموافقة في نظام المدرسة. رسوم الشهر الحالي لا تتغير؛ وأي تغيير في الرسوم اللاحقة يُؤكَّد بعد القرار."
+        val warningDe="Die Teilnahmepause wird ohne Genehmigung erfasst und gilt verbindlich für den nächsten Kalendermonat. Die Teilnahme wird im darauffolgenden Monat fortgesetzt. Der Beitrag für den laufenden Monat bleibt unverändert. Für den Pausenmonat fällt kein regulärer Monatsbeitrag an. Bereits gezahlte Beiträge für den Pausenmonat klärt die Schule."
+        val warningAr="يُسجَّل التوقف دون موافقة، ويسري خلال الشهر التقويمي القادم. وتُستأنف الدراسة في الشهر الذي يليه. رسوم الشهر الحالي لا تتغير. لا تُستحق رسوم المشاركة الشهرية خلال شهر التوقف، وإذا سبق دفعها تتولى المدرسة تسويتها."
         var stage="w28-setup"
         try{
             compose.setContent {
@@ -351,7 +353,7 @@ class NativeGuardianPauseTest {
             compose.onAllNodesWithText(otherName,substring=true).assertCountEquals(0)
             showMonths()
             shown(label(warningDe))
-            shown(action("Pausenantrag senden")).assertIsEnabled()
+            shown(action("Pause mitteilen")).assertIsEnabled()
             stage="w28-german-form-raster"
             capture("de-form")
             // Recompose real selection and warning in Arabic, then return to
@@ -366,8 +368,8 @@ class NativeGuardianPauseTest {
             showMonths()
             shown(hasText(omarName,substring=true) and isSelected()).assertIsSelected()
             stage="w28-authorized-submit"
-            tap(action("Pausenantrag senden"))
-            shown(label("Pause erfasst"))
+            tap(action("Pause mitteilen"))
+            shown(label("Teilnahmepause erfasst"))
             val stopRows=rows("/enrollment-stops?limit=25&studentId="+omar)
             assertEquals(1,stopRows.size)
             val receipt=stopRows.single()
@@ -385,7 +387,7 @@ class NativeGuardianPauseTest {
             unchanged(current);unchanged(sibling)
             capture("approved-receipt")
             stage="w28-confirmed-detail"
-            tap(action("Antrag öffnen"))
+            tap(action("Mitteilung öffnen"))
             compose.waitUntil(25_000){nav.value.page==WorkspacePage.Stops(id=stopId)}
             shown(label("Pause erfasst"));showMonths()
             shown(hasText(omarName,substring=true) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
@@ -424,6 +426,28 @@ class NativeGuardianPauseTest {
             assertEquals(0L,cancelled.getLong("balanceMinor"))
             assertEquals(future.getLong("totalMinor"),cancelled.getLong("totalMinor"))
             assertTrue(cancelled.getInt("revision")>future.getInt("revision"))
+            signOut()
+            stage="w28-admin-upcoming-notice"
+            signIn("admin",Persona.Admin)
+            assertTrue(rows("/enrollment-stops?limit=25&status=approved&pauseMonth="+months[1]).any{it.getString("id")==stopId})
+            assertFalse(rows("/enrollment-stops?limit=25&status=approved&pauseMonth="+months[0]).any{it.getString("id")==stopId})
+            val options=read("/enrollment-stops/options")
+            assertEquals(months[0],options.getString("schoolMonth"))
+            val count=options.getLong("upcomingPauseCount")
+            assertTrue(count>=1)
+            val dateLabel=java.time.YearMonth.parse(months[1]).format(java.time.format.DateTimeFormatter.ofPattern("LLLL yyyy",java.util.Locale.GERMAN))
+            val countLabel=java.text.NumberFormat.getIntegerInstance(java.util.Locale.GERMAN).format(count)
+            val badge=hasClickAction() and label("Teilnahmepausen im "+dateLabel) and label(countLabel)
+            shown(badge).assertIsEnabled()
+            capture("admin-home-count")
+            tap(badge);compose.waitUntil(25_000){nav.value.page==WorkspacePage.Stops()}
+            shown(action("Nächster Monat") and isSelected())
+            val upcomingRow=hasClickAction() and hasText(omarName,substring=true) and hasText("Pause erfasst",substring=true)
+            tap(upcomingRow);compose.waitUntil(25_000){nav.value.page==WorkspacePage.Stops(id=stopId)}
+            shown(label("Pause erfasst"))
+            for(action in listOf("Antrag genehmigen","Antrag ablehnen","Antrag zurückziehen"))
+                compose.onAllNodesWithText(action,substring=false).assertCountEquals(0)
+            capture("admin-upcoming-notice")
             signOut()
             stage="w28-final-guardian-reread"
             signIn("guardian-ar",Persona.Guardian)

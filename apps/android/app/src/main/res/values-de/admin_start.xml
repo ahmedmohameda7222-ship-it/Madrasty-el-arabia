@@ -30,4 +30,16 @@
     <string name="admin_start_news">Aktuelles</string>
     <string name="admin_start_active_tasks">Nur offene Aufgaben</string>
     <string name="admin_start_all_tasks">Alle Aufgaben</string>
+    <string name="admin_home_outstanding_value">Offen: %1$s</string>
+    <string name="admin_home_outstanding_unknown">Offene Beträge nicht verfügbar</string>
+    <string name="admin_home_outstanding">Offene Schulgebühren</string>
+    <string name="admin_home_slots_unknown">Anzahl der Unterrichtsstunden nicht verfügbar</string>
+    <string name="admin_home_slot_count">%1$s Unterrichtsstunden</string>
+    <string name="admin_home_open_tasks">Offene Aufgaben</string>
+    <string name="admin_home_pending_lessons">Ausstehende Anwesenheitsbestätigungen</string>
+    <string name="admin_home_attendance">Anwesenheit</string>
+    <string name="admin_home_lesson_coverage">Bestätigte Unterrichtsstunden: %1$s / %2$s</string>
+    <string name="admin_home_lesson_marks">Anwesenheitsmarkierungen je Unterrichtsstunde</string>
+    <string name="admin_home_unavailable">Nicht verfügbar</string>
+    <string name="admin_home_collected_month">%1$s · Netto-Einnahmen</string>
 </resources>

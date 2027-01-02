@@ -6,7 +6,7 @@ import {z} from "zod";
 import {ApiResponseError,requestApi} from "@/api/client";
 import {webHeaders} from "@/api/client-headers";
 import {AsyncRegion,AsyncSurface} from "@/ui/AsyncSurface";
-import {billingMonth,schoolDateSchema,cashbookMonth,cashMovementInput,cashMovementKind,cashMovementReversalInput,bankReconciliationInput,financeLedgerEntry,financeLedgerChannel,type CashbookMonth,type FinanceLedgerEntry,type Locale} from "@madrasty/contracts";
+import {billingMonth,schoolDateSchema,cashbookMonth,cashMovementInput,cashMovementKind,cashMovementReversalInput,bankReconciliationInput,financeLedgerEntry,type CashbookMonth,type FinanceLedgerEntry,type Locale} from "@madrasty/contracts";
 import {TimetableRead,timetableError,useTimetableRead} from "@/features/school/timetable/shared";
 import {AcademicPageItems,useAcademicPage,useAcademicDraftExit,type AcademicDraftExitGate} from "@/features/academics/shared";
 import {useSchoolCommand} from "@/api/commands";
@@ -21,19 +21,21 @@ type Movement=ReturnType<typeof cashMovementInput.parse>;
 type Reversal=ReturnType<typeof cashMovementReversalInput.parse>;
 type CashExpectation={actorId:string;currency:string;kind:string;signedMinor:number;description:string;date?:string;reversalOf?:string};
 type CashIntent={input:Movement|Reversal;expect:CashExpectation;dateHint:string;path:"/finance/cashbook"|"/finance/cashbook/reversals"};
+type AccountTab="cash"|"bank";
 function cashbookLedgerMatches(rows:FinanceLedgerEntry[],month:string,channel:string){
-  return new Set(rows.map(row=>row.id)).size===rows.length&&rows.every(row=>row.date.startsWith(month+"-")&&(!channel||row.channel===channel));
+  return new Set(rows.map(row=>row.id)).size===rows.length&&rows.every(row=>row.date.startsWith(month+"-")&&(channel==="transfer"?row.channel==="transfer":channel==="cash_account"?row.channel==="cash"||row.channel==="transfer":channel==="bank_account"?row.channel==="bank"||row.channel==="transfer":row.channel===channel));
 }
 function cashbookEntryMatches(entry:CashbookMonth["entries"][number],id:string,expect:CashExpectation){
   return entry.id===id&&entry.actorId===expect.actorId&&entry.kind===expect.kind&&entry.signedMinor===expect.signedMinor&&
     (!expect.date||entry.date===expect.date)&&(entry.reversalOf??undefined)===expect.reversalOf&&entry.description===expect.description;
 }
 const copy={
- ar:{title:"دفتر الخزنة",balance:"رصيد الخزنة الحالي",opening:"رصيد بداية الشهر",closing:"رصيد نهاية الفترة",income:"إيراد إضافي",donation:"تبرع",expense:"مصروف",bank_deposit:"إيداع في البنك",fee:"اشتراك نقدي",void:"تصحيح إيصال",refund:"رد مبلغ",in:"إجمالي المقبوض",out:"المصروفات",deposits:"الإيداعات البنكية",refunds:"المبالغ المرتجعة",corrections:"تصحيحات",month:"الشهر",new:"إضافة حركة",type:"نوع الحركة",date:"التاريخ",amount:"المبلغ",description:"السبب / البيان",save:"حفظ الحركة",review:"مراجعة",edit:"تعديل",saved:"تم تسجيل الحركة",empty:"لا توجد حركات",limited:"يتم عرض آخر ١٠٠٠ حركة.",export:"تحميل CSV"},
- de:{title:"Kassenbuch",balance:"Aktueller Kassenbestand",opening:"Anfangsbestand",closing:"Bestand zum Monatsende",income:"Sonstige Einnahme",donation:"Spende",expense:"Ausgabe",bank_deposit:"Bankeinzahlung",fee:"Barzahlung Schulgebühr",void:"Belegkorrektur",refund:"Erstattung",in:"Einnahmen",out:"Ausgaben",deposits:"Bankeinzahlungen",refunds:"Erstattungen",corrections:"Korrekturen",month:"Monat",new:"Neue Buchung",type:"Art",date:"Datum",amount:"Betrag",description:"Beschreibung / Grund",save:"Buchung speichern",review:"Prüfen",edit:"Bearbeiten",saved:"Buchung gespeichert",empty:"Keine Buchungen",limited:"Die letzten 1.000 Buchungen werden angezeigt.",export:"CSV herunterladen"},
+ ar:{title:"الخزنة والبنك",balance:"رصيد الخزنة المسجل للفترة",opening:"رصيد بداية الشهر",closing:"رصيد نهاية الفترة",income:"إيراد إضافي",donation:"تبرع",expense:"مصروف",bank_deposit:"إيداع في البنك",fee:"اشتراك نقدي",void:"تصحيح إيصال",refund:"رد مبلغ",in:"إجمالي المقبوض",out:"المصروفات",deposits:"الإيداعات البنكية",refunds:"المبالغ المرتجعة",corrections:"تصحيحات",month:"الشهر",new:"إضافة حركة",type:"نوع الحركة",date:"التاريخ",amount:"المبلغ",description:"السبب / البيان",save:"حفظ الحركة",review:"مراجعة",edit:"تعديل",saved:"تم تسجيل الحركة",empty:"لا توجد حركات",limited:"يتم عرض آخر ١٠٠٠ حركة.",export:"تحميل CSV"},
+ de:{title:"Kasse & Bank",balance:"Erfasster Kassenbestand zum Periodenende",opening:"Anfangsbestand",closing:"Bestand zum Monatsende",income:"Sonstige Einnahme",donation:"Spende",expense:"Ausgabe",bank_deposit:"Bankeinzahlung",fee:"Barzahlung Schulgebühr",void:"Belegkorrektur",refund:"Erstattung",in:"Einnahmen",out:"Ausgaben",deposits:"Bankeinzahlungen",refunds:"Erstattungen",corrections:"Korrekturen",month:"Monat",new:"Neue Buchung",type:"Art",date:"Datum",amount:"Betrag",description:"Beschreibung / Grund",save:"Buchung speichern",review:"Prüfen",edit:"Bearbeiten",saved:"Buchung gespeichert",empty:"Keine Buchungen",limited:"Die letzten 1.000 Buchungen werden angezeigt.",export:"CSV herunterladen"},
 } as const;
-export function Cashbook({locale,initialMonth}:{locale:Locale;initialMonth?:string}){
+export function Cashbook({locale,initialMonth,initialAccount="cash"}:{locale:Locale;initialMonth?:string;initialAccount?:AccountTab}){
   const [month,setMonth]=useState(initialMonth??""),[refresh,update]=useState(0),[editing,setEditing]=useState(false),t=copy[locale];
+  const [account,setAccount]=useState<AccountTab>(initialAccount);
   const result=useTimetableRead(`/finance/cashbook${month?"?month="+month:""}`,cashbookMonth,refresh);
   return <section className={css.workspace} data-cashbook-workspace>
     <h1>{t.title}</h1>
@@ -50,15 +52,25 @@ export function Cashbook({locale,initialMonth}:{locale:Locale;initialMonth?:stri
             if(next)params.set("month",next);else params.delete("month");
             window.history.replaceState(null,"",window.location.pathname+(params.size?"?"+params:"")+window.location.hash);
           }}/>
-        <CashbookContents key={data.month} locale={locale} data={data} version={refresh} current={cashbookCurrent}
-          onEditing={setEditing} refresh={()=>update(n=>n+1)}/>
+        <div className={css.cashbookTabs} role="tablist" aria-label={t.title}>
+          {(["cash","bank"] as const).map(value=><button key={value} id={`cashbook-tab-${value}`} role="tab" type="button" aria-selected={account===value} aria-controls={`cashbook-panel-${value}`} tabIndex={account===value?0:-1} disabled={editing} onKeyDown={event=>{
+            if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;
+            event.preventDefault();const next=event.key==="Home"?"cash":event.key==="End"?"bank":account==="cash"?"bank":"cash";
+            document.getElementById(`cashbook-tab-${next}`)?.click();document.getElementById(`cashbook-tab-${next}`)?.focus();
+          }} onClick={()=>{setAccount(value);const params=new URLSearchParams(window.location.search);params.set("account",value);window.history.replaceState(null,"",window.location.pathname+"?"+params+window.location.hash);}}>{value==="cash"?(locale==="ar"?"الخزنة":"Kasse"):(locale==="ar"?"البنك":"Bank")}</button>)}
+        </div>
+        <section hidden id={`cashbook-panel-${account==="cash"?"bank":"cash"}`} role="tabpanel" aria-labelledby={`cashbook-tab-${account==="cash"?"bank":"cash"}`}/>
+        <section className={css.cashbookPanel} id={`cashbook-panel-${account}`} role="tabpanel" aria-labelledby={`cashbook-tab-${account}`}>
+        <CashbookContents key={data.month+account} account={account} locale={locale} data={data} version={refresh} current={cashbookCurrent}
+          onEditing={setEditing} refresh={()=>update(n=>n+1)}/></section>
       </>;
     }}</TimetableRead>
   </section>;
 }
-function CashbookContents({locale,data,version,current,onEditing,refresh}:{locale:Locale;data:CashbookMonth;version:number;current:boolean;onEditing:(value:boolean)=>void;refresh:()=>void}){
+function CashbookContents({locale,data,account,version,current,onEditing,refresh}:{locale:Locale;data:CashbookMonth;account:AccountTab;version:number;current:boolean;onEditing:(value:boolean)=>void;refresh:()=>void}){
   const t=copy[locale],ar=locale==="ar",money=(n:number)=>financeAmount(Math.abs(n),data.currency,locale);
-  const [term,setTerm]=useState(""),[query,setQuery]=useState(""),[channel,setChannel]=useState<""|z.infer<typeof financeLedgerChannel>>("");
+  const [term,setTerm]=useState(""),[query,setQuery]=useState(""),[transfersOnly,setTransfersOnly]=useState(false);
+  const channel=transfersOnly?"transfer":account==="cash"?"cash_account":"bank_account";
   const [activeEditor,setActiveEditor]=useState<{owner:string;entry?:FinanceLedgerEntry}>(),[bankEditing,setBankEditing]=useState(false);
   const [confirmed,setConfirmed]=useState<CashbookMonth["entries"][number]>();
   const editorOrigin=useRef<HTMLButtonElement|null>(null);
@@ -76,35 +88,31 @@ function CashbookContents({locale,data,version,current,onEditing,refresh}:{local
   useEffect(()=>{const timer=setTimeout(()=>setQuery(term.trim()),220);return()=>clearTimeout(timer);},[term]);
   const ledger=useAcademicPage(`/finance/ledger?limit=25&month=${data.month}${channel?"&channel="+channel:""}${query?"&q="+encodeURIComponent(query):""}`,ledgerRows,version,true,true);
   return <>
-    <div className={css.balance}><span>{t.balance}</span><strong><bdi>{data.balanceMinor<0?"−":""}{money(data.balanceMinor)}</bdi></strong></div>
-    <p id="cashbook-period-summary" className={css.secondary}>{ar?"ملخص الخزنة للفترة المحددة · ":"Kassenübersicht für den gewählten Monat · "}<bdi>{financeDate(data.month,locale,"month")}</bdi></p>
+    {account==="cash"?<><div className={css.balance}><span>{t.balance}</span><strong><bdi>{data.closingMinor<0?"−":""}{money(data.closingMinor)}</bdi></strong></div>
     <div className={css.metrics}>{([["in",data.incomeMinor],["out",data.expenseMinor]] as const).map(([label,value])=><div key={label}><small>{t[label]}</small><strong><bdi>{value<0?"−":""}{money(value)}</bdi></strong></div>)}</div>
     <details className={css.disclosure}><summary>{locale==="ar"?"تفاصيل الشهر":"Monatsdetails"}</summary><div className={css.metrics}>{([["opening",data.openingMinor],["deposits",data.depositsMinor],["refunds",data.refundsMinor],["corrections",data.correctionsMinor],["closing",data.closingMinor]] as const).map(([label,value])=><div key={label}><small>{t[label]}</small><strong><bdi>{value<0?"−":""}{money(value)}</bdi></strong></div>)}</div></details>
-    <section aria-label={ar?"الحركات البنكية المسجلة":"Erfasste Bankbewegungen"} className={css.panel}>
+    </>:<section aria-label={ar?"الحركات البنكية المسجلة":"Erfasste Bankbewegungen"} className={css.panel}>
       <h2>{ar?"الحركات البنكية المسجلة":"Erfasste Bankbewegungen"}</h2>
-      <p className={css.secondary}>{ar?"للفترة المحددة فقط؛ لا تمثل رصيد البنك أو كشف الحساب البنكي.":"Nur für den gewählten Monat; kein Bankkontostand und kein Bankauszug."}</p>
+      <p className={css.secondary}>{ar?"حركات الفترة المسجلة؛ لا تمثل رصيد البنك أو كشف الحساب البنكي.":"Erfasste Monatswerte; kein Bankkontostand und kein Bankauszug."}</p>
       {data.recordedBank?<div className={css.metrics}>{([[ar?"وارد للبنك":"Bankzugänge",data.recordedBank.inflowMinor],[ar?"صادر من البنك":"Bankabgänge",data.recordedBank.outflowMinor],[ar?"صافي الحركات المسجلة":"Netto erfasst",data.recordedBank.netMinor]] as const).map(([label,value])=><div key={label}><small>{label}</small><strong><bdi>{value<0?"−":""}{money(value)}</bdi></strong></div>)}</div>:<p>{ar?"إجمالي الحركات البنكية غير متاح.":"Summe der Bankbewegungen nicht verfügbar."}</p>}
-    </section>
-    {data.bankReconciliation&&<BankReconciliation locale={locale} data={data} current={current&&!activeEditor} onEditing={setBankEditing} refresh={refresh}/>}
+    </section>}
+    {account==="bank"&&data.bankReconciliation&&<BankReconciliation locale={locale} data={data} current={current&&!activeEditor} onEditing={setBankEditing} refresh={refresh}/>}
     {confirmed&&<div role="status" className={css.panel}><strong>{t.saved}</strong><p><bdi>{confirmed.description}</bdi> · <bdi>{financeDate(confirmed.date,locale)}</bdi> · <bdi dir="ltr">{confirmed.signedMinor<0?"−":"+"}{money(confirmed.signedMinor)}</bdi></p></div>}
-    {!activeEditor&&current&&<a className="plain-button" href={"/"+locale+"/school/more/receipts?state=needs_matching&month="+data.month}>{ar?"مدفوعات تحتاج مطابقة":"Offene Zahlungszuordnungen"}</a>}
-    {data.canPost&&!activeEditor&&!bankEditing&&<button id="cashbook-new" className="primary-button" type="button" disabled={!current} onClick={event=>openEditor("new",event.currentTarget)}>{t.new}</button>}
+    {account==="cash"&&data.canPost&&!activeEditor&&!bankEditing&&<button id="cashbook-new" className="primary-button" type="button" disabled={!current} onClick={event=>openEditor("new",event.currentTarget)}>{t.new}</button>}
     {activeEditor&&<CashbookWriteForm key={activeEditor.owner} locale={locale} data={data} current={current&&data.canPost}
       owner={activeEditor.owner} entry={activeEditor.entry} close={closeEditor}/>}
     <h2 id="cashbook-ledger-heading" tabIndex={-1}>{ar?"سجل الحسابات":"Buchungen"}</h2>
-    <p className={css.secondary}>{ar?"مرشح الحساب أدناه يغير السجل فقط، وليس رصيد الخزنة أعلاه.":"Der Kontofilter unten ändert nur die Buchungsliste, nicht den Kassenbestand oben."}</p>
-    <NativeSearchField locale={locale} label={ar?"بحث في الحركات":"Buchungen suchen"} maxLength={100} disabled={!!activeEditor}
+    <NativeSearchField locale={locale} label={ar?"بحث في الحركات":"Buchungen suchen"} maxLength={100} disabled={!!activeEditor||bankEditing}
       value={term} onValueChange={setTerm} clear={()=>{setTerm("");setQuery("");}}/>
-    <label htmlFor="cashbook-account-filter">{ar?"الحساب":"Konto"}<NativeScopeSelect id="cashbook-account-filter" aria-label={ar?"الحساب":"Konto"} value={channel} disabled={!!activeEditor} onChange={e=>setChannel(financeLedgerChannel.safeParse(e.target.value).data??"")}><option value="">{ar?"الكل":"Alle"}</option><option value="cash">{ar?"نقدي":"Kasse"}</option><option value="bank">{ar?"البنك":"Bank"}</option><option value="transfer">{ar?"نقل بين الحسابين":"Umbuchungen"}</option></NativeScopeSelect></label>
-    {channel==="bank"&&<p className={css.secondary}>{ar?"سجل الحركات البنكية المسجلة فقط.":"Nur erfasste Bankbuchungen."}</p>}
-    {current&&!activeEditor&&<details className={css.disclosure}><summary>{ar?"تنزيل دفتر الخزنة":"Kassenbuch herunterladen"}</summary><div className="header-actions">{data.entryCount===data.entries.length&&<a className="plain-button" download href={"/api/v1/finance/cashbook/export?month="+data.month}>{t.export}</a>}{data.entryCount<=100&&<a className="plain-button" download href={"/api/v1/finance/cashbook/pdf?month="+data.month+"&locale="+locale}>PDF</a>}</div>{data.entryCount>data.entries.length&&<p>{ar?"الملف أكبر من الحد المسموح.":"Die Datei überschreitet das Exportlimit."}</p>}</details>}
+    <label className={css.cashbookTransferFilter}><input type="checkbox" checked={transfersOnly} disabled={!!activeEditor||bankEditing} onChange={event=>setTransfersOnly(event.target.checked)}/>{ar?"التحويلات فقط":"Nur Umbuchungen"}</label>
+    {account==="cash"&&current&&!activeEditor&&<details className={css.disclosure}><summary>{ar?"تنزيل دفتر الخزنة":"Kassenbuch herunterladen"}</summary><div className="header-actions">{data.entryCount===data.entries.length&&<a className="plain-button" download href={"/api/v1/finance/cashbook/export?month="+data.month}>{t.export}</a>}{data.entryCount<=100&&<a className="plain-button" download href={"/api/v1/finance/cashbook/pdf?month="+data.month+"&locale="+locale}>PDF</a>}</div>{data.entryCount>data.entries.length&&<p>{ar?"الملف أكبر من الحد المسموح.":"Die Datei überschreitet das Exportlimit."}</p>}</details>}
     <AsyncRegion shape="records">{ledger.visible?.items&&!cashbookLedgerMatches(ledger.visible.items,data.month,channel)?
       <AsyncSurface locale={locale} state={{kind:"error",retry:ledger.retry}}/>:
-      <AcademicPageItems locale={locale} page={ledger} filteredEmpty={!!query||!!channel} emptyMessage={query||channel?undefined:t.empty}>{items=><ul className={css.entries}>{items.map(entry=><li key={entry.id}>
-       <strong className={entry.signedMinor<0?css.negative:css.positive}><bdi>{entry.channel==="transfer"?financeAmount(Math.abs(entry.signedMinor),entry.currency,locale):(entry.signedMinor<0?"−":"+")+financeAmount(Math.abs(entry.signedMinor),entry.currency,locale)}</bdi></strong>
+      <AcademicPageItems locale={locale} page={ledger} filteredEmpty={!!query||transfersOnly} emptyMessage={query||transfersOnly?undefined:t.empty}>{items=><ul className={css.entries}>{items.map(entry=><li key={entry.id}>
+       <strong className={(entry.channel==="transfer"&&account==="bank"?-entry.signedMinor:entry.signedMinor)<0?css.negative:css.positive}><bdi>{((entry.channel==="transfer"&&account==="bank"?-entry.signedMinor:entry.signedMinor)<0?"−":"+")+financeAmount(Math.abs(entry.signedMinor),entry.currency,locale)}</bdi></strong>
        <div><strong>{entry.reversalOf?(ar?"تصحيح حركة":"Buchungskorrektur"):entry.kind==="fee"&&entry.channel==="bank"?(ar?"اشتراك بتحويل بنكي":"Schulgebühr per Überweisung"):t[entry.kind]}</strong>
         <small>{entry.channel==="transfer"?(entry.signedMinor<0?(ar?"إلى البنك":"Zur Bank"):(ar?"إلى الخزنة":"Zur Kasse")):entry.channel==="bank"?(ar?"البنك":"Bank"):(ar?"الخزنة":"Kasse")} · <bdi>{financeDate(entry.date,locale)}</bdi></small><small>{entry.receiptId?(ar?"مرجع الإيصال: ":"Belegreferenz: "):""}<bdi>{entry.description}</bdi></small>
-        {entry.receiptId&&<a href={"/"+locale+"/school/more/receipts?receipt="+entry.receiptId+"&returnCashbook=1&month="+data.month}>{ar?"فتح الإيصال":"Beleg öffnen"}</a>}
+        {entry.receiptId&&<a href={"/"+locale+"/school/more/receipts?receipt="+entry.receiptId+"&returnCashbook=1&month="+data.month+"&account="+account}>{ar?"فتح الإيصال":"Beleg öffnen"}</a>}
         {data.canPost&&entry.canReverse&&!activeEditor&&!bankEditing&&<button id={"cashbook-correct-"+entry.id} type="button" disabled={!current} className="plain-button" onClick={event=>openEditor(entry.id,event.currentTarget,entry)}>
           {ar?"تصحيح الحركة":"Buchung korrigieren"}</button>}
        </div>

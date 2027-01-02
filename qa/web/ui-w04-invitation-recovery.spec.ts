@@ -28,8 +28,10 @@ test("W04 registration succeeds independently from invitation failure; correctin
   await fixtureApi(school,"/invitations",{token:admin,persona:"admin",method:"POST",key:school.run+".w04-missing-email",body:issueBody,status:404});
   expect(await read(list)).toEqual([]);
   const adult=await read(recipient);
+  expect(adult.invitationEligible).toBe(false);
   const email=`qa-w04-${school.run}@example.invalid`;
   await fixtureApi(school,recipient,{token:admin,persona:"admin",method:"PATCH",key:school.run+".w04-correct-email",body:{revision:adult.revision,displayName:adult.displayName,contactEmail:email,contactPhone:adult.contactPhone,correspondenceLocale:adult.correspondenceLocale,birthDate:adult.birthDate??null,emergencyAddress:adult.emergencyAddress??null}});
+  expect((await read(recipient)).invitationEligible).toBe(true);
   await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:admin,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"},{name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:randomBytes(32).toString("hex"),url:localOrigin,httpOnly:false,secure:performanceProduction,sameSite:"Lax"},{name:"madrasty-ui-locale",value:"de",url:localOrigin}]);
   await page.goto("/de/school/students?view=guardians&guardian="+guardian);
   const panel=page.locator(".family-guardian-invitation");
@@ -48,7 +50,11 @@ test("W04 registration succeeds independently from invitation failure; correctin
   expect(await school.markW04InvitationBounced(first.id,guardian,first.generation)).toBe(false);expect(await read(list)).toEqual([bounced]);
   expect(await Promise.all(children.map((id:string)=>read("/school/students/"+id)))).toEqual(before);
   expect(await Promise.all(children.map((id:string)=>read("/school/students/"+id+"/enrollments")))).toEqual(placements);
-  await page.reload();await expect(panel.getByText("Einladung konnte nicht zugestellt werden",{exact:true})).toBeVisible();
+  // The retired invitation queue may only resolve its exact guardian owner.
+  await page.goto("/de/school/students?invite="+first.id);
+  await expect(page).toHaveURL(new RegExp("/school/students\\?guardian="+guardian+"$"));
+  await expect(page.locator(".family-inline-invitations")).toHaveCount(0);
+  await expect(panel.getByText("Einladung konnte nicht zugestellt werden",{exact:true})).toBeVisible();
   await expect(panel.getByText("Einladung ausstehend",{exact:true})).toBeVisible();
   await panel.getByRole("button",{name:"Einladung neu ausstellen",exact:true}).click();
   const corrected=`qa-w04-corrected-${school.run}@example.invalid`;
@@ -57,6 +63,7 @@ test("W04 registration succeeds independently from invitation failure; correctin
   await panel.getByRole("button",{name:"Bestätigen",exact:true}).click();
   expect([200,201]).toContain((await reissued).status());
   await expect(panel.getByText("Einladung gespeichert.",{exact:true})).toBeVisible();
+  await expect(page.locator(".guardian-contact-summary")).toContainText(corrected);
   const after=await read(list);
   expect(after).toHaveLength(2);
   expect(after[0]).toMatchObject({recipientId:guardian,email:corrected,validity:"pending",generation:first.generation+1});

@@ -29,7 +29,7 @@ test("signed attendance routing authority is published before unrelated reads an
  const reports=workspace.indexOf("val reports=loadAccountSurface",access);
  const stops=workspace.indexOf("val stops=loadAccountSurface",access);
  assert.ok(access>=0&&publish>access&&settled>publish&&reports>settled&&stops>reports);
- assert.match(home,/actionEnabled=ready&&!awaitingAttendanceAccess/);
+ assert.match(home,/enabled=ready&&\(target==null\|\|singleAttendanceRoutingReady\)/);
  assert.match(home,/if\(target==null\|\|attendanceRouteReady\)/);
  assert.match(home,/enabled=ready&&!awaitingAttendanceAccess/);
  assert.match(home,/\(attendance==null\|\|attendanceRouteReady\)/);

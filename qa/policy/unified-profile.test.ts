@@ -46,7 +46,7 @@ test("teacher and admin can save private self-profile data without changing anot
   } finally { await school.close(); }
 });
 
-test("guardian can edit own display name without modifying children or login email", async () => {
+test("guardian cannot edit own display name/DOB or child identity, but may edit own contact", async () => {
   const school = schoolFixtures();
   try {
     await school.seed();
@@ -55,11 +55,15 @@ test("guardian can edit own display name without modifying children or login ema
     const before = (await fixtureApi(school, path, { token })).payload.data;
     const body = {kind:"guardian",revision:before.guardian.revision,displayName:before.displayName + " QA",
       birthDate:before.guardian.birthDate,phone:before.guardian.phone,emergencyAddress:before.guardian.emergencyAddress};
-    await fixtureApi(school, path, {token,persona:"guardian",method:"PATCH",key:school.run+".guardian-name",body});
+    await fixtureApi(school, path, {token,persona:"guardian",method:"PATCH",key:school.run+".guardian-name",body,status:403});
+    await fixtureApi(school,path,{token,persona:"guardian",method:"PATCH",key:school.run+".guardian-birth",body:{...body,displayName:before.displayName,birthDate:before.guardian.birthDate==="1988-02-04"?"1989-02-04":"1988-02-04"},status:403});
+    await fixtureApi(school,path,{token,persona:"guardian",method:"PATCH",key:school.run+".guardian-contact",body:{...body,displayName:before.displayName,phone:"+4912345678"}});
     const after = (await fixtureApi(school, path, {token})).payload.data;
-    assert.equal(after.displayName,body.displayName);
+    assert.equal(after.displayName,before.displayName);
+    assert.equal(after.guardian.birthDate,before.guardian.birthDate);
+    assert.equal(after.guardian.phone,"+4912345678");
     assert.deepEqual(after.children,before.children);
     assert.equal(after.loginEmail,before.loginEmail);
-    await fixtureApi(school, path, {token,persona:"guardian",method:"PATCH",key:school.run+".guardian-name-restore",body:{...body,revision:after.guardian.revision,displayName:before.displayName}});
+    await fixtureApi(school, path, {token,persona:"guardian",method:"PATCH",key:school.run+".guardian-contact-restore",body:{...body,revision:after.guardian.revision,displayName:before.displayName}});
   } finally { await school.close(); }
 });

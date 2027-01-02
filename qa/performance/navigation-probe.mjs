@@ -7,7 +7,7 @@ export function primarySelector(persona,tab){
   if(tab==="calendar")return ".school-month-grid[data-calendar-ready='true']";
   if(tab==="messages")return ".inbox-panel .comms-thread-row,.inbox-panel [data-async-state='empty']";
   if(tab==="more")return persona==="guardian"?'.reference-preferences .reference-preference-form select[name="theme"]':".more-row";
-  return persona==="admin"?".admin-start-hero":persona==="guardian"?".guardian-home-day":".teacher-home-assignment";
+  return persona==="admin"?".admin-start-hero":persona==="guardian"?".guardian-home-day":".teacher-home-section";
 }
 
 // Browser-monotonic DOM readiness proxy. Keep the existing host-clock

@@ -80,7 +80,7 @@ test("UI-T06-09 signed desktop comparison uses only password login and one revie
     const path="/de/school/more/bank";
     expect((await page.goto(path))?.status()).toBe(200);
     await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","admin");
-    const workspace=page.getByRole("heading",{name:"Zahlungskonto",level:1,exact:true}).locator("xpath=..");
+    const workspace=page.getByRole("heading",{name:"Bankverbindung & Zahlungsarten",level:1,exact:true}).locator("xpath=..");
     await expect(workspace.getByRole("heading",{name:"Aktives Zahlungskonto",level:2,exact:true})).toBeVisible();
     const beneficiary=workspace.getByRole("textbox",{name:"Name des Zahlungsempfängers",exact:true});
     const active=workspace.locator(".copy-value > bdi").filter({hasText:seed.beneficiary});
@@ -109,6 +109,8 @@ test("UI-T06-09 signed desktop comparison uses only password login and one revie
       return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
     });
     expect(contrast).toBeGreaterThanOrEqual(4.5);
+    await expect(beneficiary).toHaveCount(0);
+    await workspace.getByRole("button",{name:"Bearbeiten",exact:true}).click();
     await beneficiary.fill(proposed.beneficiary);
     const preview=responseFor("POST",api+"/preview");
     await activate(workspace.getByRole("button",{name:"Daten prüfen",exact:true}));

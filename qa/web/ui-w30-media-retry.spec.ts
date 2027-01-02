@@ -157,7 +157,7 @@ test("W30 actual signed voice PUT and message interruptions preserve exact retry
       await page.screenshot({path:info.outputPath("upload-failure.png")});
       await composer.getByRole("button",{name:"Anhang erneut hochladen",exact:true}).click();
       await expect(page.locator(".comms-message-area .comms-pending").getByText("Nachricht konnte nicht gesendet werden. Der Entwurf ist hier verfügbar.",{exact:true})).toBeVisible({timeout:60000});
-      await expect(composer.getByText("Anhang ist sendebereit",{exact:true})).toBeVisible();
+      await expect(composer.getByText("Anhang ist sendebereit",{exact:true})).toHaveCount(0);
       expect((await read()).map(row=>row.id).sort()).toEqual(prior);
       await page.screenshot({path:info.outputPath("send-failure.png")});
       await composer.getByRole("button",{name:"Erneut senden",exact:true}).click();

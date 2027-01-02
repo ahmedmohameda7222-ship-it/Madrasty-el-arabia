@@ -1,7 +1,6 @@
 <resources>
     <string name="invite_title">الدعوات</string>
     <string name="invite_landing">دعوة إلى مدرستي العربية</string>
-    <string name="invite_continue">متابعة الدعوة</string>
     <string name="invite_new_password">كلمة سر جديدة</string>
     <string name="invite_repeat_password">تأكيد كلمة السر</string>
     <string name="invite_activate">تفعيل الحساب</string>
@@ -31,4 +30,6 @@
     <string name="invite_selected_count">عدد المحددين: %1$d</string>
     <string name="invite_reload_record">راجع بيانات الدعوة الحالية</string>
     <string name="invite_reissued_to">تم إصدار دعوة جديدة لعنوان %1$s.</string>
+    <string name="invite_email_confirmed">تم تأكيد بريدك الإلكتروني وتعيين كلمة السر بنجاح.</string>
+    <string name="invite_new_account">إنشاء كلمة سر جديدة</string>
 </resources>

@@ -2,7 +2,7 @@
 
 import { NativeScopeSelect } from "../../ui/NativeControls";
 import { useEffect,useLayoutEffect,useRef,useState,type ReactNode,type RefObject } from "react";
-import { childSummarySchema,curriculumOffering,curriculumSubject,type CurriculumOffering,type Locale } from "@madrasty/contracts";
+import { childSummarySchema,curriculumOffering,curriculumSubject,evaluationEntry,type EvaluationEntry,type CurriculumOffering,type Locale } from "@madrasty/contracts";
 import { useSearchParams } from "next/navigation";
 import { z } from "zod";
 import { ApiResponseError } from "@/api/client";
@@ -20,9 +20,9 @@ function assessmentStaffChoice(items:CurriculumOffering[],allowed:(item:Curricul
   const eligible=items.filter(allowed);
   return requested?eligible.find(item=>item.id===requested):eligible[0];
 }
-export type AssessmentContext={child?:string;offering?:CurriculumOffering;version:number;initial?:string;scopeReady:boolean;refresh:()=>void};
-export function AssessmentScope({locale,allow,children:render,staffEmptyMessage,gate}:{
-  locale:Locale;allow:(offering:CurriculumOffering)=>boolean;staffEmptyMessage?:string;
+export type AssessmentContext={child?:string;offering?:CurriculumOffering;version:number;initial?:string;initialEvaluation?:EvaluationEntry;scopeReady:boolean;refresh:()=>void};
+export function AssessmentScope({locale,allow,children:render,staffEmptyMessage,gate,compactGuardian=false}:{
+  locale:Locale;allow:(offering:CurriculumOffering)=>boolean;staffEmptyMessage?:string;compactGuardian?:boolean;
   children:(scope:AssessmentContext)=>ReactNode;gate:RefObject<AcademicDraftExitGate|null>;
 }){
   const {persona}=useAccountScope(),route=useSearchParams(),selection=useGuardianSelection();
@@ -40,6 +40,8 @@ export function AssessmentScope({locale,allow,children:render,staffEmptyMessage,
   },[gate]);
   const pupils=useTimetableRead(guardian?"/me/children?limit=100":null,children,version,loadAcademicGuardianChildren);
   const courses=useTimetableRead(teacher?"/academics/offerings":null,offerings,version);
+  const initialEvaluation=useTimetableRead(teacher&&initial&&!selected?`/academics/evaluations/${initial}`:null,evaluationEntry,version);
+  const directRecord=initialEvaluation.value?.data?.id===initial?initialEvaluation.value?.data:undefined;
   const catalog=useTimetableRead(teacher?"/academics/subjects?limit=100":null,subjects,version);
   const childrenReady=guardian&&selection.ready&&!!pupils.value?.data&&!pupils.pending&&!pupils.value.error&&pupils.value.readRevision===version;
   const activeChild=guardian&&selection.ready&&!invalidChild?(explicitChild?pupils.value?.data?.find(item=>item.id===explicitChild):
@@ -56,7 +58,7 @@ export function AssessmentScope({locale,allow,children:render,staffEmptyMessage,
   }
   const offeringsReady=teacher&&!!courses.value?.data&&!courses.pending&&!courses.value.error&&courses.value.readRevision===version;
   const choices=courses.value?.data?.filter(allow)??[];
-  const requested=selected||prior.current?.id||"";
+  const requested=selected||directRecord?.offeringId||prior.current?.id||"";
   const offering=assessmentStaffChoice(choices,allow,requested);
   const retained=offering??(gate.current?.dirty||gate.current?.pending?prior.current:undefined);
   useLayoutEffect(()=>{if(offeringsReady&&offering)prior.current=offering;},[offeringsReady,offering?.id]);
@@ -69,7 +71,7 @@ export function AssessmentScope({locale,allow,children:render,staffEmptyMessage,
   if(guardian)return <>
     {offline?<AsyncSurface locale={locale} state={{kind:"offline",retry:pupils.retry}}/>:
       <TimetableRead locale={locale} result={pupils} shape="roster" showRefresh>{items=>items.length?
-        <div className="guardian-inline-scope"><GuardianChildMenu locale={locale} choices={items} selected={activeChild} enabled={childrenReady} onSelect={chooseChild}/></div>:
+        <div className={compactGuardian?"guardian-inline-scope guardian-evaluation-scope":"guardian-inline-scope"}><GuardianChildMenu locale={locale} choices={items} selected={activeChild} enabled={childrenReady} onSelect={chooseChild}/>{compactGuardian&&activeChild?.currentClass&&<small><bdi>{locale==="ar"?activeChild.currentClass.nameAr:activeChild.currentClass.nameDe}</bdi></small>}</div>:
         childrenReady&&!childRefused?<AsyncSurface locale={locale} state={{kind:"empty",message:locale==="ar"?"لا يوجد أطفال مرتبطون بحسابك حاليًا.":"Mit Ihrem Konto sind derzeit keine Kinder verknüpft."}}/>:null}</TimetableRead>}
     {childRefused&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
     {activeChild&&!childRefused&&render({child:activeChild.id,version,initial,scopeReady:childrenReady,refresh})}
@@ -89,8 +91,9 @@ export function AssessmentScope({locale,allow,children:render,staffEmptyMessage,
         </NativeScopeSelect>
         {offering&&<AcademicScopeValue>{label(offering)}</AcademicScopeValue>}
       </label>:offeringsReady&&!requested&&!initial?<AsyncSurface locale={locale} state={{kind:"empty",message:staffEmptyMessage}}/>:null}</TimetableRead>}
+    {initial&&!selected&&<TimetableRead locale={locale} result={initialEvaluation} shape="detail">{()=>null}</TimetableRead>}
     {offeringsReady&&!!requested&&!offering&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
-    {(retained||!selected&&initial)&&render({offering:retained,version,initial:selected?undefined:initial,
-      scopeReady:offeringsReady&&(!retained||offering?.id===retained.id),refresh})}
+    {retained&&(!initial||selected||directRecord)&&render({offering:retained,version,initial:selected?undefined:initial,initialEvaluation:selected?undefined:directRecord,
+      scopeReady:offeringsReady&&offering?.id===retained.id&&(!initial||!!selected||directRecord?.offeringId===offering?.id),refresh})}
   </>;
 }

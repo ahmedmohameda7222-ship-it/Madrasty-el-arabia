@@ -2,18 +2,17 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const read=p=>readFileSync(new URL("../../"+p,import.meta.url),"utf8");
-test("W27 both clients preserve subject disclosure but partition all loaded unassessed before assessed history",()=>{
- const w=read("apps/web/src/features/academics/Homework.tsx"),n=read("apps/android/app/src/main/java/de/madrasty/app/academics/HomeworkScreen.kt");
- assert.ok(w.includes('guardianHomeworkSections(guardianHomeworkGroups((scoped??[]).filter'));
- assert.match(w,/groupKey=section.kind\+":"\+subjectId/);
- assert.ok(w.includes('page.visible?.cursor'));
- assert.ok(w.includes('knownSchoolDay'));
- assert.ok(n.includes('listOf("today","past","upcoming","unassessed","received","assessed")'));
- assert.ok(n.includes('row.optJSONObject("submission")?.optString("state")=="received"'));
- assert.ok(n.includes('guardianHomeworkGroups(phase)'));
- assert.ok(n.includes('if(page.nextCursor!=null)'));
- assert.ok(n.includes('familySchoolDay'));
-
+test("W27 Guardian open and completed pages use recorded receipt rather than grades; no false empty while paged or stale",()=>{
+ const w=read("apps/web/src/features/academics/Homework.tsx"),n=read("apps/android/app/src/main/java/de/madrasty/app/academics/HomeworkScreen.kt"),p=read("apps/web/src/features/academics/homework-priority.ts");
+ assert.match(w,/guardianHomeworkRows\(scoped\?\?\[\],guardianView,subjectFilter\)/);
+ assert.match(w,/guardianHomeworkEmpty\(guardianRows,workCurrent,page.visible\?\.cursor\)/);
+ assert.match(p,/submission\?\.state==="received"/);
+ assert.match(p,/current&&!cursor/);
+ assert.match(w,/homeworkView/);assert.match(w,/knownSchoolDay/);
+ assert.match(n,/guardianHomeworkRows\(page.data,guardianView,subjectFilter\)/);
+ assert.match(n,/guardianHomeworkEmpty\(visible,homeworkCurrent,page.nextCursor\)/);
+ assert.match(n,/optString\("state"\)=="received"/);
+ assert.match(n,/if\(page.nextCursor!=null\)/);assert.match(n,/familySchoolDay/);
 });
 test("W09 authoritative school-day visibility preview distinguishes immediate from midnight and never promises notification delivery",()=>{
  const w=read("apps/web/src/features/academics/Homework.tsx");

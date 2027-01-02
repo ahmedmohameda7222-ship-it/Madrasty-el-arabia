@@ -138,7 +138,7 @@ internal fun ParentFinanceTabs(overview:Boolean,switch:()->Unit){
 }
 
 @Composable
-internal fun ParentInvoiceRow(item:JSONObject,modifier:Modifier=Modifier,onClick:()->Unit){
+internal fun ParentInvoiceRow(item:JSONObject,modifier:Modifier=Modifier,showStudent:Boolean=true,onClick:()->Unit){
     val locale=LocalConfiguration.current.locales[0]
     val state=item.getString("state")
     val status=when(state){"paid"->R.string.fee_paid;"partial"->R.string.fee_partial;"cancelled"->R.string.fee_cancelled;else->R.string.fee_unpaid}
@@ -150,9 +150,9 @@ internal fun ParentInvoiceRow(item:JSONObject,modifier:Modifier=Modifier,onClick
         maximumFractionDigits=minimumFractionDigits
     }
     fun amount(key:String)=isolate(money.format(java.math.BigDecimal(financePlainAmount(item.getLong(key),currency))))
-    val reference=isolate(period)+" · "+isolate(item.getString("invoiceNumber"))
+    val reference=(if(showStudent)isolate(period)+" · " else "")+isolate(item.getString("invoiceNumber"))
     val due=if(item.getLong("balanceMinor")>0L&&state!="cancelled")"\n"+stringResource(R.string.parent_invoice_due)+" "+isolate(de.madrasty.app.ui.formatSchoolDate(item.getString("dueDate"),locale))else ""
-    PolishRow(title=isolate(item.getString("studentName")),modifier=modifier,subtitle=reference+"\n"+stringResource(status)+due,trailing={
+    PolishRow(title=isolate(if(showStudent)item.getString("studentName") else period),modifier=modifier,subtitle=reference+"\n"+stringResource(status)+due,trailing={
         Column(Modifier.widthIn(max=120.dp),horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(3.dp)){
             Text(stringResource(R.string.parent_invoice_total),style=MaterialTheme.typography.labelSmall,textAlign=TextAlign.End)
             Text(amount("totalMinor"),modifier=Modifier.testTag("payer-invoice-total"),style=MaterialTheme.typography.titleSmall.copy(fontFeatureSettings="tnum"),textAlign=TextAlign.End)

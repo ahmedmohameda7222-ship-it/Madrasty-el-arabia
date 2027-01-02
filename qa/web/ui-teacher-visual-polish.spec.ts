@@ -77,7 +77,7 @@ test("Teacher Academics phone visual polish keeps German labels whole and Arabic
         await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,
           httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
         const page=await context.newPage();
-        await page.goto(`/${locale}/school/more/academics`);
+        await page.goto(`/${locale}/school/more/academics?legacy=1`);
         await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",adapter);
         await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","teacher");
         await expect(page.locator("html")).toHaveAttribute("dir",ar?"rtl":"ltr");
@@ -86,7 +86,8 @@ test("Teacher Academics phone visual polish keeps German labels whole and Arabic
         const segment=page.getByRole("button",{name:teaching,exact:true});
         const panelHeading=page.getByRole("heading",{level:2,name:teaching,exact:true});
         await expect(page.getByRole("combobox",{name:ar?"المادة والفصل والسنة":"Fach, Klasse und Schuljahr",exact:true})).toBeVisible({timeout:25_000});
-        await expect(page.getByRole("button",{name:ar?"تسجيل شرح":"Unterricht dokumentieren",exact:true})).toBeVisible();
+        await expect(page.getByRole("button",{name:ar?"تسجيل شرح":"Unterricht dokumentieren",exact:true})).toHaveCount(0);
+        await expect(page.getByRole("link",{name:ar?"فتح التدريس":"Unterricht öffnen",exact:true})).toBeVisible();
         await expect(segment).toHaveAttribute("aria-pressed","true");
         await expect(panelHeading).toBeVisible();
         await page.evaluate(()=>document.fonts.ready.then(()=>undefined));

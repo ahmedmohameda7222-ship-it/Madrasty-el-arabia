@@ -46,16 +46,16 @@ function gradebookClassScope(offerings:CurriculumOffering[],requested:string){
   const picked=classrooms.find(entry=>entry.classId===requested);
   return {classrooms,picked,refused:!!requested&&!picked};
 }
-function gradebookInboxPath(classId:string,ready:boolean,refused:boolean):`/${string}`|null{
+function gradebookInboxPath(classId:string,ready:boolean,refused:boolean,correctionsOnly=false):`/${string}`|null{
   if(!ready||refused)return null;
-  return classId?`/academics/grading?limit=25&classId=${encodeURIComponent(classId)}`:"/academics/grading?limit=25";
+  return `/academics/grading?limit=25${classId?`&classId=${encodeURIComponent(classId)}`:""}${correctionsOnly?"&correctionsOnly=1":""}`;
 }
-function gradebookInboxRows(input:InboxRow[],scopedClass:string){
+function gradebookInboxRows(input:InboxRow[],scopedClass:string,correctionsOnly=false){
   const accepted=new Map<string,InboxRow>();
   for(const row of input){
     const old=accepted.get(row.homeworkId);
     // The API grades authority on the assignment issue date. "All classes" is not restricted to today's picker catalog.
-    if(scopedClass&&row.classId!==scopedClass||row.graded>row.total||row.issuedOn>row.dueOn||
+    if(correctionsOnly&&(!row.workspaceCounts||row.workspaceCounts.toGrade<=0)||scopedClass&&row.classId!==scopedClass||row.graded>row.total||row.issuedOn>row.dueOn||
       old&&(old.classId!==row.classId||old.offeringId!==row.offeringId||old.issuedOn!==row.issuedOn||old.dueOn!==row.dueOn||
         old.title!==row.title||old.graded!==row.graded||old.total!==row.total||old.canEdit!==row.canEdit))return undefined;
     if(!old)accepted.set(row.homeworkId,row);
@@ -63,7 +63,7 @@ function gradebookInboxRows(input:InboxRow[],scopedClass:string){
   return [...accepted.values()];
 }
 
-export function Gradebook({locale,initial}:{locale:Locale;initial?:string}){
+export function Gradebook({locale,initial,homeworkWorkspace=false,correctionsOnly=false,rosterFromAssignment=false}:{locale:Locale;initial?:string;homeworkWorkspace?:boolean;correctionsOnly?:boolean;rosterFromAssignment?:boolean}){
   const text=copy[locale],labels=dictionary(locale),teacher=useAccountScope().persona==="teacher";
   const routeParams=useSearchParams();
   const [id,setId]=useState(initial),[classId,setClassId]=useState(()=>readGradebookContext(routeParams).classId);
@@ -108,9 +108,9 @@ export function Gradebook({locale,initial}:{locale:Locale;initial?:string}){
   const lease=useRef<{classId:string;version:number}|undefined>(undefined);
   if(classScopeReady&&!missingClass&&!invalidWork)lease.current={classId,version};
   const view=lease.current?.classId===classId&&!gradebookScopeRefused&&!invalidWork?lease.current:undefined;
-  const path=gradebookInboxPath(classId,!!view,gradebookScopeRefused);
+  const path=rosterFromAssignment?null:gradebookInboxPath(classId,!!view,gradebookScopeRefused,correctionsOnly);
   const page=useAcademicPage(path,homework,view?.version??version,true,true);
-  const raw=page.visible?.items,rows=raw&&gradebookInboxRows(raw,classId);
+  const raw=page.visible?.items,rows=raw&&gradebookInboxRows(raw,classId,correctionsOnly);
   const gradebookBrowseCurrent=classScopeReady&&!!rows&&!!path&&page.visible?.refresh===version&&!page.visible.error&&!page.busy&&page.notice===undefined;
   const inboxOffline=!raw&&!!page.visible?.error&&typeof navigator!=="undefined"&&!navigator.onLine&&!gradebookDenied(page.visible.error);
   const expected=gradebookSelection.current?.id===id?gradebookSelection.current:undefined;
@@ -124,11 +124,13 @@ export function Gradebook({locale,initial}:{locale:Locale;initial?:string}){
   const itemCurrent=classScopeReady&&!missingClass&&!invalidWork&&item.value?.data?.id===id&&item.value?.readRevision===version&&!item.pending&&!item.value.error;
   function leaveGradebook(origin?:HTMLElement){
     if(gradebookRosterExit.current){gradebookRosterExit.current(origin);return;}
-    const leave=()=>{approvedExit.current=true;setId(undefined);navigate({workId:""});setVersion(n=>n+1);};
+    const leave=()=>{approvedExit.current=true;
+      if(rosterFromAssignment&&id){const url=new URL(window.location.href);url.searchParams.delete("mode");url.searchParams.delete("class");window.history.replaceState(null,"",url);return;}
+      setId(undefined);navigate({workId:""});setVersion(n=>n+1);};
     const gate=gradebookRosterGate.current;
     if(gate)gate.requestExit(leave,origin);else leave();
   }
-  const backInShell=useAcademicBack("grading",!!id,leaveGradebook);
+  const backInShell=useAcademicBack(homeworkWorkspace?"homework":"grading",!!id,leaveGradebook);
   function restoreGradebookAnchor(){
     const anchor=gradebookBrowseAnchor.current;
     gradebookBrowseAnchor.current=null;
@@ -145,8 +147,9 @@ export function Gradebook({locale,initial}:{locale:Locale;initial?:string}){
   const fmt=new Intl.NumberFormat(locale);
   return <>
     <div hidden={!!id}>
-      <h1 ref={heading} tabIndex={-1}>{text.title}</h1>
-      <p>{locale==="ar"?"إدخال درجات الأعمال والاختبارات الموجودة. الدرجة صفر تختلف عن درجة لم تسجل.":"Punkte für bestehende Arbeiten und Prüfungen erfassen. Null Punkte sind nicht dasselbe wie fehlende Punkte."}</p>
+      <h1 ref={heading} tabIndex={-1}>{homeworkWorkspace?(locale==="ar"?"الواجبات - التصحيح":"Hausaufgaben · Korrigieren"):text.title}</h1>
+      {homeworkWorkspace&&<Link className="plain-button" href={`/${locale}/school/more/homework`}>{locale==="ar"?"كل الواجبات":"Alle Hausaufgaben"}</Link>}
+      {!homeworkWorkspace&&<p>{locale==="ar"?"إدخال درجات الأعمال والاختبارات الموجودة. الدرجة صفر تختلف عن درجة لم تسجل.":"Punkte für bestehende Arbeiten und Prüfungen erfassen. Null Punkte sind nicht dasselbe wie fehlende Punkte."}</p>}
       {classOffline?<AsyncSurface locale={locale} state={{kind:"offline",retry:choices.retry}}/>:
         <TimetableRead locale={locale} result={choices} shape="roster" showRefresh>{()=> <label className="auth-card academic-course-scope">{text.class}
           <NativeScopeSelect value={classId} disabled={!classScopeReady} onChange={event=>{
@@ -173,7 +176,7 @@ export function Gradebook({locale,initial}:{locale:Locale;initial?:string}){
         {raw&&!rows?<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>:
           inboxOffline?<AsyncSurface locale={locale} state={{kind:"offline",retry:page.retry}}/>:
           rows?.length===0&&!gradebookBrowseCurrent?page.notice!==undefined?<AcademicReadError locale={locale} error={page.notice} retry={page.retry}/>:null:
-          <AcademicPageItems locale={locale} page={page} moreDisabled={!gradebookBrowseCurrent}>{()=> <ul className="group-list">{(rows??[]).map(row=>
+          <AcademicPageItems locale={locale} page={page} moreDisabled={!gradebookBrowseCurrent} emptyMessage={correctionsOnly?(locale==="ar"?"لا توجد واجبات للتصحيح":"Keine Hausaufgaben zur Korrektur"):undefined}>{()=> <ul className="group-list">{(rows??[]).map(row=>
             <li key={row.homeworkId}><button id={`gradebook-work-${row.homeworkId}`} type="button" className="group-row" aria-disabled={!gradebookBrowseCurrent||undefined}
               onClick={event=>{
                 if(!gradebookBrowseCurrent)return;
@@ -184,6 +187,7 @@ export function Gradebook({locale,initial}:{locale:Locale;initial?:string}){
               <bdi>{row.title}</bdi><bdi>{row.classCode} · {locale==="ar"?row.subjectNameAr:row.subjectNameDe}</bdi>
               <time dateTime={row.dueOn}><bdi>{guardianAcademicDate(locale,row.dueOn)}</bdi></time>
               <span>{text.graded} · <bdi>{fmt.format(row.graded)} / {fmt.format(row.total)}</bdi></span>
+              {row.workspaceCounts&&<small data-homework-workspace-counts>{locale==="ar"?"تم التسليم":"Abgegeben"}: {fmt.format(row.workspaceCounts.submitted)} · {locale==="ar"?"تم التقييم":"Bewertet"}: {fmt.format(row.workspaceCounts.graded)}</small>}
               {row.submissionCounts&&<small>{locale==="ar"?"للتصحيح":"Zu korrigieren"} · {fmt.format(row.submissionCounts.toGrade)} · {locale==="ar"?"لم يُسلّم":"Nicht abgegeben"} · {fmt.format(row.submissionCounts.notReceived)} · {locale==="ar"?"غير مسجل":"Nicht erfasst"} · {fmt.format(row.submissionCounts.unknown)}</small>}
               {!row.canEdit&&<small>{labels.readOnly}</small>}
             </button></li>)}</ul>}</AcademicPageItems>}
@@ -197,7 +201,7 @@ export function Gradebook({locale,initial}:{locale:Locale;initial?:string}){
         classOffline?<AsyncSurface locale={locale} state={{kind:"offline",retry:choices.retry}}/>:
         choices.value?.error&&!available?<AcademicReadError locale={locale} error={choices.value.error} retry={choices.retry}/>:
         <AsyncRegion shape="roster"><TimetableRead locale={locale} result={item} showRefresh>{value=><GradeSheet key={id} locale={locale}
-          item={value} version={version} gate={gradebookRosterGate} nestedExit={gradebookRosterExit} beforeHistoryBack={()=>{approvedExit.current=true;}} current={itemCurrent}/>}</TimetableRead></AsyncRegion>}
+          item={value} version={version} gate={gradebookRosterGate} nestedExit={gradebookRosterExit} beforeHistoryBack={()=>{approvedExit.current=true;}} current={itemCurrent} correctionsOnly={correctionsOnly}/>}</TimetableRead></AsyncRegion>}
     </>}
   </>;
 }
@@ -264,16 +268,16 @@ function verifiedGradeHistory(rows:z.infer<typeof homeworkGradeCorrection>[],cur
   });
 }
 
-function GradeSheet({locale,item,version,gate,nestedExit,beforeHistoryBack,current}:{
+function GradeSheet({locale,item,version,gate,nestedExit,beforeHistoryBack,current,correctionsOnly=false}:{
   locale:Locale;item:HomeworkEntry;version:number;gate:RefObject<AcademicDraftExitGate|null>;
-  nestedExit:RefObject<((origin?:HTMLElement)=>void)|null>;beforeHistoryBack:()=>void;current:boolean;
+  nestedExit:RefObject<((origin?:HTMLElement)=>void)|null>;beforeHistoryBack:()=>void;current:boolean;correctionsOnly?:boolean;
 }){
   const text=copy[locale],labels=dictionary(locale),{persona,accountId,sessionId}=useAccountScope(),command=useSchoolCommand(persona);
   const [updated,setUpdated]=useState(0),[drafts,setDrafts]=useState<Record<string,ScoreDraft>>({});
   const [errors,setErrors]=useState<Record<string,string>>({}),[banner,setBanner]=useState<{message:string;error:boolean}>();
   const [busy,setBusy]=useState(false),[report,setReport]=useState<GradeReport>();
   const [editor,setEditor]=useState<IndividualDraft>(),[issue,setIssue]=useState<string>();
-  const [rosterFilter,setRosterFilter]=useState<GradebookFilter>("all");
+  const [rosterFilter,setRosterFilter]=useState<GradebookFilter>(correctionsOnly?"received":"all");
   const [nextEditor,setNextEditor]=useState<{studentId:string;refresh:number}>();
   const batchFlight=useRef(false),individualFlight=useRef(false),operationFlight=useRef(false);
   const heading=useRef<HTMLHeadingElement>(null),editorField=useRef<HTMLInputElement>(null),status=useRef<HTMLParagraphElement>(null);

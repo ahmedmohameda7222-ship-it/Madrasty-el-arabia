@@ -47,27 +47,24 @@ test("guardian Kinder opens the single two-tab finance workspace",async({browser
       await entry.click();
       await expect(page.getByRole("heading",{name:"Finanzen",exact:true})).toBeVisible();
       await expect(page.locator("[data-parent-open-invoices]")).toBeVisible({timeout:30_000});
-      const tabs=page.getByRole("navigation",{name:"Finanzen",exact:true});
+      const tabs=page.getByRole("group",{name:"Rechnungen",exact:true});
+      await expect(tabs.getByRole("button",{name:"Offen",exact:true})).toHaveAttribute("aria-pressed","true");
+      await expect(page.getByRole("navigation",{name:"Finanzen",exact:true})).toHaveCount(0);
       await expect(page.locator("main input[type=month]")).toHaveCount(0);
+      await expect.poll(()=>new URL(page.url()).searchParams.get("student")).toBe(ids.ahmed);
+      await page.getByText("Filter (optional)",{exact:true}).click();
+      await expect(page.getByRole("button",{name:/^Geltungsbereich/})).toHaveCount(0);
       await page.getByRole("button",{name:/Monat.*Alle Monate/}).click();
       const monthSheet=page.getByRole("dialog",{name:"Monat",exact:true});
-      await expect(monthSheet).toBeVisible();
       await expect(monthSheet.getByRole("button",{name:"Alle Monate",exact:true})).toHaveAttribute("aria-pressed","true");
       await monthSheet.getByRole("button",{name:"Alle Monate",exact:true}).click();
       await expect(monthSheet).toBeHidden();
-      await expect.poll(()=>new URL(page.url()).searchParams.get("student")).toBe(ids.ahmed);
-      await page.getByRole("button",{name:/^Geltungsbereich/}).click();
-      const scope=page.getByRole("dialog",{name:"Geltungsbereich",exact:true});
-      await expect(scope).toBeVisible();
-      await scope.getByRole("button",{name:"Alle meine Kinder",exact:true}).click();
-      await expect(scope).toBeHidden();
+      await tabs.getByRole("button",{name:"Verlauf",exact:true}).click();
+      await expect(page.locator("[data-parent-finance-history]")).toBeVisible();
+      await expect(page).toHaveURL(url=>url.pathname.endsWith("/finance-reports")&&url.searchParams.get("student")===ids.ahmed&&url.searchParams.get("view")==="finance-history");
+      await tabs.getByRole("button",{name:"Offen",exact:true}).click();
+      await expect(page.locator("[data-parent-open-invoices]")).toBeVisible();
       await expect(page.locator(".school-nav [aria-current=page]")).toHaveText("Kinder");
-      await expect(tabs.getByRole("link")).toHaveCount(2);
-      await tabs.getByRole("link",{name:"Rechnungen",exact:true}).click();
-      await expect(page).toHaveURL(/\/more\/invoices(?:\?|$)/);
-      await expect(tabs.getByRole("link",{name:"Rechnungen",exact:true})).toHaveAttribute("aria-current","page");
-      await tabs.getByRole("link",{name:"Übersicht",exact:true}).click();
-      await expect(page).toHaveURL(/\/more\/finance-reports(?:\?|$)/);
     }finally{await context.close();}
   }finally{await school.close();}
 });
@@ -78,7 +75,7 @@ test("payer overview previews actual scoped open invoices and preserves return c
   try{
     // This case follows the focused ledger scenario which supplies partial/paid/cancelled invoices.
     const token=await school.bearer("guardian-ar","guardian");
-    const rows=invoiceSummary.array().parse((await fixtureApi(school,`/finance/invoices?limit=3&state=open&period=${clock.month}`,{token})).payload.data);
+    const rows=invoiceSummary.array().parse((await fixtureApi(school,`/finance/invoices?limit=25&state=open&period=${clock.month}`,{token})).payload.data);
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.every(row=>row.state==="partial"||row.state==="unpaid")).toBe(true);
     const context=await browser.newContext({...devices["iPhone 13"],viewport:{width:320,height:780},baseURL:localOrigin,locale:"ar-EG",colorScheme:"dark"});
@@ -121,7 +118,7 @@ test("payer overview previews actual scoped open invoices and preserves return c
         await detail.locator('[data-invoice-section="information"]').scrollIntoViewIfNeeded();
         await detail.screenshot({path:info.outputPath("invoice-detail-information-de-dark-393.png"),animations:"disabled"});
       }finally{await german.close();}
-      const ret=page.locator(".school-header-context").getByRole("link",{name:"نظرة عامة",exact:true});
+      const ret=page.locator(".school-header-context").getByRole("link",{name:"الرسوم والمدفوعات",exact:true});
       await expect(ret).toBeVisible();
       await ret.click();
       await expect(page).toHaveURL(url=>url.pathname.endsWith("/finance-reports")&&url.searchParams.get("period")===clock.month);
@@ -141,10 +138,15 @@ test("payer overview previews actual scoped open invoices and preserves return c
       await expect(link).toHaveAttribute("href",`/ar/school/more/finance-reports?returnChild=${child}&student=${child}`);
       // The old authorized, child-specific deep link remains supported even though Kinder now has one finance entry.
       await page.goto(`/ar/school/more/invoices?returnChild=${child}&student=${child}`);
-      await expect(page).toHaveURL(url=>url.pathname.endsWith("/invoices")&&url.searchParams.get("student")===child);
+      await expect(page).toHaveURL(url=>url.pathname.endsWith("/finance-reports")&&url.searchParams.get("student")===child);
       const childRows=invoiceSummary.array().parse((await fixtureApi(school,`/finance/invoices?limit=25&studentId=${child}`,{token})).payload.data);
-      await expect(page.locator("[data-invoice-id]")).toHaveCount(childRows.length);
-      expect(await page.locator("[data-invoice-id]").evaluateAll(nodes=>nodes.map(node=>node.getAttribute("data-invoice-id")))).toEqual(childRows.map(row=>row.id));
+      const openChild=childRows.filter(row=>["unpaid","partial"].includes(row.state)&&row.balanceMinor>0);
+      const historicalChild=childRows.filter(row=>["paid","cancelled"].includes(row.state));
+      await expect(page.locator("[data-invoice-id]")).toHaveCount(openChild.length);
+      expect(await page.locator("[data-invoice-id]").evaluateAll(nodes=>nodes.map(node=>node.getAttribute("data-invoice-id")))).toEqual(openChild.map(row=>row.id));
+      await page.getByRole("group",{name:"الفواتير",exact:true}).getByRole("button",{name:"السجل",exact:true}).click();
+      await expect(page.locator("[data-invoice-id]")).toHaveCount(historicalChild.length);
+      expect(await page.locator("[data-invoice-id]").evaluateAll(nodes=>nodes.map(node=>node.getAttribute("data-invoice-id")))).toEqual(historicalChild.map(row=>row.id));
       await page.screenshot({path:info.outputPath("invoice-list-ar-dark-320.png"),animations:"disabled"});
       console.log("POPULATED_REFERENCE invoice-list-ar-dark-320 "+(await page.screenshot({type:"jpeg",quality:42,animations:"disabled"})).toString("base64"));
       // Paid document remains an authorized PDF; no historical bank instruction appears in the parent detail.
@@ -157,6 +159,11 @@ test("payer overview previews actual scoped open invoices and preserves return c
         await expect(page.getByText(paid.invoiceNumber,{exact:true})).toBeVisible({timeout:30000});
         await expect(page.getByText("بيانات التحويل وقت الإصدار",{exact:true})).toHaveCount(0);
         await expect(page.locator('[data-invoice-section="transfer"]')).toHaveCount(0);
+        const detailUrl=new URL(page.url());expect(detailUrl.searchParams.get("view")).toBe("finance-history");expect(detailUrl.searchParams.get("student")).toBe(child);
+        const receipt=page.locator('a[href*="/receipts?receipt="]').first();
+        if(await receipt.count()){await receipt.click();await expect(page).toHaveURL(url=>url.pathname.endsWith("/receipts")&&url.searchParams.get("view")==="finance-history"&&url.searchParams.get("student")===child);await page.locator(".school-content a.plain-button").filter({hasText:/رجوع|عودة/}).first().click();await expect(page).toHaveURL(url=>url.pathname.endsWith("/invoices")&&url.searchParams.get("invoice")===paid.id&&url.searchParams.get("view")==="finance-history");}
+        await page.locator(".school-header-context").getByRole("link",{name:"الرسوم والمدفوعات",exact:true}).click();
+        await expect(page).toHaveURL(url=>url.pathname.endsWith("/finance-reports")&&url.searchParams.get("student")===child&&url.searchParams.get("view")==="finance-history");
       }
     }finally{await context.close();}
   }finally{await school.close();}

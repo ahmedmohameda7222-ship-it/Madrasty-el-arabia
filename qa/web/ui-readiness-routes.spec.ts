@@ -102,7 +102,7 @@ for(const role of roles){
             try{
               await profile.setViewportSize({width:390,height:844});
               await profile.goto(href);
-              await expect(profile.locator(".guardian-child-panel a.guardian-child-action")).toHaveCount(13,{timeout:30_000});
+              await expect(profile.locator(".guardian-child-panel a.guardian-child-action")).toHaveCount(10,{timeout:30_000});
               targets.push(...await linkTargets(profile,".guardian-child-panel a.guardian-child-action","authorized child profile"));
             }finally{await profile.close();}
           }
@@ -158,15 +158,16 @@ for(const role of roles){
             // the read-only class monitor. Wait for its actual destination, not
             // the transient streamed redirect document.
             const attendanceAlias=role.persona==="admin"&&requested.pathname===root+"/more/attendance";
-            const finalPath=attendanceAlias?root+"/more/oversight":requested.pathname;
+            const oldMonitor=role.persona==="admin"&&requested.pathname===root+"/more/oversight"&&!requested.searchParams.has("class");
+            const finalPath=attendanceAlias||oldMonitor?root+(requested.searchParams.has("date")?"/more/attendance-review":"/more/classes"):requested.pathname;
             await expect(page).toHaveURL(url=>url.pathname===finalPath,{timeout:30_000});
             const main=page.locator("main.school-content,main.public-page");
             await expect(main).toBeVisible({timeout:30_000});
-            if(finalPath===root+"/more/oversight"&&!requested.searchParams.has("class")){
+            if((attendanceAlias||oldMonitor)&&finalPath===root+"/more/classes"){
               // Fixtures have real classes. This proves the dependent years ->
               // classes reads finished, even when the loading shell briefly clears.
               await expect(main.getByRole("button",{name:/QA_A/})).toBeVisible({timeout:30_000});
-              expect(row.api.some(read=>read.path==="/api/v1/school/monitor/classes"&&read.status===200)).toBe(true);
+              expect(row.api.some(read=>read.path==="/api/v1/school/classes"&&read.status===200)).toBe(true);
             }
             await expect(main.locator('.school-route-loading,[data-async-state="loading"]')).toHaveCount(0,{timeout:30_000});
             await expect.poll(()=>pending.size,{timeout:30_000,message:"await in-flight protected API requests"}).toBe(0);

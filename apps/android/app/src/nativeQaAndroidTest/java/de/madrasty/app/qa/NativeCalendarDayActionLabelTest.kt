@@ -161,8 +161,7 @@ class NativeCalendarDayActionLabelTest{
                 click(calendar)
                 compose.waitUntil(20_000){nav.page==WorkspacePage.Calendar}
                 phase="active-year"
-                val period="${formatSchoolDate(year.getString("startsOn"),language)} – ${formatSchoolDate(year.getString("endsExclusive"),language)}"
-                click(clickable(period))
+                exact(hasText(label(R.string.school_selected_year),substring=false)).assertExists()
                 phase="day-form-ownership"
                 val reason=exact(hasSetTextAction() and hasText(label(R.string.school_reason),substring=false))
                 val date=exact(hasSetTextAction() and hasText(label(R.string.school_day),substring=false))

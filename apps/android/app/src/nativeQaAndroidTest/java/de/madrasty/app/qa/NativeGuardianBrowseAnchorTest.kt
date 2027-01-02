@@ -90,7 +90,7 @@ class NativeGuardianBrowseAnchorTest {
         fun tab(label:String)=clickable(label) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)
         val kinder=tab("Kinder")
         val kontakt=tab("Kontakt")
-        val anchor=clickable("Veranstaltungskalender")
+        val anchor=clickable("Schulnachrichten")
         val viewport=SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasAnyDescendant(anchor)
         fun positiveBounds(matcher:SemanticsMatcher)=matches(matcher).singleOrNull()?.boundsInRoot?.let{
             it.width>0f&&it.height>0f

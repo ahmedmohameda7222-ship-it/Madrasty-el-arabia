@@ -9,6 +9,16 @@ const birthday = z.iso.date().refine(value=>value>="1900-01-01"&&value<=new Date
 const familyReference=z.object({id:z.uuid(),displayName:name});
 const optionalText=(max:number)=>z.string().trim().min(1).max(max).nullable().optional();
 const officialNumber=optionalText(80);
+/** Comparison only; never use this key to rewrite the displayed reference. */
+const westernDigits=(value:string)=>value.replace(/[٠-٩۰-۹]/g,digit=>String("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹".indexOf(digit)%10));
+export function officialStudentNumberKey(value:string){
+  const trimmed=value.trim(),translated=westernDigits(trimmed);
+  return /^[0-9]+$/.test(translated)?"n:"+(translated.replace(/^0+/,"")||"0"):"t:"+trimmed;
+}
+export function reservedOfficialStudentNumber(value:string){return /^MA-[0-9]{6,}$/i.test(westernDigits(value.trim()));}
+export const officialNumberAvailabilityInput=z.object({officialNumbers:z.array(z.string().trim().min(1).max(80)).min(1).max(50)}).strict();
+export const officialNumberAvailabilitySchema=z.object({available:z.array(z.boolean()).min(1).max(50)}).strict();
+
 const unambiguousEmails=z.array(z.string().trim().pipe(z.email().max(254)).transform(value=>value.toLowerCase())).min(1).max(8)
   .refine(values=>new Set(values).size===values.length).nullable().optional();
 const unambiguousPhones=z.array(z.string().trim().min(3).max(48).regex(/^[+]?[0-9(). -]+$/).refine(value=>{const digits=value.replace(/[^0-9]/g,"");return digits.length>=3&&digits.length<=20;})).min(1).max(8)
@@ -82,7 +92,7 @@ export const childLinkSchema = z.object({
   studentName: name, studentNumber: z.string(), reason: z.string(), revision: revisionSchema,
   relationship: familyRelationship.optional(),
 });
-export const guardianDetailSchema = guardianSchema.extend({ links: childLinkSchema.array(),familyGroups:familyReference.array().optional() });
+export const guardianDetailSchema = guardianSchema.extend({ links: childLinkSchema.array(),familyGroups:familyReference.array().optional(),invitationEligible:z.boolean().optional() }).refine(record=>record.links.every(link=>link.guardianId===record.id));
 export const studentDetailSchema=studentSchema.extend({...studentMetadataShape,guardianRelationships:childLinkSchema.extend({guardianName:name}).array().optional(),familyGroups:familyReference.array().optional()});
 export const createLinkInput = z.object({ guardianId: z.uuid(), studentId: z.uuid(), approvalReason: reason.optional() });
 export const changeLinkInput = z.object({ revision: revisionSchema, reason });

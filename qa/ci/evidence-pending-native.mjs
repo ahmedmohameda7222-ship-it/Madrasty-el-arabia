@@ -27,7 +27,7 @@ const entries=Object.freeze({
   'voice-discard':{widths:[390],method:voice,variant:'voice-discard',captures:['guardian-de-dark-voice-held-upload-discard','guardian-de-dark-voice-upload-discarded'],markers:[discarded]},
   'voice-expiry':{widths:compact,method:voice,variant:'voice-expiry',captures:['guardian-de-dark-voice-expired-signed-out'],markers:[expired]},
   'profile':{widths:compact,method:profile,variant:'profile-pending',captures:['guardian-de-light-profile-save-held','guardian-de-light-profile-save-returned'],markers:[released]},
-  'publication':{widths:compact,method:calendar,variant:'publication-pending',captures:['teacher-de-light-calendar-create-held','teacher-de-light-calendar-draft-returned'],markers:[released]},
+  'publication':{widths:compact,method:calendar,variant:'publication-pending',captures:['admin-de-light-calendar-create-held','admin-de-light-calendar-draft-returned'],markers:[released]},
 });
 
 export function pendingNativeProducers(){

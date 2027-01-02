@@ -115,20 +115,86 @@ function readCursor(raw?:string){
     return sortCursor.parse(JSON.parse(Buffer.from(raw,"base64url").toString("utf8")));
   }catch{throw new ApiError("validation",{cursor:"error.validation"});}
 }
-function lessonColumns(tx:Transaction,child?:string){
+function lessonColumns(tx:Transaction,child?:string,guardianHistory=false){
   return tx`id,offering_id as "offeringId",unit_id as "unitId",sort_order as "sortOrder",planned_date::text as "plannedDate",
     source_language as "sourceLanguage",title_ar as "titleAr",body_ar as "bodyAr",title_de as "titleDe",body_de as "bodyDe",
     revision,publication_id as "publicationId",
     to_char(published_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "publishedAt",
     published_revision as "publishedRevision",can_edit as "canEdit",can_publish as "canPublish",
-    app.curriculum_delivery_date(${child??null}::uuid,id)::text as "latestDeliveryDate",
+    ${guardianHistory?tx`guardian_delivered`:tx`app.curriculum_delivery_date(${child??null}::uuid,id)`}::text as "latestDeliveryDate",
     app.curriculum_lesson_location(${child??null}::uuid,id,false) as "plannedLocation",app.curriculum_lesson_location(${child??null}::uuid,id,true) as "deliveryLocation"`;
+}
+
+// Separate opt-in cursor: ordered by authoritative status and civil date,
+// rather than the teacher's lesson-plan sort_order.
+const guardianHistoryCursor=z.object({version:z.literal(1),offering:z.uuid(),child:z.uuid(),id:z.uuid(),phase:z.int().min(0).max(2),day:z.int().min(-4000000).max(4000000),digest:z.string().regex(/^[a-f0-9]{32}$/)}).strict();
+function readGuardianHistoryCursor(raw:string|undefined,child:string,offering:string){
+  if(!raw)return null;
+  try{
+    if(!/^[A-Za-z0-9_-]{1,400}$/.test(raw))throw new Error("cursor");
+    const cursor=guardianHistoryCursor.parse(JSON.parse(Buffer.from(raw,"base64url").toString("utf8")));
+    if(cursor.child!==child||cursor.offering!==offering)throw new Error("scope");
+    return cursor;
+  }catch{throw new ApiError("validation",{cursor:"error.validation"});}
+}
+async function listGuardianHistory(tx:Transaction,child:string,offering:string,query:z.infer<typeof lessonListQuery>){
+  const cursor=readGuardianHistoryCursor(query.cursor,child,offering);
+  // A real linked child must also have this exact current/historical offering.
+  const [scope]=await tx<{allowed:boolean}[]>`select exists(select 1 from app.curriculum_offerings(${child}::uuid) where id=${offering}::uuid) as allowed`;
+  if(!scope?.allowed)throw new ApiError("not_found");
+  // Only the existing immutable child-authorized projection supplies records.
+  // Compute delivery once per visible lesson; evaluate school_today in SQL.
+  const raw=await tx`with visible as materialized (
+    select p.*,app.curriculum_delivery_date(${child}::uuid,p.id) as guardian_delivered
+    from app.curriculum_projection(${child}::uuid,${offering}::uuid,null) p
+    where p.publication_id is not null and p.published_at is not null and p.published_revision=p.revision
+      and not p.can_edit and not p.can_publish
+  ), classified as (
+    select visible.*,case when guardian_delivered is not null then 'delivered'
+      when planned_date>=app.school_today() then 'upcoming' else 'published' end as guardian_state
+    from visible
+  ), dated as (
+    select classified.*,case guardian_state when 'delivered' then guardian_delivered
+      when 'upcoming' then planned_date else (published_at at time zone 'UTC')::date end as guardian_date
+    from classified
+  ), ordered as (
+    select dated.*,case guardian_state when 'upcoming' then 0 when 'delivered' then 1 else 2 end as guardian_phase,
+      case guardian_state when 'upcoming' then guardian_date-date '1970-01-01'
+      else date '1970-01-01'-guardian_date end as guardian_day
+    from dated
+  ), snapshot as (
+    select md5(coalesce(string_agg(concat_ws('|',id,publication_id,revision,guardian_state,guardian_date),'#' order by id),'')) as digest
+    from ordered
+  )
+  select page.*,snapshot.digest as "cursorDigest" from snapshot left join lateral (
+    select ${lessonColumns(tx,child,true)},guardian_state as "guardianHistoryState",guardian_date::text as "guardianHistoryDate",
+      guardian_phase as "cursorPhase",guardian_day as "cursorDay" from ordered
+    where (${cursor?.id??null}::uuid is null or (guardian_phase,guardian_day,id)>(${cursor?.phase??null}::integer,${cursor?.day??null}::integer,${cursor?.id??null}::uuid))
+    order by guardian_phase,guardian_day,id limit ${query.limit+1}
+  ) page on true order by page."cursorPhase",page."cursorDay",page.id`;
+  // If a school day, delivery, publication or authorized projection changes
+  // between pages, require refresh instead of silently omitting/repeating rows.
+  const digest=raw[0]?.cursorDigest;
+  if(typeof digest!=="string")throw new ApiError("unavailable");
+  if(cursor&&cursor.digest!==digest)throw new ApiError("conflict");
+  const visible=raw.filter(row=>row.id!==null);
+  const page=visible.slice(0,query.limit),end=page.at(-1);
+  const items=curriculumLesson.array().parse(page);
+  const nextCursor=visible.length>query.limit&&end?Buffer.from(JSON.stringify(guardianHistoryCursor.parse({
+    version:1,child,offering,id:end.id,phase:end.cursorPhase,day:end.cursorDay,digest,
+  }))).toString("base64url"):undefined;
+  return {items,nextCursor};
 }
 
 export function listCurriculumLessons(actor:ActorContext,query:z.infer<typeof lessonListQuery>){
   if(actor.persona==="admin")throw new ApiError("forbidden");
   return withActor(actor,async(tx)=>{
     await academicReadScope(tx,actor,query.childId);
+    if(query.history==="chronological"){
+      if(actor.persona!=="guardian")throw new ApiError("forbidden");
+      if(!query.childId||!query.offeringId)throw new ApiError("validation",{offeringId:"error.validation"});
+      return listGuardianHistory(tx,query.childId,query.offeringId,query);
+    }
     const cursor=readCursor(query.cursor);
     const rows=curriculumLesson.array().parse(await tx`
       select ${lessonColumns(tx,query.childId)} from app.curriculum_projection(${query.childId??null}::uuid,${query.offeringId??null}::uuid,null)

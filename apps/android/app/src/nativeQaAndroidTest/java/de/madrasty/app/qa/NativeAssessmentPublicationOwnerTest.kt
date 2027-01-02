@@ -125,21 +125,30 @@ class NativeAssessmentPublicationOwnerTest {
             fun teacherExamList()=list("/academics/exams?offeringId=$offering&limit=30")
             fun openTeacherExam(title:String){touch(tab("Mehr"));touch(text("Prüfungen"));compose.waitUntil(25_000){nav.value.page is WorkspacePage.Exams};touch(hasText(title,substring=true) and hasClickAction());shown(heading(title))}
             signIn("teacher",Persona.Teacher)
-            stage("actual-new-exam"){
+            stage("actual-atomic-exam"){
                 assertEquals(listOf(offering),list("/academics/offerings").filter{it.getBoolean("canPlan")}.map{it.getString("id")});assertTrue(teacherExamList().isEmpty())
-                touch(tab("Mehr"));touch(text("Prüfungen"));touch(button("Prüfung anlegen"))
-                shown(field("Prüfungstitel")).performTextReplacement(title);date("Datum",day)
+                val options=obj("/academics/exams/schedule-options?offeringId=$offering")
+                assertTrue(options.getJSONArray("dates").let{array->(0 until array.length()).any{array.getString(it)==day}})
+                touch(tab("Mehr"));touch(text("Prüfungen"));touch(button("+ Prüfung"))
+                shown(field("Prüfungstitel") and isEnabled()).performTextReplacement(title);date("Unterrichtstag",day)
+                val occurrence=options.getJSONArray("occurrences").rows().single{it.getString("slotId")==a.getString("slotId")&&it.getString("date")==day}
+                assertEquals("09:00",occurrence.getString("time"));assertEquals(a.getString("roomId"),occurrence.getJSONObject("room").getString("id"))
+                shown(hasText("09:00",substring=true) and hasText("QA-Raum",substring=true) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).assertIsSelected()
                 touch(text("Mündlich") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected));shown(field("Höchstpunktzahl")).performTextReplacement("25")
-                touch(button("Prüfung speichern"));shown(heading(title))
-                val draft=teacherExamList().single();examId=draft.getString("id");assertEquals(title,draft.getString("title"));assertEquals(day,draft.getString("date"));assertEquals("oral",draft.getString("kind"));assertEquals(25.0,draft.getDouble("maxScore"),0.0);assertTrue(draft.isNull("announcementId"))
-                touch(button("Prüfung bearbeiten"));shown(field("Prüfungstitel")).performTextReplacement(edited);touch(button("Prüfung speichern"));shown(heading(edited));val updated=obj(root());assertEquals(edited,updated.getString("title"));assertTrue(updated.isNull("announcementId"));screenshot("w25-exam-draft-edited")
-            }
-            signOut();signIn("guardian-ar",Persona.Guardian);denied(root()+"?childId=$child")
-            signOut();signIn("teacher",Persona.Teacher)
-            stage("actual-announcement-review"){
-                openTeacherExam(edited);touch(button("Termin ankündigen"));touch(button("Ankündigung prüfen"))
-                shown(within("exam-announcement-review",hasText(edited,substring=true)));shown(within("exam-announcement-review",hasText("Höchstpunktzahl",substring=true) and hasText("25",substring=true)))
-                assertTrue(obj(root()).isNull("announcementId"));screenshot("w25-exam-announcement-review");touch(button("Ankündigung bestätigen"));shown(text("Termin veröffentlicht."));val announced=obj(root());assertFalse(announced.isNull("announcementId"));assertEquals(day,announced.getString("announcedDate"))
+                screenshot("w25-exam-atomic-editor")
+                touch(button("Termin veröffentlichen"))
+                shown(within("exam-announcement-review",hasText(title,substring=true)));shown(within("exam-announcement-review",hasText("Höchstpunktzahl",substring=true) and hasText("25",substring=true)))
+                shown(within("exam-announcement-review",hasText("09:00",substring=true)))
+                assertTrue(teacherExamList().isEmpty());screenshot("w25-exam-announcement-review")
+                touch(button("Veröffentlichung bestätigen"));shown(heading(title))
+                val published=teacherExamList().single();examId=published.getString("id");assertEquals(title,published.getString("title"));assertEquals(day,published.getString("announcedDate"));assertEquals("09:00",published.getString("announcedTime"));assertEquals(a.getString("roomId"),published.getJSONObject("announcedRoom").getString("id"));assertEquals("oral",published.getString("kind"));assertEquals(25.0,published.getDouble("maxScore"),0.0);assertFalse(published.isNull("announcementId"));assertEquals(2,published.getInt("revision"))
+                touch(button("Prüfung bearbeiten"));shown(field("Prüfungstitel") and isEnabled()).performTextReplacement(edited)
+                touch(text("Eigener Termin") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
+                shown(field("Uhrzeit im Format HH:mm")).performTextReplacement("09:30")
+                touch(text("Raum nicht festgelegt") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
+                touch(button("Termin veröffentlichen"))
+                shown(within("exam-announcement-review",hasText(edited,substring=true)));assertEquals(title,obj(root()).getString("title"));assertEquals(published.getString("announcementId"),obj(root()).getString("announcementId"))
+                touch(button("Veröffentlichung bestätigen"));shown(heading(edited));val updated=obj(root());assertEquals(edited,updated.getString("title"));assertFalse(updated.isNull("announcementId"));assertEquals(4,updated.getInt("revision"));assertNotEquals(published.getString("announcementId"),updated.getString("announcementId"));assertEquals(day,updated.getString("announcedDate"));assertEquals("09:30",updated.getString("announcedTime"));assertTrue(updated.isNull("announcedRoom"));screenshot("w25-exam-corrected-published")
             }
             stage("actual-zero-and-missing"){
                 touch(button("Prüfungspunkte"));val before=list(root()+"/marks?limit=30");assertEquals(setOf(child,sibling),before.map{it.getString("studentId")}.toSet());assertTrue(before.all{it.isNull("score")&&it.isNull("publishedId")})
@@ -169,6 +178,15 @@ class NativeAssessmentPublicationOwnerTest {
             signOut();signIn("guardian-ar",Persona.Guardian)
             val public=obj(root()+"?childId=$child");assertEquals(0.0,public.getDouble("resultScore"),0.0);assertEquals(25.0,public.getDouble("resultMaxScore"),0.0);assertTrue(obj(root()+"?childId=$sibling").isNull("resultScore"))
             canonical("exam",examId,child);compose.waitUntil(25_000){nav.value.page==WorkspacePage.Exams(child,examId)};shown(heading(edited));shown(heading("Veröffentlichtes Ergebnis"));shown(hasText("0 / 25",substring=true));screenshot("w25-exam-guardian-zero")
+            // The guardian list defaults to upcoming, then exposes recorded zero in Results.
+            compose.runOnIdle{nav.value.back()}
+            touch(tab("Kinder"));touch(text("Prüfungen"))
+            shown(text("Anstehend")).assertIsSelected()
+            compose.onAllNodes(hasText("0 / 25",substring=true)).assertCountEquals(0)
+            touch(text("Ergebnisse"));shown(text("Ergebnisse")).assertIsSelected()
+            shown(hasText(edited,substring=true) and hasText("0 / 25",substring=true))
+            screenshot("w25-exam-guardian-history")
+
             signOut();signIn("guardian-other",Persona.Guardian);denied(root()+"?childId=$child");denied(root()+"?childId="+a.getString("strangerChildId"));canonical("exam",examId,child);compose.waitUntil(25_000){nav.value.page is WorkspacePage.ResourceUnavailable};compose.onAllNodes(hasText(edited,substring=true)).assertCountEquals(0)
         }finally{cleanup()}
     }
@@ -179,21 +197,36 @@ class NativeAssessmentPublicationOwnerTest {
             val a=fixture.getJSONObject("assessmentAcceptance");val id=a.getString("evaluationId");val child=a.getString("childId");val title=a.getString("title");val old=a.getString("strengths");val reviewed="QA W25 geprüfte Stärken";val root="/academics/evaluations/$id"
             signIn("guardian-ar",Persona.Guardian);denied("$root?childId=$child")
             signOut();signIn("teacher",Persona.Teacher)
+            val initial=obj(root)
             stage("actual-evaluation-edit"){
-                val initial=obj(root);assertEquals(a.getInt("revision"),initial.getInt("revision"));assertEquals(old,initial.getString("strengths"));assertEquals(4,initial.getInt("participation"));assertTrue(initial.isNull("publishedId"))
-                touch(tab("Mehr"));touch(text("Regelmäßige Beurteilungen"));touch(hasText(title,substring=true) and hasClickAction());shown(heading(title));touch(button("Entwurf bearbeiten"))
+                assertEquals(a.getInt("revision"),initial.getInt("revision"));assertEquals(old,initial.getString("strengths"));assertEquals(4,initial.getInt("participation"));assertTrue(initial.isNull("publishedId"))
+                touch(tab("Mehr"));touch(text("Regelmäßige Beurteilungen"))
+                date("Beginn des Zeitraums",initial.getString("periodStart"));date("Ende des Zeitraums",initial.getString("periodEnd"))
+                touch(button("Zeitraum anzeigen"));touch(hasText(initial.getString("studentName"),substring=true) and hasText("Noch offen",substring=true) and hasClickAction())
+                shown(heading(initial.getString("studentName")))
                 val rating=within("evaluation-scale-${R.string.evaluation_participation}",text("5") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected));touch(rating);shown(rating).assertIsSelected()
-                shown(field("Stärken")).performTextReplacement(reviewed);touch(button("Entwurf speichern"));shown(button("Veröffentlichung prüfen") and isEnabled());shown(hasText(reviewed,substring=true))
-                val saved=obj(root);assertEquals(initial.getInt("revision")+1,saved.getInt("revision"));assertEquals(reviewed,saved.getString("strengths"));assertEquals(5,saved.getInt("participation"));assertEquals(5,saved.getInt("understanding"));assertEquals(3,saved.getInt("preparation"));assertTrue(saved.isNull("publishedId"))
+                val unknown=within("evaluation-scale-${R.string.evaluation_preparation}",text("Nicht bewertet") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected));touch(unknown);shown(unknown).assertIsSelected()
+                shown(field("Stärken (optional)")).performTextReplacement(reviewed)
+                compose.onAllNodes(button("Entwurf speichern")).assertCountEquals(0)
             }
             stage("actual-evaluation-review"){
-                touch(button("Veröffentlichung prüfen"));shown(heading("Veröffentlichung prüfen"))
-                shown(within("evaluation-publication-review",hasText(reviewed,substring=true)));compose.onAllNodes(within("evaluation-publication-review",hasText(old,substring=true))).assertCountEquals(0)
-                for((label,score) in listOf("Mitarbeit" to "5 / 5","Verständnis" to "5 / 5","Vorbereitung" to "3 / 5"))shown(within("evaluation-publication-review",hasText(label,substring=true) and hasText(score,substring=true)))
-                assertTrue(obj(root).isNull("publishedId"));screenshot("w25-evaluation-review");touch(button("Beurteilung veröffentlichen"));shown(text("Beurteilung veröffentlicht"));val published=obj(root);assertFalse(published.isNull("publishedId"));assertEquals(reviewed,published.getString("strengths"));assertEquals(5,published.getInt("participation"))
+                touch(button("Beurteilung veröffentlichen"));shown(heading("Veröffentlichung prüfen"))
+                shown(hasText(reviewed,substring=true));compose.onAllNodes(hasText(old,substring=true)).assertCountEquals(0)
+                for((label,score) in listOf("Mitarbeit" to "5 / 5","Verständnis" to "5 / 5","Vorbereitung" to "Nicht bewertet"))shown(hasText(label,substring=true) and hasText(score,substring=true))
+                assertEquals(initial.toString(),obj(root).toString());screenshot("w25-evaluation-review")
+                touch(button("Veröffentlichung bestätigen"));shown(text("Beurteilung veröffentlicht."));val published=obj(root)
+                assertFalse(published.isNull("publishedId"));assertEquals(initial.getInt("revision")+1,published.getInt("revision"));assertEquals(reviewed,published.getString("strengths"));assertEquals(5,published.getInt("participation"));assertTrue(published.isNull("preparation"))
+                shown(hasText(initial.getString("studentName"),substring=true) and hasText("Veröffentlicht",substring=true) and hasClickAction())
             }
-            signOut();signIn("guardian-ar",Persona.Guardian);val public=obj("$root?childId=$child");assertEquals(reviewed,public.getString("strengths"));assertEquals(5,public.getInt("participation"));assertEquals(5,public.getInt("understanding"));assertEquals(3,public.getInt("preparation"));assertFalse(public.getBoolean("canEdit"));denied("$root?childId="+a.getString("otherChildId"))
+            signOut();signIn("guardian-ar",Persona.Guardian);val public=obj("$root?childId=$child");assertEquals(reviewed,public.getString("strengths"));assertEquals(5,public.getInt("participation"));assertEquals(5,public.getInt("understanding"));assertTrue(public.isNull("preparation"));assertFalse(public.getBoolean("canEdit"));denied("$root?childId="+a.getString("otherChildId"))
             canonical("evaluation",id,child);compose.waitUntil(25_000){nav.value.page==WorkspacePage.Evaluations(child,id)};shown(heading(title));shown(hasText(reviewed,substring=true));compose.onAllNodes(hasText(old,substring=true)).assertCountEquals(0);screenshot("w25-evaluation-family")
+            shown(heading("Beurteilungen"));compose.onAllNodes(heading("Beurteilungsübersicht")).assertCountEquals(0)
+            touch(text("Zurück"))
+            val parentRow=hasText(title,substring=true) and hasClickAction()
+            for((label,score) in listOf("Mitarbeit" to "5 / 5","Verständnis" to "5 / 5","Vorbereitung" to "Nicht bewertet"))
+                shown(parentRow and hasText(label,substring=true) and hasText(score,substring=true))
+            screenshot("w25-evaluation-family-list");touch(parentRow);shown(heading(title));shown(hasText(reviewed,substring=true))
+
             signOut();signIn("guardian-other",Persona.Guardian);denied("$root?childId=$child");denied("$root?childId="+a.getString("strangerChildId"));canonical("evaluation",id,child);compose.waitUntil(25_000){nav.value.page is WorkspacePage.ResourceUnavailable};compose.onAllNodes(hasText(reviewed,substring=true)).assertCountEquals(0)
         }finally{cleanup()}
     }

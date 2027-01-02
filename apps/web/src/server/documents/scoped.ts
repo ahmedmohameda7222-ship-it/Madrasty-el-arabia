@@ -4,7 +4,7 @@ import {idempotencyKeySchema,privateDocumentInput,privateDocumentGrant,privateDo
 import {withActor,withRuntime,type ActorContext} from "@/server/db/scoped";
 import {ApiError} from "@/server/http";
 import {readAndValidateDocument,signDocumentUpload,saveReadyDocument,readDocumentChunk,removeDocument} from "./storage";
-export const scopedNamespace=z.enum(["attendance","homework"]);
+export const scopedNamespace=z.enum(["attendance","homework","lesson-attendance"]);
 type Namespace=z.infer<typeof scopedNamespace>;
 export const scopedIssue=privateDocumentInput.extend({scopeId:z.uuid(),schoolDate:schoolDateSchema}).strict();
 export const scopedAction=z.object({action:z.enum(["finalize","cancel"])}).strict();

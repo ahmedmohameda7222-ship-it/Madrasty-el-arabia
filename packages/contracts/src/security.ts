@@ -4,10 +4,20 @@ import { localeSchema, revisionSchema } from "./http";
 const email = z.email().max(254).transform((value) => value.toLowerCase());
 const secret = z.string().min(16).max(256).regex(/^[A-Za-z0-9_-]+$/);
 
-export const newPasswordMinimum = 6;
+export const newPasswordMinimum = 8;
 export const newPasswordMaximum = 128;
+const passwordRules = {
+  upper: /[A-Z]/, lower: /[a-z]/, digit: /[0-9]/, symbol: /[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]/,
+} as const;
+export function newPasswordChecks(value: string) {
+  return {
+    length: value.length >= newPasswordMinimum && value.length <= newPasswordMaximum,
+    upper: passwordRules.upper.test(value), lower: passwordRules.lower.test(value),
+    digit: passwordRules.digit.test(value), symbol: passwordRules.symbol.test(value),
+  };
+}
 export const newPasswordSchema = z.string().min(newPasswordMinimum).max(newPasswordMaximum)
-  .regex(/[A-Z]/).regex(/[a-z]/).regex(/[0-9]/).regex(/[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]/);
+  .regex(passwordRules.upper).regex(passwordRules.lower).regex(passwordRules.digit).regex(passwordRules.symbol);
 
 export const recoveryRequestInput = z.object({ email, locale: localeSchema });
 export const recoveryCompleteInput = z.object({

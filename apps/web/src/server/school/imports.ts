@@ -241,6 +241,7 @@ export function commitImport(ctx: ActorContext, id: string, key: string | null, 
       await tx`select id from app.child_link where id = any(${tx.array(ordered(saved.map((row) => row.linkId)))}::uuid[])
         order by id for update`;
       const checked = await reviewRows(tx, saved.map(asReview));
+      if(checked.some(({preview})=>preview.reason==="student_number_taken"&&preview.disposition==="conflict"))throw new ApiError("conflict",{officialNumber:"error.student_number_taken"});
       if (checked.some((row, index) => fingerprint(row) !== storedFingerprint(saved[index]))) throw new ApiError("stale_revision");
       if (checked.some(({ preview }) => preview.disposition === "conflict" || preview.disposition === "revoked")) {
         throw new ApiError("conflict");

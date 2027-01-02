@@ -11,14 +11,22 @@ export const examRoom=z.object({id,code:z.string(),nameAr:z.string(),nameDe:z.st
 export const examRoomQuery=z.object({offeringId:id,date:schoolDateSchema});
 const examDraft=z.object({roomId:id.nullable().optional(),date:schoolDateSchema,time:clock,kind:examKind,title:z.string().trim().min(1).max(200),maxScore:maximum});
 export const examCreate=examDraft.extend({offeringId:id});
+export const examCreatePublished=examCreate.extend({time:examTime,slotId:id.optional()}).refine(value=>!value.slotId||!!value.roomId,{path:["roomId"]});
+export const examScheduleOption=z.object({slotId:id,date:schoolDateSchema,time:examTime,room:examRoom});
+export const examScheduleOptionsQuery=z.object({offeringId:id,examId:id.optional()});
+export const examScheduleOptions=z.object({schoolDate:schoolDateSchema,dates:schoolDateSchema.array().max(368),occurrences:examScheduleOption.array()});
 export const examChange=examDraft.extend({revision:revisionSchema});
+export const examChangePublished=examChange.extend({time:examTime,slotId:id.optional()}).refine(value=>!value.slotId||!!value.roomId,{path:["roomId"]});
 export const examAnnounce=z.object({revision:revisionSchema,date:schoolDateSchema,time:clock.optional(),roomId:id.nullable().optional()});
 export const examAnnouncementReceipt=z.object({
   announcementId:id,revision:revisionSchema,date:schoolDateSchema,time:clock,
   change:z.enum(["initial","reschedule"]),announcedAt:z.iso.datetime(),
 });
+export const examSavePublishedReceipt=examAnnouncementReceipt.extend({id,revision:z.int().min(2),time:examTime});
+export const examCreatePublishedReceipt=examSavePublishedReceipt.extend({change:z.literal("initial")});
 export const examScheduleGroup=z.enum(["upcoming","results","pending"]);
-export const examListQuery=pageQuerySchema.extend({offeringId:id.optional(),classId:id.optional(),childId:id.optional(),group:examScheduleGroup.optional()});
+export const examPageGroup=z.enum(["upcoming","results","pending","history"]);
+export const examListQuery=pageQuerySchema.extend({offeringId:id.optional(),classId:id.optional(),childId:id.optional(),group:examPageGroup.optional()});
 export const examEntry=examDraft.extend({
   id,offeringId:id,classId:id,classCode:z.string(),classNameAr:z.string(),classNameDe:z.string(),
   yearId:id,yearStart:schoolDateSchema,yearEnd:schoolDateSchema,subjectId:id,subjectNameAr:z.string(),subjectNameDe:z.string(),

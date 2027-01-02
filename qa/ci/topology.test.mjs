@@ -3,7 +3,7 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {parse} from 'yaml';
-import {approvedUiModeManifest} from './protected-manifest-exception.mjs';
+import {approvedUiModeManifest,approvedBrandManifest,approvedBrandCacheRevision} from './protected-manifest-exception.mjs';
 
 const read=(path)=>parse(readFileSync(path,'utf8'));
 
@@ -38,16 +38,28 @@ test('Core retains independent UI policy and voice worklet assertions and full-o
   assert.ok(steps.find(step=>step.run==='pnpm build:web')?.if?.includes('inputs.verify-build'));
 });
 
-test('AX-001 owner exception is exactly one MainActivity uiMode attribute; every other byte remains immutable',()=>{
+test('AX-001 / BR-001 owner exceptions are exactly uiMode and approved adaptive launcher; every other byte immutable',()=>{
   const path='apps/android/app/src/main/AndroidManifest.xml';
   const baseline=execFileSync('git',['cat-file','blob','1821d9f47fffa7729badf8465ed875225d442163:'+path]);
-  const expected=approvedUiModeManifest(baseline),actual=readFileSync(path);
+  const expected=approvedBrandManifest(baseline),actual=readFileSync(path);
   assert.ok(expected.equals(actual));
   const before=baseline.toString('utf8'),after=expected.toString('utf8');
-  assert.equal(after.replace(' android:configChanges="uiMode"',''),before);
-  for(const disallowed of [after.replace('uiMode"','uiMode|orientation"'),after.replace('adjustResize','adjustPan'),after.replace('android:exported="true"','android:exported="false"'),after+'\n']){
+  assert.equal(after.replace(' android:configChanges="uiMode"','').replace('android:icon="@mipmap/school_launcher"','android:icon="@drawable/school_seal"'),before);
+  for(const disallowed of [after.replace('uiMode"','uiMode|orientation"'),after.replace('adjustResize','adjustPan'),after.replace('@mipmap/school_launcher','@drawable/school_seal'),after.replace('android:exported="true"','android:exported="false"'),after+'\n']){
     assert.ok(!expected.equals(Buffer.from(disallowed,'utf8')));
   }
   assert.throws(()=>approvedUiModeManifest(Buffer.from('<manifest/>')));
   assert.equal(JSON.parse(execFileSync(process.execPath,['qa/ci/protected-integrity.mjs'],{encoding:'utf8'})).manifestUiModeExceptionApplied,true);
+});
+
+
+test("BR-002 owner exception is exactly the public shell cache revision; worker behavior remains immutable",()=>{
+  const path="apps/web/public/school-sw.js";
+  const baseline=execFileSync("git",["cat-file","blob","1821d9f47fffa7729badf8465ed875225d442163:"+path]);
+  const expected=approvedBrandCacheRevision(baseline),actual=readFileSync(path);
+  assert.ok(expected.equals(actual));
+  assert.equal(expected.toString("utf8").replace("madrasty-attendance-shell-v5","madrasty-attendance-shell-v4"),baseline.toString("utf8"));
+  for(const disallowed of [expected.toString("utf8").replace("self.skipWaiting();",""),expected.toString("utf8").replace("await self.clients.claim();",""),expected.toString("utf8").replace("madrasty-attendance-shell-v5","madrasty-attendance-shell-v6"),expected.toString("utf8")+"\n"])assert.ok(!expected.equals(Buffer.from(disallowed)));
+  assert.throws(()=>approvedBrandCacheRevision(Buffer.from("const unrelatedCache = 'v4';")));
+  assert.equal(JSON.parse(execFileSync(process.execPath,["qa/ci/protected-integrity.mjs"],{encoding:"utf8"})).brandCacheRevisionExceptionApplied,true);
 });

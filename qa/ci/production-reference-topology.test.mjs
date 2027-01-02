@@ -204,11 +204,11 @@ test('WI real child-choice warm pilot is isolated from mouse, synthetic drag, an
   assert.ok(!workflow.jobs['require-final'].needs.includes('wi-choice-press-pair'));
 });
 
-test('all compiled guardian routes include the confirmed post-revalidation report test',async()=>{
+test('all compiled guardian routes include the confirmed post-revalidation exam test',async()=>{
   const {standardAcceptanceGroups}=await import('../performance/production-shards.mjs');
   const [files,grep]=standardAcceptanceGroups.guardian;
   const guardian=read('qa/web/ui-guardian-children.spec.ts','utf8');
-  const title=guardian.match(/test\("(guardian report action keeps its context through focus revalidation[^"]+)"/)?.[1];
+  const title=guardian.match(/test\("(guardian exam action keeps its context through focus revalidation[^"]+)"/)?.[1];
   assert.ok(title);
   assert.ok(files.includes('ui-guardian-children.spec.ts'));
   assert.match(title,new RegExp(grep));
@@ -219,7 +219,8 @@ test('all compiled guardian routes include the confirmed post-revalidation repor
 
 test('roster Back exercises one actually presented button while keeping the held write check',()=>{
   const journey=read('qa/web/ui-teacher-academic-polish.spec.ts','utf8');
-  assert.match(journey,/page\.getByRole\("button"\)\.and\(page\.locator\('button\[data-academic-back="grading"\]'\)\)/);
+  assert.match(journey,/const rosterBack=page\.getByRole\("button"\)\.and\(page\.locator\('button\[data-academic-back="homework"\]'\)\)\.or\(\s*page\.getByRole\("button",\{name:"Zurück zur Übersicht",exact:true\}\)\)/);
+  assert.match(journey,/const back=rosterBack;/);
   assert.match(journey,/await expect\(back\)\.toHaveCount\(1\);\s*await back\.click\(\);\s*await expect\(page\)\.toHaveURL\(opened\)/);
 });
 
@@ -230,15 +231,24 @@ test('canonical Exam Back uses the one presented responsive control',()=>{
   assert.match(journey,/await expect\(fresh\)\.toHaveURL\(url=>url\.pathname===examPath&&url\.searchParams\.get\("child"\)===ids\.ahmed&&!url\.searchParams\.has\("exam"\)\);/);
 });
 
-test('homework disclosure tests browser-localized count with its actual accessible name',()=>{
+test('homework status tabs have localized accessible names, full target hit, keyboard and unchanged data',()=>{
   const journey=read('qa/web/ui-homework-disclosure-target.spec.ts','utf8');
-  assert.match(journey,/page\.evaluate\(\(\{language,count\}\)=>new Intl\.NumberFormat\(language\)\.format\(count\),\{language:locale,count:titles\.length\}\)/);
-  assert.match(journey,/toHaveAccessibleName\(`\$\{subject\} · \$\{countLabel\}`\)/);
+  assert.match(journey,/getByRole\("button",\{name:locale==="ar"\?"مفتوحة":"Offen",exact:true\}\)/);
+  assert.match(journey,/getByRole\("button",\{name:locale==="ar"\?"مكتملة":"Abgeschlossen",exact:true\}\)/);
+  assert.match(journey,/points\.label\.hit&&points\.center\.hit&&points\.outer\.hit/);
+  assert.match(journey,/await expect\(completed\)\.toBeFocused\(\)/);
+  assert.match(journey,/expect\(writes\)\.toEqual\(\[\]\);expect\(await read\(\)\)\.toEqual\(snapshot\)/);
 });
 
-test('reviewed import confirms leaving the reviewed draft before changing mappings',()=>{
-  const journey=read('qa/web/ui-family-import-mapping-edit.spec.ts','utf8');
-  assert.match(journey,/await confirmation\.check\(\);[\s\S]*?await edit\.click\(\);[\s\S]*?Weiter bearbeiten[\s\S]*?confirmation\)\.toBeChecked\(\);[\s\S]*?await edit\.click\(\);[\s\S]*?Änderungen verwerfen[\s\S]*?await step\(2,"Spalten zuordnen"\)/);
+test('retired import UI signed legacy route cannot open a job, while internal API remap retains revision validation',()=>{
+  const journey=read('qa/web/ui-family-import-retired.spec.ts','utf8');
+  const witness=read('qa/support/retired-import.ts','utf8');
+  const api=read('qa/school/imports.test.ts','utf8');
+  assert.match(journey,/witnessRetiredImport\(page,context,locale,/);
+  assert.match(witness,/expect\(after\.payload\.data\)\.toEqual\(before\.payload\.data\)/);
+  assert.match(witness,/expect\(accesses\)\.toEqual\(\[\]\)/);
+  assert.match(api,/reviewedRevision:initial.revision/);
+  assert.match(api,/reviewedRevision:revised.revision/);
 });
 
 test('localized Calendar Close verifies each locale in a separate real document',()=>{

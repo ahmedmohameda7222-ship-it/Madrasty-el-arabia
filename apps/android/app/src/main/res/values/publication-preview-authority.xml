@@ -6,4 +6,6 @@
     <string name="publish_preview_count_unavailable">غير متاح</string>
     <string name="publish_preview_eligible_count">مستلمو الإشعار المؤهلون عند تحميل الخيارات:</string>
     <string name="publish_preview_not_delivered">قد يتغير العدد؛ لا يعني التسليم.</string>
+    <string name="publish_event_direct_now">سيُعرض الحدث فور نشره.</string>
+    <string name="publish_event_add_attachment">إضافة مرفق (اختياري)</string>
 </resources>

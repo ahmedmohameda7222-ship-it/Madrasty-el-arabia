@@ -10,8 +10,8 @@ import {localOrigin, performanceProduction} from "../support/target";
 const roles=[
   {principal:"office",students:true,finance:true,supervision:true,route:"/school/more/assignments",heading:"Lehrkräfte und Verwaltung"},
   {principal:"finance",students:true,finance:true,supervision:true,route:"/school/more/invoices",heading:"Familienrechnungen"},
-  {principal:"supervisor",students:true,finance:true,supervision:true,route:"/school/more/oversight",heading:"Klassen"},
-  {principal:"admin-two",students:true,finance:true,supervision:true,route:"/school/more/oversight",heading:"Klassen"},
+  {principal:"supervisor",students:true,finance:true,supervision:true,route:"/school/more/classes",heading:"Klassen"},
+  {principal:"admin-two",students:true,finance:true,supervision:true,route:"/school/more/classes",heading:"Klassen"},
 ] as const;
 
 for(const role of roles){
@@ -37,7 +37,7 @@ for(const role of roles){
       // former access administrator: R8 removes non-root grant access.
       await expect(page.locator('.more-index a[href="/de/staff/access"]')).toHaveCount(0);
       await expect(page.locator('.more-index a[href="/de/school/more/invoices"]')).toHaveCount(role.finance?1:0);
-      await expect(page.locator('.more-index a[href="/de/school/more/oversight"]')).toHaveCount(role.supervision?1:0);
+      await expect(page.locator('.more-index a[href="/de/school/more/oversight"]')).toHaveCount(0);
 
       const allowedLink=page.locator('.more-index a[href="/de'+role.route+'"]');
       const group=page.locator(".more-index .more-group").filter({has:page.locator('a[href="/de'+role.route+'"]')});
@@ -47,7 +47,7 @@ for(const role of roles){
       await expect(page).toHaveURL(url=>url.pathname==="/de"+role.route,{timeout:30_000});
       await expect(page.getByRole("heading",{name:role.heading,exact:true,level:1})).toBeVisible({timeout:30000});
       if(role.route.endsWith("assignments"))await expect(page.getByRole("button",{name:"Lehrkraft hinzufügen",exact:true})).toBeVisible();
-      if(role.route.endsWith("oversight"))await expect(page.getByRole("button",{name:new RegExp(apple.code)})).toBeVisible();
+      if(role.route.endsWith("classes"))await expect(page.getByRole("button",{name:new RegExp(apple.code)})).toBeVisible();
       if(role.finance&&role.route.endsWith("invoices"))await expect(page.getByRole("searchbox")).toBeVisible();
       const options={token,persona:"admin" as const};
       // Native clients use the same bearer-authenticated capability response.

@@ -24,14 +24,14 @@ function window<T extends {id:string;publishedAt:string}>(rows:T[],limit:number)
 }
 export function readBroadcastOptions(actor:ActorContext){
   return withActor(actor,async(tx)=>{
-    const [scope]=await tx<{allowed:boolean}[]>`select app.has_capability('comms.publish') as allowed`;
+    const [scope]=await tx<{allowed:boolean}[]>`select (app.actor_persona()='admin' and app.has_capability('comms.publish')) as allowed`;
     const classes=await tx`select id,code,name_ar as "nameAr",name_de as "nameDe" from app.broadcast_classes() order by code,id`;
     return broadcastOptions.parse({schoolWide:scope.allowed,classes});
   });
 }
 
 export function previewBroadcast(actor:ActorContext,input:BroadcastDraft){
-  if(!isStaff(actor))throw new ApiError("forbidden");
+  if(actor.persona!=="admin")throw new ApiError("forbidden");
   return withActor(actor,async(tx)=>{
     const classId=input.audience.kind==="class_guardians"?input.audience.classId:null;
     const [row]=await tx<{id:string;expiresAt:string;ar:number;de:number}[]>`
@@ -43,7 +43,7 @@ export function previewBroadcast(actor:ActorContext,input:BroadcastDraft){
 }
 
 export async function publishBroadcast(actor:ActorContext,key:string|null,previewId:string){
-  if(!isStaff(actor))throw new ApiError("forbidden");
+  if(actor.persona!=="admin")throw new ApiError("forbidden");
   const result=await commitCommand(actor,"comms.broadcast.publish",key,hashCommand({previewId}),{
     authorize:async(tx)=>{
       const [scope]=await tx<{allowed:boolean}[]>`select app.can_publish_broadcast_preview(${previewId}) as allowed`;

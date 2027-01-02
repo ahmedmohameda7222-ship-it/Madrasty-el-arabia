@@ -40,11 +40,18 @@ test("UI-T05-03 signed individual Gradebook Save recovers the same draft and con
     const sibling=baseline.find(r=>r.studentId===ids.omar)!;
     expect(pupil).toMatchObject({score:null,feedback:null,canEdit:true,visible:false});
     expect(sibling).toMatchObject({score:null,feedback:null});
-    const unchanged=async()=>expect(await read()).toEqual(baseline);
+    const family={token:await school.bearer("guardian-ar","guardian"),persona:"guardian" as const};
+    const familyRead=async(child:string)=>(await fixtureApi(school,`/academics/homework/${item.id}?childId=${child}`,family)).payload.data;
+    await fixtureApi(school,`/academics/homework/${item.id}?childId=${ids.ahmed}`,{token:await school.bearer("guardian-other","guardian"),persona:"guardian",status:404});
+    const familyBaseline=await Promise.all([familyRead(ids.ahmed),familyRead(ids.omar)]);
+    expect(familyBaseline.map(row=>row.score)).toEqual([null,null]);
+    const unchanged=async()=>{expect(await read()).toEqual(baseline);expect(await Promise.all([familyRead(ids.ahmed),familyRead(ids.omar)])).toEqual(familyBaseline);};
     const oneAccepted=async()=>{
       const rows=await read();
       expect(rows.find(r=>r.studentId===pupil.studentId)).toEqual({...pupil,score:7,feedback,visible:true,revision:pupil.revision+1});
       expect(rows.find(r=>r.studentId===sibling.studentId)).toEqual(sibling);
+      expect(await familyRead(ids.ahmed)).toMatchObject({score:7,feedback});
+      expect(await familyRead(ids.omar)).toEqual(familyBaseline[1]);
     };
     const prefix=performanceProduction?"__Host-madrasty-":"madrasty-";
     const cookie={url:localOrigin,secure:performanceProduction,sameSite:"Lax" as const};
@@ -85,20 +92,22 @@ test("UI-T05-03 signed individual Gradebook Save recovers the same draft and con
       delivered++;
     });
 
-    await page.goto("/de/school/more/grading",{waitUntil:"domcontentloaded"});
+    await page.goto(`/de/school/more/homework?work=${item.id}`,{waitUntil:"domcontentloaded"});
     const shell=page.locator(".school-shell");
     await expect(shell).toHaveAttribute("data-platform",adapter);
     await expect(shell).toHaveAttribute("data-persona","teacher");
     const fire=(control:Locator)=>adapter==="web"?control.click():control.tap();
-    await fire(page.getByRole("button",{name:new RegExp(title)}));
-    await expect(page).toHaveURL(url=>url.searchParams.get("work")===item.id);
+    const detail=page.locator("[data-homework-detail]");
+    await expect(detail.getByRole("heading",{name:title,exact:true})).toBeVisible();
+    await fire(detail.locator(`a[href="/de/school/more/homework?mode=roster&work=${item.id}"]`));
+    await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/homework"&&url.searchParams.get("mode")==="roster"&&url.searchParams.get("work")===item.id);
     const caller=page.url();
-    const owner=page.locator(".teacher-gradebook ul.group-list > li").filter({has:page.getByText(pupil.studentNumber,{exact:true})});
-    const other=page.locator(".teacher-gradebook ul.group-list > li").filter({has:page.getByText(sibling.studentNumber,{exact:true})});
+    const owner=page.locator(".teacher-gradebook ul.group-list > li").filter({has:page.getByText(pupil.officialNumber??pupil.studentNumber,{exact:true})});
+    const other=page.locator(".teacher-gradebook ul.group-list > li").filter({has:page.getByText(sibling.officialNumber??sibling.studentNumber,{exact:true})});
     const rowScore=owner.locator(".teacher-gradebook-pupil p bdi").last();
     const oldScore="Noch keine Note erfasst",success="Bewertung gespeichert.",unavailable="Der Dienst ist vorübergehend nicht verfügbar.";
     const sheet=page.locator("section.teacher-gradebook");
-    const editor=sheet.locator(":scope > form").filter({has:page.getByText(pupil.studentNumber,{exact:true})});
+    const editor=sheet.locator(":scope > form").filter({has:page.getByText(pupil.officialNumber??pupil.studentNumber,{exact:true})});
     const begin=owner.locator(`#grade-individual-${pupil.studentId}`);
     const status=sheet.getByRole("status").filter({hasText:success});
     const score=editor.getByRole("textbox",{name:"Punkte von 20",exact:true});
@@ -108,11 +117,11 @@ test("UI-T05-03 signed individual Gradebook Save recovers the same draft and con
     await expect(rowScore).toHaveText(oldScore);
     await expect(begin).toHaveAccessibleName(/^Einzelbewertung · /);
     await fire(begin);
-    await score.fill("7");await note.fill(feedback);
+    await score.fill("٧");await note.fill(feedback);
     await expect(save).toHaveAccessibleName("Speichern");
     const checkPending=async()=>{
       await expect(save).toBeDisabled();await expect(cancel).toBeDisabled();
-      await expect(note).toHaveValue(feedback);await expect(score).toHaveValue("7");
+      await expect(note).toHaveValue(feedback);await expect(score).toHaveValue("٧");
       await expect(status).toHaveCount(0);
       await expect(owner).toBeHidden();
       await expect(editor.locator(":scope > p").getByText(oldScore,{exact:true})).toBeVisible();
@@ -139,7 +148,7 @@ test("UI-T05-03 signed individual Gradebook Save recovers the same draft and con
     await shot("held");
     rejectFirst.release();
     await expect(editor.getByRole("alert").filter({hasText:unavailable})).toBeVisible();
-    await expect(save).toBeEnabled();await expect(note).toHaveValue(feedback);await expect(score).toHaveValue("7");
+    await expect(save).toBeEnabled();await expect(note).toHaveValue(feedback);await expect(score).toHaveValue("٧");
     await expect(status).toHaveCount(0);
     await unchanged();
     await shot("rejected");

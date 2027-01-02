@@ -22,8 +22,7 @@ test("UI-T04-04 the actual unsigned news draft is preserved on Back cancel witho
     const title="Synthetischer ungespeicherter QA-Entwurf";
     await page.goto("/de/school/messages?section=feed");
     await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",adapter);
-    await page.getByLabel("Veröffentlichen & verwalten").click();
-    await page.getByRole("link",{name:"Neue Neuigkeit"}).click();
+    await page.getByRole("link",{name:"Nachricht"}).click();
     const field=page.getByLabel("Titel",{exact:true});
     await page.getByLabel("Zielgruppe").selectOption("school");
     await field.fill(title);

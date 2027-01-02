@@ -55,8 +55,8 @@ test("linked guardian child is explicit on first visit and switch updates the su
         const first=children.find(child=>child.displayName===initialName);
         expect(first).toBeDefined();
         const other=children.find(child=>child.id!==first!.id)!;
-        const number=page.locator(".guardian-child-identity p").first();
-        await expect(number).toContainText(first!.studentNumber);
+        const identity=page.locator(".guardian-child-identity");
+        await expect(identity).not.toContainText(first!.studentNumber);
         mkdirSync("qa-artifacts/ui-after",{recursive:true});
         const captureId=`UIX09-guardian-ar-children-${device.width}${device.adapter?"-"+device.adapter:""}`;
         await page.screenshot({path:`qa-artifacts/ui-after/${captureId}-initial.png`,animations:"disabled"});
@@ -81,7 +81,7 @@ test("linked guardian child is explicit on first visit and switch updates the su
           await expect(row).toHaveAttribute("aria-pressed","false");
           await choose(row);
           await expect(heading).toHaveText(child.displayName);
-          await expect(number).toContainText(child.studentNumber);
+          await expect(identity).not.toContainText(child.studentNumber);
           await expect(page.locator(".guardian-child-options")).toHaveCount(0);
           await tapOrClick(page.locator(".guardian-child-trigger"));
           await expect(row).toHaveAttribute("aria-pressed","true");
@@ -89,7 +89,7 @@ test("linked guardian child is explicit on first visit and switch updates the su
           await expect.poll(()=>new URL(page.url()).searchParams.get("child")).toBe(child.id);
           await page.reload();
           await expect(heading).toHaveText(child.displayName);
-          await expect(number).toContainText(child.studentNumber);
+          await expect(identity).not.toContainText(child.studentNumber);
           await expect(page.getByRole("link",{name:"الواجبات",exact:true})).toHaveAttribute("href",new RegExp("returnChild="+child.id+"&child="+child.id+"$"));
         }
         await expect(page.locator(".school-content dialog.scope-sheet:not(.app-settings-sheet)")).not.toBeVisible();
@@ -101,10 +101,12 @@ test("linked guardian child is explicit on first visit and switch updates the su
           await tapOrClick(hero.locator(".guardian-child-trigger"));
           await choose(hero.getByRole("button",{name:first!.displayName,exact:true}));
           await expect(hero).toHaveAttribute("aria-label",first!.displayName);
-          await expect(hero.locator("a.hero-action")).toHaveAttribute("href",new RegExp("child="+first!.id+"$"));
-          await hero.locator("a.hero-action").tap();
+          await expect(hero.locator("a.hero-action")).toHaveCount(0);
+          const kinder=page.locator('.school-nav a[href*="/school/children"]');
+          await expect(kinder).toHaveAttribute("href",new RegExp("child="+first!.id+"$"));
+          await kinder.tap();
           await expect(heading).toHaveText(first!.displayName);
-          await expect(number).toContainText(first!.studentNumber);
+          await expect(identity).not.toContainText(first!.studentNumber);
         }
       }finally{await context.close();}
     }
@@ -193,21 +195,21 @@ test("initial child reads do not send duplicate GETs and focus refresh re-author
     expect([...firstName].length).toBeGreaterThanOrEqual(90);
     expect(reads.filter(path=>path==="/api/v1/me/children")).toHaveLength(1);
     expect(reads.filter(path=>path.startsWith("/api/v1/me/children/"))).toHaveLength(0);
-    await expect(page.locator(".guardian-child-action")).toHaveCount(13);
+    await expect(page.locator(".guardian-child-action")).toHaveCount(9);
     await page.locator(".guardian-child-trigger").click();
     const second=page.locator(".guardian-child-choice").filter({hasText:"نور"});
     await second.click();
     await expect(identity).toHaveText("نور");
     expect(reads.filter(path=>path.startsWith("/api/v1/me/children/"))).toHaveLength(0);
     expect(reads.filter(path=>path==="/api/v1/me/children")).toHaveLength(1);
-    await expect(page.locator(".guardian-child-action")).toHaveCount(13);
+    await expect(page.locator(".guardian-child-action")).toHaveCount(9);
     const listRefresh=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/me/children"&&response.status()===200);
     await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
     await (await listRefresh).finished();
     await expect(identity).toHaveText("نور");
     expect(reads.filter(path=>path==="/api/v1/me/children")).toHaveLength(2);
     expect(reads.filter(path=>path.startsWith("/api/v1/me/children/"))).toHaveLength(0);
-    await expect(page.locator(".guardian-child-action")).toHaveCount(13);
+    await expect(page.locator(".guardian-child-action")).toHaveCount(9);
   }finally{await school.close();}
 });
 
@@ -217,7 +219,7 @@ test.describe("guardian focus navigation with controlled real HTTP",()=>{
   // The installed-worker lifecycle is covered separately. Here the actual
   // request must cross Playwright's routing boundary in either browser.
   test.use({serviceWorkers:"block"});
-  test("guardian report action keeps its context through focus revalidation and reopens only after confirmation",async({page,context})=>{
+  test("guardian exam action keeps its context through focus revalidation and reopens only after confirmation",async({page,context})=>{
   const school=schoolFixtures();
   let release!:()=>void;
   const barrier=new Promise<void>(resolve=>{release=resolve;});
@@ -225,7 +227,7 @@ test.describe("guardian focus navigation with controlled real HTTP",()=>{
   const trace:string[]=[];
   const started=performance.now();
   const stamp=(message:string)=>{if(trace.length<80)trace.push(Math.round(performance.now()-started)+"ms "+message);};
-  const relevant=(value:string)=>{const u=new URL(value);return u.origin===localOrigin&&(/\/api\/v1\/me\/children(?:\/|$)/.test(u.pathname)||/\/school\/(?:children|more\/reports)$/.test(u.pathname));};
+  const relevant=(value:string)=>{const u=new URL(value);return u.origin===localOrigin&&(/\/api\/v1\/me\/children(?:\/|$)/.test(u.pathname)||/\/school\/(?:children|more\/exams)$/.test(u.pathname));};
   page.on("request",r=>{if(relevant(r.url()))stamp("request "+new URL(r.url()).pathname);});
   page.on("response",r=>{if(relevant(r.url()))stamp("response "+r.status()+" "+new URL(r.url()).pathname);});
   page.on("requestfailed",r=>{if(relevant(r.url()))stamp("failed "+new URL(r.url()).pathname+" "+r.failure()?.errorText);});
@@ -246,12 +248,12 @@ test.describe("guardian focus navigation with controlled real HTTP",()=>{
       await route.continue();
     });
     await page.goto(`/de/school/children?child=${ids.ahmed}`);
-    const report=page.getByRole("link",{name:"Lernbericht",exact:true});
+    const report=page.getByRole("link",{name:"Prüfungen",exact:true});
     await expect(report).toBeVisible({timeout:30_000});
     armed=true;
     await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
     await expect.poll(()=>intercepted,{timeout:10_000,message:"actual focus revalidation reached routing barrier"}).toBe(true);
-    const pendingReport=page.locator('.guardian-child-action[aria-disabled="true"]').filter({hasText:"Lernbericht"});
+    const pendingReport=page.locator('.guardian-child-action[aria-disabled="true"]').filter({hasText:"Prüfungen"});
     await expect(pendingReport).toBeVisible({timeout:2_000});
     await expect(report).toHaveCount(0);
     await expect(page.locator(".guardian-child-identity")).toBeVisible();
@@ -267,14 +269,14 @@ test.describe("guardian focus navigation with controlled real HTTP",()=>{
       return url.origin===localOrigin&&url.pathname==="/api/v1/me/children"&&
         response.request().method()==="GET"&&response.status()===200;
     });
-    release();stamp("focus list released before report activation");
+    release();stamp("focus list released before exam activation");
     await confirmedRead;
     await expect(pendingReport).toHaveCount(0);
     await expect(report).toBeVisible();
     await report.click({timeout:10_000});
-    await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/reports"&&url.searchParams.get("child")===ids.ahmed&&url.searchParams.get("returnChild")===ids.ahmed,{timeout:performanceProduction?5_000:20_000});
+    await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/exams"&&url.searchParams.get("child")===ids.ahmed&&url.searchParams.get("returnChild")===ids.ahmed,{timeout:performanceProduction?5_000:20_000});
     await expect(page.locator(".guardian-inline-scope bdi").first()).toBeVisible();
-    await expect(page.getByRole("combobox",{name:"Schuljahr",exact:true})).toBeVisible({timeout:30000});
+    await expect(page.getByRole("heading",{name:"Anstehende Prüfungen",exact:true})).toBeVisible({timeout:30000});
     const back=page.getByRole("link",{name:"Zurück zum Kinderprofil",exact:true}).filter({visible:true}).first();
     await expect(back).toBeVisible();
     await expect(back).toHaveAttribute("href",`/de/school/children?child=${ids.ahmed}`);

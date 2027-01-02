@@ -114,6 +114,9 @@ internal fun FirstContactViewport(content:@Composable ColumnScope.()->Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DirectoryScreen(model: IdentityViewModel, openThread: (String) -> Unit, openMediaThread:(String,String,Boolean)->Unit, close: () -> Unit) {
+    val teacher=model.session?.actor?.persona==Persona.Teacher
+    val admin=model.session?.actor?.persona==Persona.Admin
+    val parent=model.session?.actor?.persona==Persona.Guardian
     var search by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
     var view by remember { mutableStateOf("mine") }
@@ -131,13 +134,13 @@ fun DirectoryScreen(model: IdentityViewModel, openThread: (String) -> Unit, open
     val listState=rememberLazyListState()
     val current=draft
     DirectoryResults(
-        model,query,view,refresh,language,listState,openThread,composerVisible=current!=null,
+        model,query,if(teacher||parent)"mine" else if(admin)"all" else view,refresh,language,listState,openThread,composerVisible=current!=null,
         header={directoryHeadingModifier->
             Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
                 TextButton(onClick=close,modifier=Modifier.heightIn(min=48.dp)){Text(stringResource(R.string.back))}
                 Text(stringResource(R.string.comms_new_message),directoryHeadingModifier.semantics { heading() },style=MaterialTheme.typography.headlineMedium)
                 SchoolSearchField(R.string.directory_query,search,{ search=it.take(120) })
-                FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                if(!teacher&&!admin&&!parent)FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     DirectoryViewChip(view=="mine",R.string.comms_my_contacts){view="mine"}
                     DirectoryViewChip(view=="all",R.string.comms_all_people){view="all"}
                 }
@@ -163,6 +166,19 @@ private fun DirectoryViewChip(selected:Boolean,label:Int,enabled:Boolean=true,ch
         }})
 }
 
+// An additional presentation guard for Teacher mine. The authorized server
+// directory projection and existing thread commands remain authoritative.
+private fun teacherDirectoryContact(row:JSONObject):Boolean{
+    val role=row.optString("role")
+    return row.optJSONObject("target")?.optString("kind")=="office"||
+        role=="guardian"&&(row.optJSONArray("contexts")?.length()?:0)>0||role in setOf("admin","principal","deputy","office")
+}
+private fun parentDirectoryContact(row:JSONObject):Boolean{
+    val role=row.optString("role")
+    val target=row.optJSONObject("target")?:return false
+    return if(target.optString("kind")=="office")target.optString("id")=="student_affairs"
+        else target.optString("kind")=="person"&&role=="teacher"&&(row.optJSONArray("contexts")?.length()?:0)>0
+}
 private data class DirectoryBrowseAnchor(val scope:String,val firstKey:String?,val offset:Int,val contactId:String)
 private data class DirectoryBrowseGroup(val key:String,val title:Int,val rows:List<JSONObject>)
 
@@ -173,6 +189,10 @@ private fun DirectoryResults(
     compose:(JSONObject)->Unit,
 ) {
     val actor=model.session?.actor
+    val teacher=actor?.persona==Persona.Teacher
+    val admin=actor?.persona==Persona.Admin
+    val parent=actor?.persona==Persona.Guardian
+    val compactStaff=teacher||admin||parent
     var retry by remember(query,view,actor){mutableStateOf(0)}
     var state by remember(query,view,actor) { mutableStateOf<AsyncState<WirePage<List<JSONObject>>>>(AsyncState.InitialLoading(SkeletonShape.Directory)) }
     var confirmedAt by remember(query,view,actor) { mutableStateOf("") }
@@ -217,6 +237,7 @@ private fun DirectoryResults(
     LaunchedEffect(query,actor,refresh,officeRetry){
         val previous=(offices as? AsyncState.WithContent)?.content
         offices=if(previous!=null&&officeConfirmedAt.isNotBlank())AsyncState.Refreshing(previous,officeConfirmedAt) else AsyncState.InitialLoading(SkeletonShape.Directory)
+        if(admin){offices=AsyncState.Ready(emptyList());return@LaunchedEffect}
         offices=when(val next=loadAccountSurface({officeRetry++}){
             decodeData(model.schoolRequest("/directory?role=office&limit=10&query=${Uri.encode(query)}")){value->
                 val rows=value as JSONArray
@@ -230,15 +251,15 @@ private fun DirectoryResults(
         }
     }
     val page=(state as? AsyncState.WithContent)?.content
-    val people=page?.data.orEmpty().filter{it.getJSONObject("target").getString("kind")=="person"}
+    val people=page?.data.orEmpty().filter{it.getJSONObject("target").getString("kind")=="person"&&(!teacher||teacherDirectoryContact(it))&&(!parent||parentDirectoryContact(it))}
     val confirmedOffices=(offices as? AsyncState.Ready)?.content
-    val officeRows=if(page!=null)(offices as? AsyncState.WithContent)?.content.orEmpty().filter{it.getJSONObject("target").getString("kind")=="office"} else emptyList()
+    val officeRows=if(page!=null)(offices as? AsyncState.WithContent)?.content.orEmpty().filter{it.getJSONObject("target").getString("kind")=="office"&&(!parent||parentDirectoryContact(it))} else emptyList()
     val groups=buildList {
         for((kind,label) in listOf("teacher" to R.string.comms_teachers,"admin" to R.string.comms_administration,"guardian" to R.string.comms_parents)){
             val members=people.filter{row->val role=row.getString("role");(if(role=="teacher"||role=="guardian")role else "admin")==kind}
             if(members.isNotEmpty())add(DirectoryBrowseGroup(kind,label,members))
         }
-        if(officeRows.isNotEmpty())add(DirectoryBrowseGroup("office",R.string.comms_offices,officeRows))
+        if(officeRows.isNotEmpty())add(DirectoryBrowseGroup("office",if(parent)R.string.comms_administration else R.string.comms_offices,officeRows))
     }
     val keys=buildList {
         add("directory-heading");add("directory-status")
@@ -277,21 +298,23 @@ private fun DirectoryResults(
             if(page!=null){
                 item("directory-office-status"){
                     AsyncSurface(offices,SkeletonShape.Directory) {}
-                    if(state is AsyncState.Ready&&people.isEmpty()&&confirmedOffices!=null&&confirmedOffices.none{it.getJSONObject("target").getString("kind")=="office"}){
+                    if(state is AsyncState.Ready&&(!compactStaff||page.nextCursor==null)&&people.isEmpty()&&confirmedOffices!=null&&confirmedOffices.none{it.getJSONObject("target").getString("kind")=="office"&&(!parent||parentDirectoryContact(it))}){
                         Notice(stringResource(if(query.isBlank()) R.string.empty else R.string.directory_empty))
                     }
                 }
             }
             for(group in groups){
                 item("directory-group:"+group.key){
-                    Text(stringResource(group.title),Modifier.padding(top=24.dp,bottom=8.dp).semantics{heading()},style=MaterialTheme.typography.titleLarge)
+                    if(parent&&group.key=="office")Spacer(Modifier.heightIn(min=16.dp))
+                    else Text(stringResource(group.title),Modifier.padding(top=24.dp,bottom=8.dp).semantics{heading()},style=MaterialTheme.typography.titleLarge)
                 }
                 itemsIndexed(group.rows,key={_,row->"contact:"+row.getString("id")}){index,row->
                     val id=row.getString("id")
                     val rowModifier=if(focusTarget=="contact:"+id)Modifier.focusRequester(focus) else Modifier
-                    DirectoryGroupRow(index,group.rows.lastIndex){
-                        DirectoryContactRow(row,language,opening,rowModifier){
-                            if(opening==null){
+                    DirectoryGroupRow(index,group.rows.lastIndex,compactTeacher=compactStaff){
+                        val canOpen=(!(admin||parent)||state is AsyncState.Ready)&&(!teacher||teacherDirectoryContact(row))&&(!parent||parentDirectoryContact(row)&&(row.getJSONObject("target").getString("kind")!="office"||offices is AsyncState.Ready))
+                        DirectoryContactRow(row,language,opening,rowModifier,compactTeacher=compactStaff,enabled=canOpen){
+                            if(opening==null&&canOpen){
                                 opening=id;failed=false
                                 scope.launch {
                                     try {
@@ -302,6 +325,7 @@ private fun DirectoryResults(
                                         } else {
                                             val detail=decodeData(model.schoolRequest("/directory/$id")) { it as JSONObject }.data
                                             if(currentScope!=scopeKey)return@launch
+                                            if((admin||parent)&&detail.optString("id")!=id||teacher&&!teacherDirectoryContact(detail)||parent&&!parentDirectoryContact(detail))throw HttpFailure(404,"not_found")
                                             val existing=detail.optional("directThreadId")
                                             if(existing!=null&&model.session?.actor?.persona!=Persona.Admin)open(existing)
                                             else {
@@ -336,33 +360,33 @@ private fun DirectoryResults(
 }
 
 @Composable
-private fun DirectoryGroupRow(index:Int,last:Int,content:@Composable ()->Unit){
+private fun DirectoryGroupRow(index:Int,last:Int,compactTeacher:Boolean=false,content:@Composable ()->Unit){
     val top=if(index==0)16.dp else 0.dp
     val bottom=if(index==last)16.dp else 0.dp
     Surface(Modifier.fillMaxWidth(),color=MaterialTheme.colorScheme.surface,
         shape=RoundedCornerShape(topStart=top,topEnd=top,bottomEnd=bottom,bottomStart=bottom)){
         Column{
-            if(index>0)HorizontalDivider(Modifier.padding(start=68.dp,end=16.dp))
+            if(index>0)HorizontalDivider(Modifier.padding(start=if(compactTeacher)16.dp else 68.dp,end=16.dp))
             content()
         }
     }
 }
 
 @Composable
-private fun DirectoryContactRow(row:JSONObject,language:String,opening:String?,modifier:Modifier=Modifier,onClick:()->Unit){
+private fun DirectoryContactRow(row:JSONObject,language:String,opening:String?,modifier:Modifier=Modifier,compactTeacher:Boolean=false,enabled:Boolean=true,onClick:()->Unit){
     val office=row.getJSONObject("target").getString("kind")=="office"
     val contextArray=row.getJSONArray("contexts")
     val contexts=(0 until contextArray.length()).map { i ->
         isolate(contextArray.getJSONObject(i).getString(if(language=="de")"nameDe" else "nameAr"))
     }
-    val minHeight=if(row.getJSONObject("target").getString("kind")=="office")56.dp else if(contexts.isEmpty())72.dp else 88.dp
+    val minHeight=if(compactTeacher)if(contexts.isEmpty())56.dp else 64.dp else if(row.getJSONObject("target").getString("kind")=="office")56.dp else if(contexts.isEmpty())72.dp else 88.dp
     val active=opening==row.getString("id")
     val loading=stringResource(R.string.loading)
-    Row(modifier.fillMaxWidth().heightIn(min=minHeight).clickable(enabled=opening==null,role=Role.Button,onClick=onClick)
+    Row(modifier.fillMaxWidth().heightIn(min=minHeight).clickable(enabled=opening==null&&enabled,role=Role.Button,onClick=onClick)
         .then(if(active)Modifier.semantics { stateDescription=loading } else Modifier).padding(horizontal=16.dp,vertical=8.dp),
         verticalAlignment=Alignment.CenterVertically){
         Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
-            ContactAvatar(row,language)
+            if(!compactTeacher)ContactAvatar(row,language)
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
                 Text(isolate(if(office)title(row,language) else row.optional("displayName")?:title(row,language)),style=MaterialTheme.typography.titleMedium)
                 if(!office){
@@ -443,7 +467,7 @@ internal fun ColumnScope.FirstContactMessage(model:IdentityViewModel,row:JSONObj
         IconButton(onClick=close,enabled=!sending,modifier=Modifier.size(48.dp)){
             Icon(painterResource(R.drawable.ic_comms_back),contentDescription=stringResource(R.string.back))
         }
-        SchoolAvatar(row.optional("displayName")?:title(row,language),48.dp)
+        // Approved compact contact composer contains no avatar.
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
             Text(isolate(row.optional("displayName")?:title(row,language)),style=MaterialTheme.typography.titleLarge,modifier=Modifier.semantics { heading() })
             Text(isolate(title(row,language)),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)

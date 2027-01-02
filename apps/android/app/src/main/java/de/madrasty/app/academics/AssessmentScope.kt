@@ -22,6 +22,8 @@ import de.madrasty.app.R
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.school.records
 import de.madrasty.app.school.scheduleRead
+import de.madrasty.app.school.timetableObject
+import android.net.Uri
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.GuardianChildPicker
@@ -34,7 +36,7 @@ import de.madrasty.app.ui.SkeletonShape
 import de.madrasty.app.ui.isolate
 import org.json.JSONObject
 
-internal data class AssessmentContext(val child:String?,val offering:JSONObject?,val initial:String?,val scopeCurrent:Boolean)
+internal data class AssessmentContext(val child:String?,val offering:JSONObject?,val initial:String?,val scopeCurrent:Boolean,val initialEvaluation:JSONObject?=null)
 
 private fun nativeAssessmentChild(choices:List<ScopeOption>,requested:String?,remembered:String?):ScopeOption? =
     if(requested!=null)choices.find{it.id==requested}else choices.find{it.id==remembered}?:choices.firstOrNull()
@@ -47,7 +49,7 @@ private fun nativeAssessmentOffering(choices:List<JSONObject>,requested:String?,
 @Composable
 internal fun AssessmentScope(
     model:IdentityViewModel,persona:Persona,language:String,initialChild:String?,initial:String?,version:Int,
-    scroll:ScrollState,gate:NativeTeachingGate?,allow:(JSONObject)->Boolean,content:@Composable (AssessmentContext)->Unit,
+    scroll:ScrollState,gate:NativeTeachingGate?,allow:(JSONObject)->Boolean,compactGuardian:Boolean=false,content:@Composable (AssessmentContext)->Unit,
 ){
     val actor=model.session?.actor
     if(actor?.persona!=persona)return
@@ -68,9 +70,14 @@ internal fun AssessmentScope(
                 }
             }
             LaunchedEffect(id){if(switched&&id!=null)scroll.scrollTo(0)}
-            if(choices.isNotEmpty())GuardianChildPicker(choices,id,stringResource(R.string.academic_context),enabled=current){next->
+            if(compactGuardian&&choices.size==1&&id!=null)Text(isolate(choices.single().label),style=MaterialTheme.typography.bodyLarge)
+            else if(choices.isNotEmpty())GuardianChildPicker(choices,id,stringResource(R.string.academic_context),enabled=current){next->
                 if(current&&next!=id&&choices.any{it.id==next}){requested=next;switched=true}
             }
+            if(compactGuardian&&id!=null)result.rows.find{it.getString("id")==id}?.optJSONObject("currentClass")
+                ?.optString(if(language=="ar")"nameAr" else "nameDe")?.takeIf{it.isNotBlank()}?.let{
+                    Text(isolate(it),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             if(id!=null)key(id){
                 content(AssessmentContext(id,null,initial.takeIf{!switched&&(originalChild==null||id==originalChild)},current))
             }else if(current&&requested!=null)AsyncSurface<Nothing>(AsyncState.Forbidden()){}
@@ -83,7 +90,9 @@ internal fun AssessmentScope(
         val catalog=academicRead("/academics/subjects?limit=100",version){model.records(it)}
         val available=(courses as? AsyncState.WithContent)?.content?.rows.orEmpty().filter(allow)
         val current=(courses as? AsyncState.Ready)?.content?.revision==version
-        val requested=offeringId?:retained?.getString("id")
+        val direct=scheduleRead(initial?.takeIf{offeringId==null}?.let{"/academics/evaluations/${Uri.encode(it)}"},version,{model.timetableObject(it)},retainConfirmed=true,retainedScope=actor)
+        val directRecord=(direct as? AsyncState.WithContent)?.content?.takeIf{it.optString("id")==initial}
+        val requested=offeringId?:directRecord?.string("offeringId")?:retained?.getString("id")
         val active=nativeAssessmentOffering(available,requested,allow)
         val id=active?.string("id")
         LaunchedEffect(current,id){if(current&&active!=null)retained=active}
@@ -112,8 +121,10 @@ internal fun AssessmentScope(
             else if(current&&available.isEmpty()&&initial==null)AsyncSurface<Nothing>(AsyncState.Empty()){}
         }
         val offering=active?:retained?.takeIf{gate?.dirty==true||gate?.pending==true}
-        if(offering!=null||offeringId==null&&initial!=null)key(offering?.getString("id")){
-            content(AssessmentContext(null,offering,if(offeringId==null)initial else null,current&&(offering==null||offering.getString("id")==id)))
+        if(initial!=null&&offeringId==null)AsyncSurface(direct,SkeletonShape.Detail){}
+        if(offering!=null&&(initial==null||offeringId!=null||directRecord!=null))key(offering.getString("id")){
+            content(AssessmentContext(null,offering,if(offeringId==null)initial else null,current&&offering.getString("id")==id&&
+                (initial==null||offeringId!=null||directRecord?.string("offeringId")==id),if(offeringId==null)directRecord else null))
         }
     }else AsyncSurface<Nothing>(AsyncState.Forbidden()){}
 }

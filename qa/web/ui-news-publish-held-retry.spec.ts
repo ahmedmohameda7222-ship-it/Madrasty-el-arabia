@@ -19,7 +19,7 @@ function barrier(){
   return {wait,release};
 }
 
-test(teacherClass?"UI-T05-04 signed Teacher class News holds and confirms only one identical retry for eligible families":
+test(teacherClass?"UI-T05-04 signed Admin class News holds (Teacher read-only) and confirms only one identical retry for eligible families":
   "UI-T05-04 actual News Publish retains the signed draft on rejection and confirms one authoritative retry",async({page,context,browserName})=>{
   test.setTimeout(110_000);
   expect(browserName).toBe(adapter==="ios"?"webkit":"chromium");
@@ -29,20 +29,25 @@ test(teacherClass?"UI-T05-04 signed Teacher class News holds and confirms only o
     await school.seed();
     const admin=await school.bearer("admin","admin"),guardian=await school.bearer("guardian-de","guardian");
     const {apple,berry,ids}=await setUpCalendar(school,admin);
-    const persona=teacherClass?"teacher":"admin";
-    const writer={token:teacherClass?await school.bearer("teacher","teacher"):admin,persona} as const;
+    const persona="admin" as const;
+    const writer={token:admin,persona} as const;
     const outsider=teacherClass?await school.bearer("guardian-other","guardian"):null;
     const intended=teacherClass?{kind:"class",classId:apple.id}:{kind:"school"};
     const previewOptions=(await fixtureApi(school,"/school/publishing-options",writer)).payload.data;
     const recipientCount=previewOptions.notificationPreview.counts.find((row:{classId:string|null})=>row.classId===(teacherClass?apple.id:null)).eligibleCount;
     expect(Number.isInteger(recipientCount)&&recipientCount>0).toBe(true);
-    if(teacherClass)expect(previewOptions.notificationPreview.counts.every((row:{classId:string|null})=>row.classId!==null&&row.classId!==berry.id)).toBe(true);
+    if(teacherClass){
+      const teacher=await school.bearer("teacher","teacher");
+      const options=(await fixtureApi(school,"/school/publishing-options",{token:teacher,persona:"teacher"})).payload.data;
+      expect(options.schoolWide).toBe(false);expect(options.classes.every((entry:{canWrite:boolean})=>!entry.canWrite)).toBe(true);
+      await fixtureApi(school,"/news",{token:teacher,persona:"teacher",method:"POST",key:randomUUID(),status:403,body:{audience:{kind:"class",classId:apple.id},sourceLocale:"de",copy:{de:{title:"Denied",body:"Denied"}}}});
+      await fixtureApi(school,"/news?view=managed",{token:teacher,persona:"teacher",status:403});
+    }
 
     if(outsider){
       const options=(await fixtureApi(school,"/school/publishing-options",writer)).payload.data;
-      expect(options.schoolWide).toBe(false);
+      expect(options.schoolWide).toBe(true);
       expect(options.classes.find((entry:{id:string})=>entry.id===apple.id)?.canWrite).toBe(true);
-      expect(options.classes.find((entry:{id:string})=>entry.id===berry.id)?.canWrite??false).toBe(false);
       const children=async(token:string)=>(await fixtureApi(school,"/me/children?limit=100",{token,persona:"guardian"}))
         .payload.data.map((entry:{id:string})=>entry.id);
       const eligible=await children(guardian),other=await children(outsider);
@@ -63,8 +68,7 @@ test(teacherClass?"UI-T05-04 signed Teacher class News holds and confirms only o
     await page.goto("/de/school/messages?section=feed");
     await expect(shell).toHaveAttribute("data-platform",adapter);
     await expect(shell).toHaveAttribute("data-persona",persona);
-    await page.getByLabel("Veröffentlichen & verwalten").click();
-    await activate(page.getByRole("link",{name:"Neue Neuigkeit",exact:true}));
+    await activate(page.getByRole("link",{name:"Nachricht",exact:true}));
     const title="QA News "+randomUUID().slice(0,8),body="Synthetische Nachricht für den Veröffentlichungstest.";
     // The label wraps a native select with visible option text. Its exact
     // accessible combobox name, unlike the text of the outer label node,
@@ -72,8 +76,8 @@ test(teacherClass?"UI-T05-04 signed Teacher class News holds and confirms only o
     const audience=page.getByRole("combobox",{name:"Zielgruppe",exact:true});
     await expect(audience).toBeVisible();
     if(teacherClass){
-      await expect(audience.locator('option[value="school"]')).toHaveCount(0);
-      await expect(audience.locator(`option[value="${berry.id}"]`)).toHaveCount(0);
+      await expect(audience.locator('option[value="school"]')).toHaveText("Ganze Schule");
+      await expect(audience.locator(`option[value="${berry.id}"]`)).toHaveCount(1);
       await expect(audience.locator(`option[value="${apple.id}"]`)).toHaveText("QA_A · Klasse A");
     }else await expect(audience.locator('option[value="school"]')).toHaveText("Ganze Schule");
     const audienceKey=teacherClass?apple.id:"school";
@@ -82,17 +86,16 @@ test(teacherClass?"UI-T05-04 signed Teacher class News holds and confirms only o
     await page.getByLabel("Titel",{exact:true}).fill(title);
     await page.getByLabel("Text",{exact:true}).fill(body);
     await activate(page.getByRole("button",{name:"Vorschau",exact:true}));
-    await expect(page.getByText("Speichern bleibt privat. Veröffentlichung unmittelbar nach Bestätigung; der Veranstaltungstermin ist kein Veröffentlichungszeitpunkt.",{exact:true})).toBeVisible();
     await expect(page.getByText("Berechtigte Benachrichtigungsempfänger beim Laden der Optionen:",{exact:false})).toContainText(new Intl.NumberFormat("de-DE").format(recipientCount));
 
     const createdResponse=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/news"&&response.request().method()==="POST");
-    await activate(page.getByRole("button",{name:"Speichern",exact:true}));
+    await activate(page.getByRole("button",{name:"Anhang hinzufügen (optional)",exact:true}));
     const created=await createdResponse;
     expect(created.status()).toBe(201);
     const draft=(await created.json()).data as {id:string;state:string;revision:number};
     expect(draft.id).toMatch(/^[a-f0-9-]{36}$/);
     expect(draft.state).toBe("draft");
-    const path="/api/v1/news/"+draft.id;
+    const path="/api/v1/news/publish";
     const authoritative=async()=>(
       await fixtureApi(school,"/news/"+draft.id,writer)
     ).payload.data;
@@ -118,7 +121,7 @@ test(teacherClass?"UI-T05-04 signed Teacher class News holds and confirms only o
     let providerStatus:number|undefined;
     await context.route(url=>url.origin===localOrigin&&url.pathname===path,async route=>{
       const request=route.request();
-      if(request.method()!=="PATCH")return route.continue();
+      if(request.method()!=="POST")return route.continue();
       attempts.push({body:request.postData(),key:request.headers()["idempotency-key"]});
       if(attempts.length===1){
         // Release this one real browser request as a transport failure before it reaches
@@ -135,7 +138,7 @@ test(teacherClass?"UI-T05-04 signed Teacher class News holds and confirms only o
       return route.fulfill({response:result});
     });
 
-    const publish=page.getByRole("button",{name:"Veröffentlichen",exact:true});
+    const publish=page.getByRole("button",{name:/^Veröffentlichen$|^Veröffentlichung erneut bestätigen$/});
     const success=page.getByRole("status").filter({hasText:"Veröffentlicht."});
     const preview=page.locator("section.notice.auth-form").filter({has:page.getByRole("heading",{name:title,exact:true})});
     const error=page.locator("#school-content p[role=alert]");
@@ -170,7 +173,7 @@ test(teacherClass?"UI-T05-04 signed Teacher class News holds and confirms only o
     await activate(publish);
     await expect.poll(()=>attempts.length).toBe(1);
     expect(attempts[0].key).toMatch(/^[A-Za-z0-9._~-]{1,128}$/);
-    expect(JSON.parse(attempts[0].body??"null")).toEqual({revision:draft.revision,action:"publish"});
+    expect(JSON.parse(attempts[0].body??"null")).toEqual({content:{audience:intended,sourceLocale:"de",copy:{de:{title,body}}},target:{id:draft.id,revision:draft.revision}});
     await retain();
     await repeatWhileDisabled();
     expect(await authoritative()).toEqual(initial);
@@ -187,7 +190,7 @@ test(teacherClass?"UI-T05-04 signed Teacher class News holds and confirms only o
     await visibleTo(0);
     await capture("rejected");
 
-    const realResponse=page.waitForResponse(response=>new URL(response.url()).pathname===path&&response.request().method()==="PATCH");
+    const realResponse=page.waitForResponse(response=>new URL(response.url()).pathname===path&&response.request().method()==="POST");
     await activate(publish);
     await expect.poll(()=>providerStatus).toBe(200);
     expect(attempts).toEqual([attempts[0],attempts[0]]);
@@ -207,7 +210,7 @@ test(teacherClass?"UI-T05-04 signed Teacher class News holds and confirms only o
     await capture("published");
     await mkdir("qa-artifacts/ui-manifests",{recursive:true});
     await writeFile(`qa-artifacts/ui-manifests/${stem}.json`,JSON.stringify({
-      caseId:"UI-T05-04",fixture:"signed-isolated-publication-retry",adapter,role:scope,
+      caseId:"UI-T05-04",fixture:"signed-isolated-publication-retry",adapter,role:teacherClass?"admin-class":scope,
       attempts:attempts.length,sameAttemptIdentity:attempts[0].key===attempts[1].key&&attempts[0].body===attempts[1].body,
       firstRejectedBeforeProvider:true,savedDraftRetained:true,providerStatus,authoritativeBeforeDelivery:true,
       confirmedOnlyAfterDelivery:true,scopedRecipientChecksPassed:true,screenshots:captures,

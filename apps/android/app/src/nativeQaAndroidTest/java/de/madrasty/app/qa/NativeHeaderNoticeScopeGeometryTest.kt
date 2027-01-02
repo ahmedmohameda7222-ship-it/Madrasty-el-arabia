@@ -287,7 +287,7 @@ class NativeHeaderNoticeScopeGeometryTest {
                     String.format(Locale.forLanguageTag(locale),"%d",1)
                 val bell=compose.onNodeWithTag("notice-bell")
                 val account=compose.onNodeWithTag("workspace-account-menu")
-                val cta=compose.onNode(hasClickAction() and hasText(if(de)"Kind öffnen" else "افتح بيانات الطفل",substring=false))
+                val duplicateCta=hasClickAction() and hasText(if(de)"Kind öffnen" else "افتح بيانات الطفل",substring=false)
                 stage=locale+"-scope"
                 compose.waitUntil(22_000){visible(scope(long))||visible(scope(other))}
                 // The device actually traverses both fixture children; no state
@@ -302,7 +302,8 @@ class NativeHeaderNoticeScopeGeometryTest {
                 bell.assert(hasClickAction());account.assert(hasClickAction())
                 compose.onAllNodesWithTag("notice-bell").assertCountEquals(1)
                 compose.onAllNodesWithTag("workspace-account-menu").assertCountEquals(1)
-                val b=rect(bell);val a=rect(account);val s=rect(scope(long));val action=rect(cta)
+                val b=rect(bell);val a=rect(account);val s=rect(scope(long))
+                compose.onAllNodes(duplicateCta).assertCountEquals(0)
                 val actualHeaderActionIds=compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().filter{node->
                     val area=node.boundsInRoot
                     area.width>0f&&area.height>0f&&area.center.y>=minOf(a.top,b.top)&&area.center.y<=maxOf(a.bottom,b.bottom)
@@ -310,8 +311,8 @@ class NativeHeaderNoticeScopeGeometryTest {
                 assertEquals(setOf(bell.fetchSemanticsNode().id,account.fetchSemanticsNode().id),actualHeaderActionIds)
                 assertTrue("Header bell and account stay separate and in logical order",apart(b,a)&&
                     (if(de)b.center.x<a.center.x else b.center.x>a.center.x))
-                assertTrue("Long scope remains below both header actions without intersecting the genuine adjacent CTA",
-                    s.top>=maxOf(b.bottom,a.bottom)-1f&&apart(s,b)&&apart(s,a)&&apart(s,action)&&s.bottom<=action.top+1f)
+                assertTrue("Long scope remains below both header actions without overlapping them",
+                    s.top>=maxOf(b.bottom,a.bottom)-1f&&apart(s,b)&&apart(s,a))
                 scope(long).assertHeightIsAtLeast(48.dp)
                 capture(locale)
                 ink(long)

@@ -1,0 +1,11 @@
+<resources>
+    <string name="admission_student_number_optional">رقم الطالب (اختياري)</string>
+    <string name="admission_student_number_auto">إذا تركت الحقل فارغًا، يتم تخصيص رقم الطالب تلقائيًا.</string>
+    <string name="admission_student_number_checking">جارٍ التحقق من رقم الطالب…</string>
+    <string name="admission_student_number_available">رقم الطالب متاح.</string>
+    <string name="admission_student_number_taken">رقم الطالب هذا مستخدم بالفعل</string>
+    <string name="admission_student_number_unavailable">تعذر التحقق من رقم الطالب.</string>
+    <string name="admission_saved">تم حفظ الأسرة والأطفال.</string>
+    <string name="admission_details">تفاصيل التسجيل</string>
+    <string name="admission_no_invite_fee">لم يتم إرسال دعوة أو إصدار رسوم.</string>
+</resources>

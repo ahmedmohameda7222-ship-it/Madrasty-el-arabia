@@ -18,16 +18,16 @@ test("Arabic More pages return to the menu from a link or direct visit: linked e
     const back = page.getByRole("link", { name: "العودة إلى المزيد", exact: true });
     await page.goto("/ar/school/more");
     await expect(back).toHaveCount(0);
-    const learning = page.getByRole("region", { name: "التعليم والحضور", exact: true });
-    await expect(learning.getByRole("link", { name: "متابعة الفصول", exact: true })).toBeVisible();
-    await page.getByRole("link", { name: "متابعة الفصول", exact: true }).click();
-    await expect(page).toHaveURL("/ar/school/more/oversight");
+    const learning = page.locator(".more-index");
+    await expect(learning.getByRole("link", { name: "الفصول وقيد الطلبة", exact: true })).toBeVisible();
+    await page.getByRole("link", { name: "الفصول وقيد الطلبة", exact: true }).click();
+    await expect(page).toHaveURL("/ar/school/more/classes");
     await expect(back).toBeVisible();
     await back.press("Enter");
     await expect(page).toHaveURL("/ar/school/more");
     const menuHeading = page.getByRole("heading", { name: "المزيد", exact: true });
     await expect(menuHeading).toBeVisible();
-    await expect(learning.getByRole("link", { name: "متابعة الفصول", exact: true })).toBeVisible();
+    await expect(learning.getByRole("link", { name: "الفصول وقيد الطلبة", exact: true })).toBeVisible();
 
 
   } finally {
@@ -84,10 +84,10 @@ for (const route of ["/ar/school/more/calendar", "/ar/staff/access", "/ar/accoun
         // Precompile destination before testing a real click; cold dev Fast Refresh
         // otherwise cancels the document request. Production retains cold navigation.
         const warm=await context.newPage();
-        try{await warm.goto("/ar/account/profile?returnTo=%2Far%2Fschool%2Fhome");await expect(warm.getByRole("heading",{name:"الملف الشخصي",exact:true})).toBeVisible();}finally{await warm.close();}
+        try{await warm.goto("/ar/account/profile?returnTo=%2Far%2Fschool%2Fhome");await expect(warm.getByRole("heading",{name:"الملف الشخصي والإعدادات",exact:true})).toBeVisible();}finally{await warm.close();}
       }
       await page.goto(route,{waitUntil:"domcontentloaded",timeout:30_000});
-      await expect(page).toHaveURL(route==="/ar/staff/access"?"/ar/school/more/assignments":route);
+      await expect(page).toHaveURL(route==="/ar/staff/access"?"/ar/school/more/assignments":route==="/ar/account/preferences"?"/ar/account/profile?returnTo=%2Far%2Fschool%2Fhome":route);
       const security=route==="/ar/account/security";
       const preferences=route==="/ar/account/preferences";
       const back=security?page.locator("main.public-page .more-back-link"):page.getByRole("link",{name:preferences?"عودة":"العودة إلى المزيد",exact:true});
@@ -103,8 +103,8 @@ for (const route of ["/ar/school/more/calendar", "/ar/staff/access", "/ar/accoun
       stamp("click Back");
       await back.click();
       await expect(page,"Direct return from "+route).toHaveURL(security?"/ar/account/profile?returnTo=%2Far%2Fschool%2Fhome":preferences?"/ar/school/home":"/ar/school/more",{timeout:20_000});
-      if(security)await expect(page.getByRole("heading",{name:"الملف الشخصي",exact:true})).toBeVisible();
-      else if(preferences)await expect(page.locator(".role-hero")).toBeVisible();
+      if(security)await expect(page.getByRole("heading",{name:"الملف الشخصي والإعدادات",exact:true})).toBeVisible();
+      else if(preferences)await expect(page.locator(".admin-start-hero")).toBeVisible();
       else {await expect(page.getByRole("heading",{name:"المزيد",exact:true})).toBeVisible();await expect(page.locator(".more-index")).toBeVisible();}
       stamp("More ready");
     }finally{
@@ -224,7 +224,7 @@ test("guardian finance starts in Kinder and retains canonical tab through direct
       }
     }
     await page.goto("/de/school/more");
-    await expect(page.getByRole("heading",{name:"App-Einstellungen",exact:true})).toBeVisible();
+    await expect(page.getByRole("heading",{name:performanceProduction&&process.env.QA_PERFORMANCE_BASELINE==="1"?"App-Einstellungen":"Profil & Einstellungen",exact:true})).toBeVisible();
     await expect(page.getByRole("link",{name:"Finanzen",exact:true})).toHaveCount(0);
     const declaredBaseline=performanceProduction&&process.env.QA_PERFORMANCE_BASELINE==="1";
     if(declaredBaseline){
@@ -270,7 +270,7 @@ test("guardian finance starts in Kinder and retains canonical tab through direct
     await page.locator(".school-nav").getByRole("link",{name:"Kinder",exact:true}).click();
     await expect(page).toHaveURL(url=>url.pathname==="/de/school/children");
     await expect(selected).toHaveText("Kinder");
-    await expect(page.locator(".guardian-child-panel a")).toHaveCount(13);
+    await expect(page.locator(".guardian-child-panel a")).toHaveCount(10);
     await expect(page).toHaveURL(url=>url.pathname==="/de/school/children");
   }finally{console.log("CRITICAL JOURNEY TRACE "+JSON.stringify(criticalDiagnostics()));await school.close();}
 });

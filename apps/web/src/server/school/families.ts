@@ -154,6 +154,7 @@ export function readGuardian(ctx: ActorContext, id: string) {
       select g.id,g.display_name as "displayName",g.contact_email as "contactEmail",g.contact_phone as "contactPhone",
         g.correspondence_locale as "correspondenceLocale",g.account_id is not null as "linkedAccount",g.revision,
         g.birth_date::text as "birthDate",g.emergency_address as "emergencyAddress",
+        (g.account_id is null and g.contact_email is not null and app.guardian_link_available(g.id)) as "invitationEligible",
         coalesce((select jsonb_agg(jsonb_build_object('id',l.id,'guardianId',l.guardian_id,'studentId',l.student_id,
           'state',l.state,'reason',l.reason,'revision',l.revision,'relationship',l.relationship,
           'studentName',s.display_name,'studentNumber',s.student_number) order by l.created_at desc,l.id)

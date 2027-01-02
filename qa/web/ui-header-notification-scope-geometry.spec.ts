@@ -81,14 +81,14 @@ test("UI-T01-08 actual Guardian long scope and one exact header notification sha
           const shell=el.closest(".school-shell"),header=shell?.querySelector(":scope > .school-header"),hero=el.closest(".role-hero");
           const actions=header?.querySelector(".header-actions");
           const bell=actions?.querySelector(".notice-link"),badge=bell?.querySelector(".notice-count"),account=actions?.querySelector(".account-profile-action");
-          const bodyName=el.querySelector("bdi"),cta=hero?.querySelector(".hero-action"),headline=el.closest("h2");
-          if(!header||!hero||!actions||!bell||!badge||!account||!bodyName||!cta||!headline)throw Error("actual Home scope/header neighbors not mounted");
+          const bodyName=el.querySelector("bdi"),kinder=shell?.querySelector('.school-nav a[href*="/school/children"]'),headline=el.closest("h2");
+          if(!header||!hero||!actions||!bell||!badge||!account||!bodyName||!kinder||!headline)throw Error("actual Home scope/header neighbors not mounted");
           const visible=(item:Element)=>item.getBoundingClientRect().width>0;
           const all=Array.from(actions.querySelectorAll(":scope > :is(a,button)")).filter(visible);
           const box=(item:Element)=>item.getBoundingClientRect();
           const within=(a:DOMRect,b:DOMRect)=>a.left>=b.left-1&&a.right<=b.right+1&&a.top>=b.top-1&&a.bottom<=b.bottom+1;
           const separate=(a:DOMRect,b:DOMRect)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)<=1||Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<=1;
-          const title=box(el),headerBox=box(header),bellBox=box(bell),badgeBox=box(badge),accountBox=box(account),ctaBox=box(cta);
+          const title=box(el),headerBox=box(header),bellBox=box(bell),badgeBox=box(badge),accountBox=box(account),kinderBox=box(kinder);
           const range=document.createRange();range.selectNodeContents(bodyName);
           const ink=Array.from(range.getClientRects()).filter(rect=>rect.width>0&&rect.height>0);
           const color=(node:Element,key:"color"|"backgroundColor")=>{
@@ -134,7 +134,8 @@ test("UI-T01-08 actual Guardian long scope and one exact header notification sha
               scrollHeight:bodyName.scrollHeight,clientHeight:bodyName.clientHeight,
               fontSize:glyph.fontSize,lineHeight:glyph.lineHeight,loaded:document.fonts.status,
             },
-            noOverlap:[bellBox,badgeBox,accountBox,ctaBox].every(k=>separate(title,k)),
+            noOverlap:[bellBox,badgeBox,accountBox,kinderBox].every(k=>separate(title,k)),
+            noDuplicateCta:!hero.querySelector(".hero-action"),
             bellInside:within(badgeBox,bellBox)&&separate(badgeBox,accountBox),
             contrast:(text[3]===1&&background[3]===1)?(levels[1]!+.05)/(levels[0]!+.05):null,
             rootOverflow:document.documentElement.scrollWidth-window.innerWidth,
@@ -148,6 +149,7 @@ test("UI-T01-08 actual Guardian long scope and one exact header notification sha
         expect.soft(geometry.scopeInHeading,detail).toBe(true);
         expect.soft(geometry.fullNameFits,detail).toBe(true);
         expect.soft(geometry.noOverlap,detail).toBe(true);
+        expect.soft(geometry.noDuplicateCta,detail).toBe(true);
         expect.soft(geometry.bellInside,detail).toBe(true);
         expect.soft(geometry.contrast??0,detail).toBeGreaterThanOrEqual(4.5);
         expect.soft(geometry.rootOverflow,detail).toBeLessThanOrEqual(1);

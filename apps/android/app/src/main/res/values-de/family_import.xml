@@ -43,6 +43,7 @@
     <string name="import_formula">Ersetzen Sie die Formel durch einen Textwert.</string>
     <string name="import_unknown_number">Die Schülernummer ist unbekannt.</string>
     <string name="import_key_conflict">Der Quellschlüssel weicht ab.</string>
+    <string name="import_number_taken">Diese Schülernummer ist bereits vergeben oder reserviert.</string>
     <string name="import_identity_diff">Bestehende Stammdaten weichen ab.</string>
     <string name="import_row_conflict">Die Zeilen sind widersprüchlich.</string>
     <string name="import_email_collision">Die Adresse gehört zu einem anderen Datensatz.</string>

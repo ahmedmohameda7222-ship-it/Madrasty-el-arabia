@@ -57,7 +57,15 @@ export function listClasses(ctx: ActorContext, query: z.infer<typeof classListin
   return withActor(ctx, async (tx) => {
     await classOffice(tx, ctx);
     const rows = schoolClassSchema.array().parse(await tx`
-      select ${classFields(tx)} from app.school_class
+      select ${classFields(tx)},scope.day::text as "rosterDate",
+        case when scope.day is not null and app.has_capability('students.manage')
+          then (select count(*)::integer from app.roster_on(c.id,scope.day)) else null end as "enrolledCount"
+      from app.school_class c
+      left join lateral (
+        select case when y.state='closed' then y.ends_exclusive - 1
+          when app.school_today()>=y.starts_on and app.school_today()<y.ends_exclusive then app.school_today()
+          else null end as day from app.school_year y where y.id=c.year_id
+      ) scope on true
       where (${query.yearId ?? null}::uuid is null or year_id = ${query.yearId ?? null}::uuid)
         and (${query.cursor ?? null}::uuid is null or id > ${query.cursor ?? null}::uuid)
       order by id limit ${query.limit + 1}

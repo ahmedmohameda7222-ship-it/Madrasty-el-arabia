@@ -58,7 +58,7 @@ export function threads(actor:ActorContext,input:z.infer<typeof threadQuery>){
       cross join lateral app.chat_recent_activity(t.id,case when strpos(lower(coalesce(t.contact_name,'')),lower(${input.q??""}))>0
         then null else ${input.q||null}::text end) a
       cross join lateral app.thread_preferences(t.id) p
-      where (${input.kind??null}::text is null or t.kind=${input.kind??null}) and a.archived=${input.archived??false}
+      where (${input.kind??null}::text is null or t.kind=${input.kind??null}) and (${actor.persona==="guardian"&&input.includeArchived===true} or a.archived=${input.archived??false})
         and (${input.includeEmpty??true} or t.kind<>'direct' or a.last_sequence>0)
         and (not ${input.unread??false} or a.unread>0)
         and (${cursor?.id??null}::uuid is null or (p.pinned,a.activity_at,t.id)<(${cursor?.pinned??false}::boolean,${cursor?.activityAt??null}::timestamptz,${cursor?.id??null}::uuid))
@@ -70,7 +70,7 @@ export function threads(actor:ActorContext,input:z.infer<typeof threadQuery>){
 }
 export function unreadThreadCount(actor:ActorContext){
   return withActor(actor,async(tx)=>{
-    const [row]=await tx<{unread:number;archivedThreads:number}[]>`select coalesce(sum(a.unread) filter (where not a.archived),0)::integer as unread,
+    const [row]=await tx<{unread:number;archivedThreads:number}[]>`select coalesce(sum(a.unread) filter (where ${actor.persona==="guardian"} or not a.archived),0)::integer as unread,
       (count(*) filter (where a.archived and (t.kind<>'direct' or a.last_sequence>0)))::integer as "archivedThreads"
       from app.thread_projection(null,null) t cross join lateral app.chat_recent_activity(t.id,null) a`;
     return {unread:row.unread,archivedThreads:row.archivedThreads};

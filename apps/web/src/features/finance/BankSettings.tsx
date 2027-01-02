@@ -10,7 +10,7 @@ import css from "./FinanceWorkspace.module.css";
 import {useEffect,useId,useLayoutEffect,useRef,useState,type FormEvent,type RefObject} from "react";
 import {useRouter} from "next/navigation";
 import {
-  bankChangeReceipt,bankProposal,bankStepUpProof,schoolBank,
+  bankChangeReceipt,bankProposal,bankStepUpProof,schoolBank,receiptOptions,
   type BankProposal,type Locale,
 } from "@madrasty/contracts";
 import {ApiResponseError,requestApi} from "@/api/client";
@@ -23,13 +23,13 @@ import {ConfirmedAt,CopyValue} from "@/ui/RecordValues";
 import {displayIban,transferCopy} from "./TransferDetails";
 
 const copy={
-  ar:{title:"حساب التحصيل",current:"الحساب النشط",empty:"لم يُسجَّل حساب التحصيل بعد.",propose:"حساب التحصيل الجديد",
+  ar:{title:"الحساب البنكي وطرق الدفع",current:"الحساب النشط",empty:"لم يُسجَّل حساب التحصيل بعد.",propose:"حساب التحصيل الجديد",
     review:"مراجعة البيانات",edit:"تعديل البيانات",
     password:"كلمة السر الحالية",wrongPassword:"كلمة السر غير صحيحة.",apply:"اعتماد حساب التحصيل",retry:"أعد المحاولة",
     saved:"تم تحديث حساب التحصيل",busy:"جارٍ التنفيذ",expired:"ابدأ تحققًا جديدًا لاعتماد التغيير.",
     stale:"تغيّرت بيانات حساب التحصيل. أنشئ معاينة جديدة.",invalidIban:"راجع صيغة الآيبان وأرقام التحقق.",
     discard:"تجاهل التغييرات غير المحفوظة؟",cancel:"إلغاء",discardAction:"تجاهل التغييرات",waitExit:"انتظر انتهاء معالجة حساب التحصيل قبل المغادرة."},
-  de:{title:"Zahlungskonto",current:"Aktives Zahlungskonto",empty:"Das Zahlungskonto ist noch nicht eingerichtet.",propose:"Neues Zahlungskonto",
+  de:{title:"Bankverbindung & Zahlungsarten",current:"Aktives Zahlungskonto",empty:"Das Zahlungskonto ist noch nicht eingerichtet.",propose:"Neues Zahlungskonto",
     review:"Daten prüfen",edit:"Daten bearbeiten",
     password:"Aktuelles Passwort",wrongPassword:"Das Passwort ist falsch.",apply:"Zahlungskonto freigeben",retry:"Erneut versuchen",
     saved:"Zahlungskonto aktualisiert",busy:"Wird verarbeitet",expired:"Starte eine neue Verifizierung, um die Änderung zu bestätigen.",
@@ -92,6 +92,8 @@ function BankEditor({locale,settings,saved,reload,current,bankActorKey,draftStat
   const [initial,setInitial]=useState(()=>({beneficiary:settings.active?.beneficiary??"",iban:settings.active?.iban??"",revision:settings.revision}));
   const initialBeneficiary=initial.beneficiary,initialIban=initial.iban;
   const [beneficiary,setBeneficiary]=useState(initialBeneficiary),[iban,setIban]=useState(initialIban);
+  const [editing,setEditing]=useState(false);
+  const methods=useTimetableRead(persona==="guardian"?null:"/finance/receipt-options",receiptOptions);
   const [proposal,setProposal]=useState<BankProposal>(),[proof,setProof]=useState<Proof>();
   const [password,setPassword]=useState("");
   const [busy,setBusy]=useState(false),[error,setError]=useState(""),[fieldError,setFieldError]=useState<string>();
@@ -124,8 +126,8 @@ function BankEditor({locale,settings,saved,reload,current,bankActorKey,draftStat
   useEffect(()=>{
     if(bankCurrentRevision===initial.revision)return;
     const newInitial={beneficiary:settings.active?.beneficiary??"",iban:settings.active?.iban??"",revision:bankCurrentRevision};
-    if(!dirty){setBeneficiary(newInitial.beneficiary);setIban(newInitial.iban);}
-    else if(proposal){setProposal(undefined);closeVerification();saveBankError(text.stale);}
+    setBeneficiary(newInitial.beneficiary);setIban(newInitial.iban);
+    if(dirty){setProposal(undefined);setEditing(false);closeVerification();saveBankError(text.stale);}
     setInitial(newInitial);
   },[bankCurrentRevision]);
   useEffect(()=>{
@@ -226,7 +228,7 @@ function BankEditor({locale,settings,saved,reload,current,bankActorKey,draftStat
       const confirmation=await command("/finance/bank","PUT",{...proposal,stepUpProof:verified.stepUpProof},
         bankChangeReceipt.refine(receipt=>matchingBankReceipt(receipt,proposal,previous)));
       if(isBankClaimCurrent(last.current,expected)){
-        setBeneficiary(proposal.beneficiary);setIban(proposal.iban);setProposal(undefined);closeVerification();saved(confirmation.maskedIban);
+        setBeneficiary(proposal.beneficiary);setIban(proposal.iban);setInitial({beneficiary:proposal.beneficiary,iban:proposal.iban,revision:confirmation.revision});setProposal(undefined);setEditing(false);closeVerification();saved(confirmation.maskedIban);
         requestAnimationFrame(()=>formHeading.current?.focus({preventScroll:true}));
       }
     }catch(problem){
@@ -252,7 +254,14 @@ function BankEditor({locale,settings,saved,reload,current,bankActorKey,draftStat
     </section>:<p>{text.empty}</p>}
     {error&&<p id={errorId} ref={errorFocus} role="alert" tabIndex={-1}>{error}</p>}
     {exitBlocked&&<p role="status">{text.waitExit}</p>}
-    {proposal?<section className="notice auth-form">
+    {!editing&&<><h2>{locale==="ar"?"طرق الدفع":"Zahlungsarten"}</h2>
+      <TimetableRead locale={locale} result={methods}>{value=><dl className={css.valueRows}>
+        <div><dt>{locale==="ar"?"نقدًا":"Barzahlung"}</dt><dd>{value.cashEnabled?(locale==="ar"?"متاح":"Aktiv"):(locale==="ar"?"غير متاح":"Aus")}</dd></div>
+        <div><dt>{locale==="ar"?"تحويل بنكي":"Überweisung"}</dt><dd>{settings.active?(locale==="ar"?"متاح":"Aktiv"):(locale==="ar"?"الحساب غير مهيأ":"Bankverbindung fehlt")}</dd></div>
+      </dl>}</TimetableRead>
+      <NativeButton disabled={bankReadOnly} onClick={()=>{setBeneficiary(initialBeneficiary);setIban(initialIban);setEditing(true);setError("");}}>{locale==="ar"?"تعديل":"Bearbeiten"}</NativeButton>
+    </>}
+    {editing&&(proposal?<section className="notice auth-form">
       <h2 ref={bankProposalHeading} tabIndex={-1}>{text.review}</h2>
       <dl className="auth-form">
         <div><dt>{fields.beneficiary}</dt><dd dir="auto">{proposal.beneficiary}</dd></div>
@@ -273,8 +282,9 @@ function BankEditor({locale,settings,saved,reload,current,bankActorKey,draftStat
         onChange={(event)=>setBeneficiary(event.target.value)}/></label>
       <label>{fields.iban}<input id="bank-iban" aria-invalid={fieldError==="bank-iban"||undefined} aria-describedby={fieldError==="bank-iban"?errorId:undefined} dir="ltr" value={iban} maxLength={80} autoCapitalize="characters" spellCheck={false} required disabled={busy}
         onChange={(event)=>setIban(event.target.value)}/></label>
-      <NativeButton type="submit" variant="primary" busy={busy} busyLabel={text.busy} disabled={bankReadOnly||!candidate.success}>{text.review}</NativeButton>
-    </form>}
+      <NativeButton type="submit" variant="primary" busy={busy} busyLabel={text.busy} disabled={bankReadOnly||!candidate.success||!dirty}>{text.review}</NativeButton>
+      <NativeButton disabled={busy} onClick={()=>{setBeneficiary(initialBeneficiary);setIban(initialIban);setEditing(false);setError("");}}>{text.cancel}</NativeButton>
+    </form>)}
     <NativeOverlay open={!!discardExit} trigger={exitOrigin} restoreFallback className="scope-sheet" aria-label={text.discard} onDismiss={()=>setDiscardExit(undefined)}>
       <h2>{text.discard}</h2>
       <NativeActionGroup>

@@ -9,9 +9,9 @@
     <string name="school_years">Schuljahre</string>
     <string name="school_new_year">Schuljahr hinzufügen</string>
     <string name="school_start">Erster Tag (JJJJ-MM-TT)</string>
-    <string name="school_end">Erster Tag nach Ende (JJJJ-MM-TT)</string>
+    <string name="school_end">Letzter Tag (JJJJ-MM-TT)</string>
     <string name="school_weekdays">Reguläre Unterrichtstage</string>
-    <string name="school_draft">Entwurf</string>
+    <string name="school_draft">Geplant</string>
     <string name="school_active">Aktiv</string>
     <string name="school_closed">Abgeschlossen</string>
     <string name="school_exceptions">Abweichende Unterrichtstage</string>
@@ -30,4 +30,21 @@
     <string name="school_class_exception">Klassenbezogene Ausnahme</string>
     <string name="school_invalid_date">Geben Sie ein gültiges Datum im zulässigen Bereich ein.</string>
     <string name="school_required_reason">Geben Sie einen Grund für die Ausnahme ein.</string>
+    <string name="school_selected_year">Ausgewähltes Schuljahr</string>
+    <string name="school_year_options">Schuljahr-Optionen</string>
+    <string name="school_no_year">Kein Schuljahr eingerichtet</string>
+    <string name="school_edit_year">Schuljahr bearbeiten</string>
+    <string name="school_activate_year">Schuljahr aktivieren</string>
+    <string name="school_close_year">Schuljahr abschließen</string>
+    <string name="school_active_exists">Ein anderes Schuljahr ist bereits aktiv. Schließen Sie es zuerst ab.</string>
+    <string name="school_activate_confirmation">Dieses geplante Schuljahr aktivieren?</string>
+    <string name="school_close_confirmation">Ein abgeschlossenes Schuljahr kann nicht mehr bearbeitet werden. Prüfen Sie offene Arbeiten vorher.</string>
+    <string name="school_close_check">Ich habe die Folgen geprüft und möchte dieses Schuljahr abschließen.</string>
+    <string name="school_regular_teaching">Regulärer Unterricht</string>
+    <string name="school_regular_free">Regulär unterrichtsfrei</string>
+    <string name="school_additional_teaching">Zusätzlicher Unterricht</string>
+    <string name="school_saved_exceptions">Gespeicherte Ausnahmen</string>
+    <string name="school_remove_exception">Ausnahme entfernen</string>
+    <string name="school_remove_confirmation">Der Tag übernimmt danach den Wochenplan beziehungsweise die schulweite Ausnahme.</string>
+    <string name="school_closed_readonly">Dieses Schuljahr ist abgeschlossen und schreibgeschützt.</string>
 </resources>

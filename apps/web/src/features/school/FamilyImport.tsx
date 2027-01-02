@@ -34,7 +34,7 @@ const copy = {
     studentOfficialNumber:"رقم الطالب الرسمي (اختياري)",studentGivenName:"الاسم الأول (اختياري)",studentFamilyName:"اسم العائلة (اختياري)",studentNationality:"الجنسية (اختياري)",studentGender:"النوع (اختياري)",studentHomeLanguage:"لغة المنزل (اختياري)",studentPickupNote:"ملاحظة الاستلام (لا تمنح صلاحية)",studentRawContactEmails:"بيانات البريد الأصلية (غير مؤكدة)",studentRawContactPhones:"بيانات الهاتف الأصلية (غير مؤكدة)",studentRawFatherName:"اسم الأب (غير مؤكد)",studentRawMotherName:"اسم الأم (غير مؤكد)",studentRawAddress:"العنوان (غير مؤكد)",
     new:"جديد", existing:"موجود", duplicate:"مكرر", conflict:"تعارض", revoked:"رابط ملغى", skipped:"متخطّى",
     invalid_value:"قيمة غير صالحة", identifier_needs_text:"احفظ المفتاح كنص للحفاظ على الأصفار", formula:"استبدل المعادلة بقيمة نصية",
-    student_number_unknown:"رقم الطالب غير موجود", source_key_mismatch:"مفتاح المصدر مختلف", identity_fields_differ:"بيانات السجل مختلفة",
+    student_number_unknown:"رقم الطالب غير موجود", student_number_taken:"رقم الطالب مستخدم بالفعل أو محجوز", source_key_mismatch:"مفتاح المصدر مختلف", identity_fields_differ:"بيانات السجل مختلفة",
     conflicting_rows:"بيانات متعارضة بين الصفوف", link_revoked:"يتطلب إعادة اعتماد صريحة", guardian_email_collision:"البريد مرتبط بسجل آخر",
     decision_required:"اختر سجلًا صالحًا", inactive_student:"الطالب غير نشط", payer_conflict:"أكثر من مرشح للسداد", payer_missing:"لا يوجد مرشح للسداد",
   },
@@ -57,7 +57,7 @@ const copy = {
     studentOfficialNumber:"Offizielle Schülernummer (optional)",studentGivenName:"Vorname (optional)",studentFamilyName:"Nachname (optional)",studentNationality:"Staatsangehörigkeit (optional)",studentGender:"Geschlecht (optional)",studentHomeLanguage:"Familiensprache (optional)",studentPickupNote:"Abholhinweis (keine Berechtigung)",studentRawContactEmails:"Originale E-Mail-Angaben (unbestätigt)",studentRawContactPhones:"Originale Telefonangaben (unbestätigt)",studentRawFatherName:"Name des Vaters (unbestätigt)",studentRawMotherName:"Name der Mutter (unbestätigt)",studentRawAddress:"Adresse (unbestätigt)",
     new:"Neu", existing:"Vorhanden", duplicate:"Duplikat", conflict:"Konflikt", revoked:"Widerrufen", skipped:"Übersprungen",
     invalid_value:"Ungültiger Wert", identifier_needs_text:"Schlüssel als Text speichern, damit führende Nullen erhalten bleiben",
-    formula:"Formel durch einen Textwert ersetzen", student_number_unknown:"Schülernummer ist unbekannt", source_key_mismatch:"Quellschlüssel weicht ab",
+    formula:"Formel durch einen Textwert ersetzen", student_number_unknown:"Schülernummer ist unbekannt", student_number_taken:"Schülernummer ist bereits vergeben oder reserviert", source_key_mismatch:"Quellschlüssel weicht ab",
     identity_fields_differ:"Bestehende Stammdaten weichen ab", conflicting_rows:"Widersprüchliche Zeilen", link_revoked:"Erneute Bestätigung erforderlich",
     guardian_email_collision:"Adresse gehört zu einem anderen Datensatz", decision_required:"Gültigen Eintrag auswählen",
     inactive_student:"Schüler inaktiv", payer_conflict:"Mehr als ein Zahlungsvorschlag", payer_missing:"Kein Zahlungsvorschlag",
@@ -233,11 +233,11 @@ function ScopedFamilyImport({locale,job}:{locale:Locale;job?:string}){
       const lang=presentationLocale.current;
       if(failure instanceof ApiResponseError){
         if([401,403].includes(failure.status)){resetStage();rememberJob();setJobDenied(true);}
-        else if((visualAction==="commit"||visualAction==="decide")&&(failure.code==="stale_revision"||failure.status===404)){
+        else if((visualAction==="commit"||visualAction==="decide")&&(failure.code==="stale_revision"||failure.status===404||failure.fields?.officialNumber==="error.student_number_taken")){
           setReviewNeedsReload(true);acceptedRevision.current=undefined;setConfirmed(false);
         }
         const reason=(failure.fields?.file??failure.fields?.fileName) as keyof typeof readerErrors;
-        setError(readerErrors[reason]?copy[lang][readerErrors[reason]]:localizedError(lang,failure.messageKey));
+        setError(failure.fields?.officialNumber==="error.student_number_taken"?copy[lang].student_number_taken:readerErrors[reason]?copy[lang][readerErrors[reason]]:localizedError(lang,failure.messageKey));
         if(readerErrors[reason]&&visualAction==="upload"&&!activeJob.current)setErrorField("file");
       }else setError(dictionary(lang)["error.unavailable"]);
     }finally{

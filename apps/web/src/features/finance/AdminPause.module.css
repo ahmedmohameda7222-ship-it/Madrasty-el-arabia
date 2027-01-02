@@ -1,0 +1,13 @@
+.filters {display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;}
+.filters>* {flex:1 1 max(92px,25%);min-inline-size:0;min-block-size:56px;white-space:normal;overflow-wrap:anywhere;}
+.groups {display:grid;gap:14px;min-inline-size:0;}
+.group {border:1px solid var(--rule);border-radius:16px;background:var(--card);overflow:hidden;}
+.group h2 {font-size:1rem;font-weight:650;color:var(--muted);padding:12px 16px 3px;margin:0;}
+.row {display:flex;align-items:center;justify-content:space-between;gap:12px;min-block-size:64px;padding:12px 16px;color:var(--ink);text-decoration:none;}
+.row:active {background:var(--inset);}
+.row:focus-visible {outline:2px solid var(--focus);outline-offset:-2px;}
+.identity {display:grid;gap:4px;min-inline-size:0;overflow-wrap:anywhere;}
+.identity small {color:var(--muted);font-size:.875rem;line-height:1.4;}
+.row svg {flex:none;inline-size:16px;block-size:16px;color:var(--muted);}
+.row:dir(rtl) svg {transform:scaleX(-1);}
+.empty {padding:16px;text-align:center;color:var(--muted);}

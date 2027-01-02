@@ -1,3 +1,4 @@
+import {createRetiredImportGate} from "./retired-import-gate.mjs";
 import {createOfflineExcuseGate} from "./w12-offline-excuse-gate.mjs";
 import assert from "node:assert/strict";
 import {createVoiceUploadSendRetryGate} from "./voice-upload-send-retry-gate.mjs";
@@ -912,29 +913,67 @@ const observeSiblingBoundary=(siblingBoundary||familyBackOwner||adaptiveThread||
 }:undefined;
 const conversationPanFile="files/native-qa-conversation-pan.json";
 let conversationWriteAttempts=0;
+// Compatibility selector retained, but this is the owner-approved canonical
+// Klassen directory/class detail journey, not the retired Monitor search proof.
 const checkMonitorClassClear=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.monitorClassClear;
-let monitorClassYear,monitorClassReads=0,monitorClassUnexpected=0;
+let monitorClassYear,monitorClassId,monitorClassReads=0,monitorDetailReads=0,monitorClassUnexpected=0;
 const monitorClassGate=checkMonitorClassClear?{
   beforeForward({method,url}){
     if(["GET","HEAD","OPTIONS"].includes(method))return;
     if(/^[/]api[/]v1[/](?:school|academics|attendance|staff)(?:[/?]|$)/.test(url)){
       monitorClassUnexpected++;
-      throw Error("Read-only Native Monitor search attempted a school mutation");
+      throw Error("Read-only canonical Klassen detail attempted a school mutation");
     }
   },
   observeStatus({method,url,status}){
     const target=new URL(url,"https://127.0.0.1:4301");
-    if(!target.pathname.startsWith("/api/v1/school/monitor/"))return;
-    if(method==="GET"&&status===200&&target.pathname==="/api/v1/school/monitor/classes"&&
-      target.searchParams.size===1&&target.searchParams.get("yearId")===monitorClassYear)monitorClassReads++;
-    else monitorClassUnexpected++;
+    if(target.pathname==="/api/v1/school/classes"){
+      if(method==="GET"&&status===200&&target.searchParams.size===2&&target.searchParams.get("yearId")===monitorClassYear&&target.searchParams.get("limit")==="100")monitorClassReads++;
+      else monitorClassUnexpected++;
+    }else if(target.pathname.startsWith("/api/v1/school/monitor/")){
+      if(method==="GET"&&status===200&&target.pathname==="/api/v1/school/monitor/classes/"+monitorClassId&&target.searchParams.size===0)monitorDetailReads++;
+      else monitorClassUnexpected++;
+    }
   },
   verifyCompleted(){
-    assert.equal(monitorClassUnexpected,0,"Monitor changed request scope or wrote from the local class filter");
-    // Mounted production read, then one independent native readback only.
-    // Typing/selective matching/Clear must never induce a new server search.
-    assert.equal(monitorClassReads,2);
-    console.log("Verified real signed Native Monitor existing local class filter and restored rows with no search reads or school writes.");
+    assert.equal(monitorClassUnexpected,0,"Canonical Klassen route changed scope, reopened retired Monitor root, or wrote");
+    assert.ok(monitorClassReads>=2,"Actual Klassen directory and independent readback required");
+    assert.ok(monitorDetailReads>=1,"Exact authorized class detail required");
+    console.log("Verified signed canonical Klassen list, exact class detail, caller return, and no school writes. Retired Monitor root search not claimed.");
+  },
+}:undefined;
+const checkCanonicalLesson=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.monitorLessonScheduleExact;
+let canonicalLessonBinding,canonicalLessonWrites=0,canonicalApprovedReads=0,canonicalOpenReads=0,canonicalFutureReads=0,canonicalWrongScope=0;
+const canonicalLessonGate=checkCanonicalLesson?{
+  beforeForward({method,url}){
+    if(["GET","HEAD","OPTIONS"].includes(method))return;
+    if(/^[/]api[/]v1[/](?:school|academics|attendance|staff)(?:[/?]|$)/.test(url)){
+      canonicalLessonWrites++;
+      throw Error("Read-only canonical lesson attendance attempted a mutation");
+    }
+  },
+  observeStatus({method,url,status}){
+    const target=new URL(url,"https://127.0.0.1:4301");
+    if(target.pathname==="/api/v1/attendance/lesson-day"){
+      const day=target.searchParams.get("date");
+      if(method!=="GET"||status!==200||day&&!([canonicalLessonBinding.day,canonicalLessonBinding.future].includes(day)))canonicalWrongScope++;
+      else if(day===canonicalLessonBinding.future)canonicalFutureReads++;
+    }else if(target.pathname.startsWith("/api/v1/attendance/lessons/")){
+      const first="/api/v1/attendance/lessons/"+canonicalLessonBinding.first+"/days/"+canonicalLessonBinding.day;
+      const second="/api/v1/attendance/lessons/"+canonicalLessonBinding.second+"/days/"+canonicalLessonBinding.day;
+      if(method!=="GET"||status!==200||target.searchParams.size!==0)canonicalWrongScope++;
+      else if(target.pathname===first)canonicalApprovedReads++;
+      else if(target.pathname===second)canonicalOpenReads++;
+      else canonicalWrongScope++;
+    }else if(target.pathname.startsWith("/api/v1/attendance/lesson-rows/"))canonicalWrongScope++;
+  },
+  verifyCompleted(){
+    assert.equal(canonicalLessonWrites,0);assert.equal(canonicalWrongScope,0);
+    // One explicit independent redacted open-sheet read. The UI must never
+    // request that unapproved roster, even while the open status is visible.
+    assert.equal(canonicalOpenReads,1);
+    assert.ok(canonicalApprovedReads>=3&&canonicalFutureReads>=1);
+    console.log("Verified canonical approved-only Admin exact sheet and future day reads, one independent redacted open read, zero private row calls or writes.");
   },
 }:undefined;
 const checkInboxSearch=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.inboxSearchClear;
@@ -1020,86 +1059,12 @@ const microphoneOsDenialGate=checkMicrophoneOsDenial?{
     console.log("Verified real Native microphone denial with zero thread writes.");
   },
 }:undefined;
-const savedImportEditCommit=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.savedImportEditCommit;
-const importChoiceTarget=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.importChoiceTarget;
-const importChoiceFile="files/native-qa-import-choice-target.json";
-const checkSavedImport=savedImportEditCommit||importChoiceTarget||direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.savedImportResume;
-const savedImportCommands=[],savedImportCommandStatus=[];
-const savedImportAuth=new Map([["/api/v1/auth/revocation-ticket",0],["/api/v1/auth/sign-out",0],["/api/v1/auth/revoke",0]]);
-let savedImportTicketStatus;
-let savedImportId;
-let savedImportWrites=0;
-const savedImportReads={history:0,status:0,inspection:0,preview:0};
-const savedImportGate=checkSavedImport?{
-  beforeForward({method,url}){
-    if(!savedImportId||["GET","HEAD","OPTIONS"].includes(method))return;
-    if(savedImportEditCommit){
-      // AuthRepository obtains one revocation ticket before installing
-      // the session. Exact cleanup callbacks are admitted separately once
-      // that lifecycle has started, including cleanup of an early failed test.
-      if(method==="POST"&&savedImportAuth.has(url)){
-        const ticketPath="/api/v1/auth/revocation-ticket";
-        const isTicket=url===ticketPath;
-        if(savedImportAuth.get(url)!==0||(isTicket?savedImportCommands.length!==0:savedImportAuth.get(ticketPath)!==1)){
-          savedImportWrites++;
-          throw Error("Unexpected Native Import auth lifecycle phase");
-        }
-        savedImportAuth.set(url,1);
-        return;
-      }
-      // Exactly one mapping followed by one commit of the same owned job.
-      // Instrumentation independently checks provider revision/body and real UI.
-      const job="/api/v1/school/family-imports/"+savedImportId;
-      const expected=[["PUT",job+"/mapping"],["POST",job+"/commit"]][savedImportCommands.length];
-      if(savedImportTicketStatus!==200||!expected||expected[0]!==method||expected[1]!==url){
-        savedImportWrites++;
-        throw Error("Unexpected Native Import edit/commit write");
-      }
-      savedImportCommands.push(method);
-      return;
-    }
-    if(/^\/api\/v1\/(school\/(family-imports|families|invitations)(?:[/?]|$)|(?:auth\/)?invitations(?:[/?]|$))/.test(url)){
-      savedImportWrites++;
-      throw Error("Native saved Import resume attempted a write");
-    }
-  },
-  observeStatus({method,url,status}){
-    if(savedImportEditCommit&&savedImportId){
-      if(method==="POST"&&url==="/api/v1/auth/revocation-ticket")savedImportTicketStatus=status;
-      const job="/api/v1/school/family-imports/"+savedImportId;
-      if((method==="PUT"&&url===job+"/mapping")||(method==="POST"&&url===job+"/commit"))
-        savedImportCommandStatus.push(status);
-    }
-    if(!savedImportId||method!=="GET"||status!==200)return;
-    const base="/api/v1/school/family-imports";
-    const job=base+"/"+savedImportId;
-    if(url===base)savedImportReads.history++;
-    if(url===job+"/status")savedImportReads.status++;
-    if(url===job)savedImportReads.inspection++;
-    if(url===job+"/preview")savedImportReads.preview++;
-  },
-  verifyCompleted(){
-    if(savedImportEditCommit){
-      assert.equal(savedImportWrites,0,"Native Import edit/commit must issue no collateral application write");
-      assert.equal(savedImportAuth.get("/api/v1/auth/revocation-ticket"),1);
-      assert.equal(savedImportTicketStatus,200);
-      assert.deepEqual(savedImportCommands,["PUT","POST"]);
-      assert.deepEqual(savedImportCommandStatus,[200,200]);
-      console.log("Verified one exact Native Import remap and one commit with no collateral application writes.");
-      return;
-    }
-    assert.equal(savedImportWrites,0,"Saved Import resume must be read-only");
-    if(importChoiceTarget){
-      assert.deepEqual(savedImportReads,{history:1,status:3,inspection:1,preview:3});
-      console.log("Verified one exact Native Import saved review and no app import/family/invitation writes.");
-      return;
-    }
-    // Two actual history opens/resumes, plus one explicit authority read
-    // of status and preview performed by the authenticated instrumentation.
-    assert.deepEqual(savedImportReads,{history:2,status:3,inspection:2,preview:3});
-    console.log("Verified two exact Native saved Import resumes and zero app import/family/invitation writes.");
-  },
-}:undefined;
+// Owner retired all visible Excel import surfaces. Keep old runner method keys
+// for scheduling compatibility, but qualify only the new retirement witness.
+const retiredImportMethods=[optionalNativeJourneys.savedImportEditCommit,optionalNativeJourneys.savedImportResume,
+  optionalNativeJourneys.importChoiceTarget,optionalNativeJourneys.importDiagnosticDocument];
+const checkSavedImport=direct&&retiredImportMethods.includes(process.env.QA_NATIVE_JOURNEY);
+const savedImportGate=checkSavedImport?createRetiredImportGate():undefined;
 const staffCreationCancel=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.staffCreationCancel;
 const staffFieldPurpose=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.staffFieldPurpose;
 const guardianCleanBrowse=direct&&process.env.QA_NATIVE_JOURNEY===optionalNativeJourneys.guardianCleanBrowse;
@@ -1167,15 +1132,15 @@ const observeCustomInvoiceStatus=customInvoiceReviewEdit?({method,url,status})=>
 // The server really commits, but the original response is withheld until the
 // installed UI has proven the final control is disabled and a second real
 // physical touch is inert. The network observers independently count writes.
-const finalFinanceHold=savedImportEditCommit||customInvoiceReviewEdit;
+const finalFinanceHold=customInvoiceReviewEdit;
 const finalFinanceMark=stage=>"files/native-qa-final-finance-"+stage;
 const finalFinanceStages=["ready","release"];
 let finalFinanceResponse,finalFinanceReleased=false,finalFinanceFlushed=false,finalFinanceHoldMs;
 const holdFinalFinance=finalFinanceHold?async(event)=>{
-  const endpoint=savedImportEditCommit?"/api/v1/school/family-imports/"+savedImportId+"/commit":"/api/v1/finance/invoice-batches";
+  const endpoint="/api/v1/finance/invoice-batches";
   if(event.method!=="POST"||event.url!==endpoint)return;
   assert.ok(!finalFinanceResponse,"Duplicate final financial response");
-  assert.equal(event.status,savedImportEditCommit?200:201);
+  assert.equal(event.status,201);
   finalFinanceResponse=event;
   const start=performance.now();
   await qaShell("umask 077; touch "+finalFinanceMark("ready"));
@@ -1410,8 +1375,8 @@ try{
   next=spawn("pnpm",["--filter","@madrasty/web","exec","next","dev","--webpack","--hostname","127.0.0.1","--port","4300"],{stdio:"inherit",env:appEnv,detached:true});
   next.once("error",()=>{console.error("Native fixture web process failed to start");});
   webProxy=loopbackProxy({...certificates.web,origin:webOrigin,upstreamPort:4300,
-    beforeForward:w12Gate?.beforeApp??voiceRetryGate?.beforeApp??receiptCrashGate?.beforeForward??reportManualRangeGate?.beforeForward??inboxRetainedGate?.beforeForward??directoryGuard??observeColdProfileRequest??observeCalendarCivilWrite??forbidColdThemeWrites??beforeTimetableDay??forbidAccountSignOutConfirmation??forbidCredentialWrites??bankPasswordGate?.beforeForward??receiptRefundGate?.beforeForward??attendanceSaveGate?.beforeForward??homeworkGate?.beforeForward??observeProfileDiscard??g5Guard?.beforeForward??gradeNumericGate?.beforeForward??monitorClassGate?.beforeForward??inboxSearchGate?.beforeForward??attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??knownVoiceGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeSiblingBoundary??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
-    observeStatus:voiceRetryGate?.observeApp??receiptCrashGate?.observeStatus??reportManualRangeGate?.observeStatus??inboxRetainedGate?.observeStatus??directoryObserve??observeCalendarCivilRead??observeTimetableDay??recordAccountSignOutRead??observeHeaderNotice??observeCredentialApp??bankPasswordGate?.observeStatus??receiptRefundGate?.observeStatus??attendanceSaveGate?.observeStatus??homeworkGate?.observeStatus??g5Guard?.observeStatus??gradeNumericGate?.observeStatus??monitorClassGate?.observeStatus??inboxSearchGate?.observeStatus??knownVoiceGate?.observeStatus??newsGate?.observeStatus??(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeHomeworkEmpty??observeInvoiceHistory??observeAppStatus??observeReportScope,
+    beforeForward:w12Gate?.beforeApp??voiceRetryGate?.beforeApp??receiptCrashGate?.beforeForward??reportManualRangeGate?.beforeForward??inboxRetainedGate?.beforeForward??directoryGuard??observeColdProfileRequest??observeCalendarCivilWrite??forbidColdThemeWrites??beforeTimetableDay??forbidAccountSignOutConfirmation??forbidCredentialWrites??bankPasswordGate?.beforeForward??receiptRefundGate?.beforeForward??attendanceSaveGate?.beforeForward??homeworkGate?.beforeForward??observeProfileDiscard??g5Guard?.beforeForward??gradeNumericGate?.beforeForward??monitorClassGate?.beforeForward??canonicalLessonGate?.beforeForward??inboxSearchGate?.beforeForward??attendanceNumericGate?.beforeForward??observeOwnedDetail??newsGate?.beforeForward??knownVoiceGate?.beforeForward??microphoneOsDenialGate?.beforeForward??observeReadOnlyDisclosure??observeCalendarInline??observeClassDisclosure??observeSiblingBoundary??observeConversationVertical??savedImportGate?.beforeForward??numericGate?.beforeForward??financeSummaryGate?.beforeForward??gradeSaveGate?.beforeForward??contactTextGate?.beforeForward??paymentRetryGate?.beforeForward??publicationRetryGate?.beforeForward??(guardedOperation==="payment"||guardedOperation==="profile"||guardedOperation==="publication"?pendingGate.beforeForward:homeProbe?.beforeForward??preferencesInput?.beforeForward??observeStaffProvision??observeFamilyWizard??observeCustomInvoiceEdit),
+    observeStatus:voiceRetryGate?.observeApp??receiptCrashGate?.observeStatus??reportManualRangeGate?.observeStatus??inboxRetainedGate?.observeStatus??directoryObserve??observeCalendarCivilRead??observeTimetableDay??recordAccountSignOutRead??observeHeaderNotice??observeCredentialApp??bankPasswordGate?.observeStatus??receiptRefundGate?.observeStatus??attendanceSaveGate?.observeStatus??homeworkGate?.observeStatus??g5Guard?.observeStatus??gradeNumericGate?.observeStatus??monitorClassGate?.observeStatus??canonicalLessonGate?.observeStatus??inboxSearchGate?.observeStatus??knownVoiceGate?.observeStatus??newsGate?.observeStatus??(releaseVersionMode?observeReleaseStatus:undefined)??savedImportGate?.observeStatus??numericGate?.observeStatus??financeSummaryGate?.observeStatus??gradeSaveGate?.observeStatus??contactTextGate?.observeStatus??publicationRetryGate?.observeStatus??observeCustomInvoiceStatus??observeHomeworkEmpty??observeInvoiceHistory??observeAppStatus??observeReportScope,
     beforeDelivery:childHomeGate?.beforeDelivery??receiptCrashGate?.beforeDelivery??paymentRetryGate?.beforeDelivery??gradeSaveGate?.beforeDelivery??scopeReadGate?.beforeDelivery??inboxProbe?.beforeDelivery??homeProbe?.beforeDelivery??preferencesInput?.beforeDelivery??reportRevokeGate?.beforeDelivery??newsGate?.beforeDelivery??attendanceNumericGate?.beforeDelivery??homeworkGate?.beforeDelivery??attendanceSaveGate?.beforeDelivery??receiptRefundGate?.beforeDelivery??holdFinalFinance??holdColdProfile,
     observeDelivery:paymentRetryGate?.observeDelivery??gradeSaveGate?.observeDelivery??reportRevokeGate?.observeDelivery,
     observeCompletedDelivery:childHomeGate?.observeDelivery??scopeReadGate?.observeDelivery??newsGate?.observeDelivery??attendanceNumericGate?.observeCompletedDelivery??homeworkGate?.observeDelivery??attendanceSaveGate?.observeCompletedDelivery??(receiptUnapply?(event,outcome)=>{
@@ -1657,13 +1622,20 @@ try{
       osDenialThread=JSON.parse(readFileSync(fixturePath,"utf8")).chat?.thread;
       assert.match(osDenialThread??"",/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
     }
+    if(canonicalLessonGate){
+      canonicalLessonBinding=JSON.parse(readFileSync(fixturePath,"utf8")).monitorLessonSchedule;
+      assert.ok(canonicalLessonBinding?.day&&canonicalLessonBinding?.future);
+      for(const id of [canonicalLessonBinding.first,canonicalLessonBinding.second])assert.match(id,/^[a-f0-9-]{36}$/);
+    }
     if(monitorClassGate){
-      monitorClassYear=JSON.parse(readFileSync(fixturePath,"utf8")).monitorClassClear?.yearId;
+      const binding=JSON.parse(readFileSync(fixturePath,"utf8")).monitorClassClear;
+      monitorClassYear=binding?.yearId;monitorClassId=binding?.firstClassId;
+      assert.match(monitorClassId??"",/^[a-f0-9-]{36}$/);
       assert.match(monitorClassYear??"",/^[a-f0-9-]{36}$/);
     }
     if(savedImportGate){
-      savedImportId=JSON.parse(readFileSync(fixturePath,"utf8")).savedImport?.id;
-      assert.match(savedImportId??"",/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
+      const seededImport=JSON.parse(readFileSync(fixturePath,"utf8"));
+      savedImportGate.bind((seededImport.savedImport??seededImport.importDiagnostics)?.id);
     }
     if(gradeNumericGate){
       gradeNumericWork=JSON.parse(readFileSync(fixturePath,"utf8")).gradeNumeric?.work;
@@ -1819,7 +1791,6 @@ try{
     if(adaptiveThread)await qaShell("rm -f "+adaptiveThreadFile);
     if(adaptiveBrowse)await qaShell("rm -f "+adaptiveBrowseFile);
     if(composerGeometry)await qaShell("rm -f "+composerGeometryFile);
-    if(importChoiceTarget)await qaShell("rm -f "+importChoiceFile);
     if(contactTextGate)await qaShell("rm -f "+contactTextStages.map(contactTextFile).join(" "));
     if(homeworkGate)await qaShell("rm -f "+homeworkStages.map(homeworkFile).join(" "));
     if(newsGate)await qaShell("rm -f "+newsStages.map(newsFile).join(" "));
@@ -1978,6 +1949,7 @@ try{
       }
       inboxSearchGate?.verifyCompleted();
       monitorClassGate?.verifyCompleted();
+      canonicalLessonGate?.verifyCompleted();
       if(customInvoiceReviewEdit){
         assert.ok([320,390].includes(width),"Native revised invoice runs on both required compact widths");
         assert.equal(customInvoicePreviews,2,"Expected a fresh real preview after editing");
@@ -2177,20 +2149,6 @@ try{
           JSON.stringify({caseId,owner,widthDp,density,samples,dismissedWithSystemBack,sameAuthority,writeAttempts:conversationWriteAttempts}));
         console.log("Verified real localized Native Inbox menu geometry, visible anchor/back and zero thread writes.");
         await qaShell("rm -f "+inboxMenuEdgeFile);
-      }
-      if(importChoiceTarget){
-        const raw=command("adb",["shell","run-as","de.madrasty.app.nativeqa","cat",importChoiceFile]);
-        assert.ok(raw.length<=1024);
-        const {caseId,owner,widthDp,rowHeightDp,glyphWidthDp,glyphHeightDp,separationDp,states,passiveGlyph,retainedReviewAuthority,disabledCommitTouchInert}=JSON.parse(raw);
-        assert.deepEqual({caseId,owner,widthDp,states,passiveGlyph,retainedReviewAuthority,disabledCommitTouchInert},
-          {caseId:"UI-T02-05",owner:"AK-076",widthDp:width,states:[false,true,false],passiveGlyph:true,retainedReviewAuthority:true,disabledCommitTouchInert:true});
-        assert.ok([rowHeightDp,glyphWidthDp,glyphHeightDp,separationDp].every(Number.isFinite));
-        assert.ok(rowHeightDp>=47.5&&glyphWidthDp>=17.5&&glyphHeightDp>=17.5&&separationDp>=30);
-        mkdirSync("qa-artifacts/native-account",{recursive:true});
-        writeFileSync("qa-artifacts/native-account/admin-de-import-choice-target.json",
-          JSON.stringify({caseId,owner,widthDp,rowHeightDp,glyphWidthDp,glyphHeightDp,separationDp,states,passiveGlyph,
-            retainedReviewAuthority,disabledCommitTouchInert,writeAttempts:savedImportWrites}));
-        await qaShell("rm -f "+importChoiceFile);
       }
       if(conversationMenuEdge){
         assert.ok(width===320||width===390);
@@ -2629,18 +2587,18 @@ try{
       mkdirSync("qa-artifacts/native-account",{recursive:true});
       const exactStages=selected.length===1 && ({
         [optionalNativeJourneys.gradeBulkRetry]: ["teacher-de-grade-bulk-retry-",["held","rejected","committed-held","confirmed"]],
-        [optionalNativeJourneys.ownerReportManualRetry]: ["native-owner-w26-manual-",["selected","failed","retry"]],
+        [optionalNativeJourneys.ownerReportManualRetry]: ["native-owner-w26-manual-",["retired"]],
         [optionalNativeJourneys.distinctGuardianSwitch]: ["guardian-de-distinct-account-", ["first","signed-out","second","restored-second"]],
         [optionalNativeJourneys.guardianBrowseRevocation]: ["guardian-de-browse-revocation-", ["authorized","returned","allowed-sibling"]],
         [optionalNativeJourneys.guardianPersistentNav]: ["guardian-de-material-nav-", ["kinder-scrolled","kontakt-selected"]],
         [optionalNativeJourneys.guardianMaterialRipple]: ["guardian-de-material-nav-ripple-", ["before","pressed","released"]],
         [optionalNativeJourneys.microphoneOsDenial]: ["guardian-de-mic-denial-",["system","recovered"]],
-        [optionalNativeJourneys.savedImportEditCommit]: ["admin-de-import-edit-",["review","held","receipt"]],
+        [optionalNativeJourneys.savedImportEditCommit]: ["admin-retired-import-",["directory","options"]],
         [optionalNativeJourneys.calendarCivilDate]: ["civil-calendar-",["de","ar"].flatMap(locale=>[
           "calendar-leap","december","january","february","selected"].map(stage=>locale+"-"+stage))],
         [optionalNativeJourneys.timetableDayReturn]: ["admin-",[
-          "de-timetable-day-before","de-timetable-day-system-back","de-timetable-day-editor-close","de-timetable-day-empty",
-          "ar-timetable-day-before","ar-timetable-day-system-back","ar-timetable-day-editor-close","ar-timetable-day-empty",
+          "de-timetable-day-before","de-timetable-day-system-back","de-timetable-day-editor-close","de-timetable-day-no-empty-day",
+          "ar-timetable-day-before","ar-timetable-day-system-back","ar-timetable-day-editor-close","ar-timetable-day-no-empty-day",
         ]],
         [optionalNativeJourneys.accountSignOutPriority]: ["guardian-account-signout-",["de-single","de-all","ar-single","ar-all"]],
         [optionalNativeJourneys.familyBackOwner]: ["admin-family-back-",["de-group","ar-group"]],
@@ -2653,7 +2611,8 @@ try{
         [optionalNativeJourneys.composerGeometry]: ["guardian-composer-",["thread","first-contact"].flatMap(owner=>["de","ar"].flatMap(locale=>["empty","short-ime","long-end","long-start","cleared"].map(stage=>owner+"-"+locale+"-"+stage)))],
         [optionalNativeJourneys.profileDiscardPriority]: ["guardian-profile-priority-",["de","ar"]],
         [optionalNativeJourneys.invoiceHistoryDisclosure]: ["guardian-de-invoice-history-",["collapsed","expanded"]],
-        [optionalNativeJourneys.monitorClassClear]: ["admin-de-monitor-class-clear-",["no-match","restored"]],
+        [optionalNativeJourneys.monitorClassClear]: ["admin-de-canonical-class-directory-",["exact-class","caller-restored"]],
+        [optionalNativeJourneys.monitorLessonScheduleExact]: ["admin-de-canonical-lesson-attendance-",["current","approved-roster","returned","future-empty","other-class-empty"]],
         [optionalNativeJourneys.inboxUnreadExact]: ["guardian-inbox-unread-",["de-100","ar-100","de-99","ar-99","de-1","ar-1","de-0","ar-0"]],
         [optionalNativeJourneys.headerNoticeScopeGeometry]: ["guardian-header-notice-scope-",["de","ar"]],
         [optionalNativeJourneys.dirtyProfileTheme]: ["guardian-de-theme-",["system-dark-dirty","system-light-dirty","system-dark-return"]],
@@ -2663,9 +2622,10 @@ try{
         [optionalNativeJourneys.directoryTrueEmpty]: ["guardian-directory-empty-",["de-true-empty","ar-true-empty"]],
         [optionalNativeJourneys.directoryFilteredEmpty]: ["guardian-directory-empty-",["de-filtered","de-office-only","ar-filtered","ar-office-only"]],
         [optionalNativeJourneys.inboxSearchClear]: ["guardian-de-inbox-search-clear-",["no-match","restored"]],
-        [optionalNativeJourneys.savedImportResume]: ["admin-de-saved-import-",["review","mapping"]],
+        [optionalNativeJourneys.savedImportResume]: ["admin-retired-import-",["directory","options"]],
         [optionalNativeJourneys.adminCredentialSecurity]: ["admin-de-credential-security-",["empty-login","empty-security"]],
-        [optionalNativeJourneys.importChoiceTarget]: ["admin-de-import-choice-target-",["label-checked","glyph-unchecked","disabled-commit-inert"]],
+        [optionalNativeJourneys.importChoiceTarget]: ["admin-retired-import-",["directory","options"]],
+        [optionalNativeJourneys.importDiagnosticDocument]: ["admin-retired-import-",["directory","options"]],
         [optionalNativeJourneys.nativeDirectoryDetailReselect]: ["guardian-de-directory-reselect-",["detail","root"]],
         [optionalNativeJourneys.nativeAttendanceDetailReselect]: ["teacher-de-attendance-history-reselect-",["detail","root"]],
         [optionalNativeJourneys.teacherAttendanceReselect]: ["teacher-de-attendance-clean-reselect-",["scrolled","reset"]],
@@ -2746,16 +2706,25 @@ try{
         assert.deepEqual(timing.counts,{unmarked:0,present:28,late:1,absent_unexcused:1,absent_excused:0});
         writeFileSync("qa-artifacts/native-account/w01-attendance-timing.json",JSON.stringify({...timing,candidate:command("git",["rev-parse","HEAD"]).trim(),widthDp:width}));
       }
-      if(!instrumentationFailure&&(familyWizardBackEdit||importChoiceTarget)){
-        const owner=familyWizardBackEdit?"AK-075":"AK-076";
-        const prefix=familyWizardBackEdit?"admin-de-family-wizard-consent-":"admin-de-import-choice-target-";
-        const stages=familyWizardBackEdit?["label-checked","glyph-unchecked"]:["label-checked","glyph-unchecked","disabled-commit-inert"];
+      if(!instrumentationFailure&&checkSavedImport){
+        const shots=["directory","options"].map(stage=>{
+          const path="qa-artifacts/native-account/admin-retired-import-"+stage+".png";
+          return {path,sha256:createHash("sha256").update(readFileSync(path)).digest("hex")};
+        });
+        writeFileSync("qa-artifacts/native-account/owner-retired-import.json",JSON.stringify({
+          candidate:process.env.GITHUB_SHA,method:selected[0],status:"owner-retired",replacement:"authorized-legacy-redirect",widthDp:width,
+          ...savedImportGate.evidence(),shots,
+        }));
+      }
+      if(!instrumentationFailure&&familyWizardBackEdit){
+        const owner="AK-075";
+        const prefix="admin-de-family-wizard-consent-";
+        const stages=["label-checked","glyph-unchecked"];
         const shots=stages.map(stage=>{
           const path="qa-artifacts/native-account/"+prefix+stage+".png";
           return {path,sha256:createHash("sha256").update(readFileSync(path)).digest("hex")};
         });
-        if(familyWizardBackEdit)assert.equal(familyPostAttempts,0);
-        else assert.equal(savedImportWrites,0);
+        assert.equal(familyPostAttempts,0);
         writeFileSync("qa-artifacts/native-account/choice-target-"+owner+".json",JSON.stringify({
           caseId:"UI-T02-05",candidate:process.env.GITHUB_SHA,fixture:checked.QA_RUN_ID,owner,widthDp:width,
           method:selected[0],labelAndGlyphEachToggledOnce:true,writeAttempts:0,shots,
@@ -2918,7 +2887,7 @@ try{
       }
       if(newsGate){
         const digests=new Set();
-        const prefix=schoolwideNewsRetry?"admin-de-news-publish-":"teacher-de-news-publish-";
+        const prefix=schoolwideNewsRetry?"admin-de-news-publish-":"admin-class-de-news-publish-";
         for(const stage of ["held","rejected","confirmed",...(schoolwideNewsRetry?["committed-held"]:[])]){
           const png=readFileSync(join("qa-artifacts/native-account",prefix+stage+".png"));
           assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))&&png.readUInt32BE(16)===width*2&&png.readUInt32BE(20)===1688,"Expected exact Native class News publication raster");
@@ -3008,7 +2977,7 @@ try{
         const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact native scope isolation capture");
       }
-      if(editorVariant)for(const name of preferencesPull?["guardian-prefs-native-clean-held","guardian-prefs-native-dirty-touch"]:scopedLanguage?["before","localized","returned","distinct-account"].map(stage=>"guardian-presentation-draft-"+stage):dirtyTaskPull?["guardian-de-light-profile-pull-dirty"]:homePull?["guardian-de-light-home-pull-held","guardian-de-light-home-pull-settled"]:publicationPending?["teacher-de-light-calendar-create-held","teacher-de-light-calendar-draft-returned"]:publicationRetry?["held","rejected","retried"].map(stage=>"teacher-de-calendar-publish-"+stage):profileEdge?["held","canceled","guarded","returned"].map(stage=>"guardian-de-light-profile-edge-"+stage):detailReselect?["guardian-de-light-detail-reselect-before","guardian-de-light-detail-reselect-after"]:rootReselect?["guardian-de-light-clean-root-reselect-before","guardian-de-light-clean-root-reselect-after"]:profilePending?["guardian-de-light-profile-save-held","guardian-de-light-profile-save-returned"]:systemProfileBack?["guardian-de-light-profile-system-back-kept","guardian-de-light-profile-system-back-caller"]:individualGrade?["teacher-de-light-individual-grade-kept"]:
+      if(editorVariant)for(const name of preferencesPull?["guardian-prefs-native-clean-held","guardian-prefs-native-dirty-touch"]:scopedLanguage?["before","localized","returned","distinct-account"].map(stage=>"guardian-presentation-draft-"+stage):dirtyTaskPull?["guardian-de-light-profile-pull-dirty"]:homePull?["guardian-de-light-home-pull-held","guardian-de-light-home-pull-settled"]:publicationPending?["admin-de-light-calendar-create-held","admin-de-light-calendar-draft-returned"]:publicationRetry?["held","rejected","retried"].map(stage=>"admin-de-calendar-publish-"+stage):profileEdge?["held","canceled","guarded","returned"].map(stage=>"guardian-de-light-profile-edge-"+stage):detailReselect?["guardian-de-light-detail-reselect-before","guardian-de-light-detail-reselect-after"]:rootReselect?["guardian-de-light-clean-root-reselect-before","guardian-de-light-clean-root-reselect-after"]:profilePending?["guardian-de-light-profile-save-held","guardian-de-light-profile-save-returned"]:systemProfileBack?["guardian-de-light-profile-system-back-kept","guardian-de-light-profile-system-back-caller"]:individualGrade?["teacher-de-light-individual-grade-kept"]:
         ["teacher-de-light-gradebook-dirty-dialog","teacher-de-light-gradebook-dirty-kept",systemGradeBack?"teacher-de-light-gradebook-system-back-caller":"teacher-de-light-attendance-dirty-kept"]){
         const png=readFileSync(join("qa-artifacts/native-account",name+".png"));
         assert.ok(png.length>=33&&png.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")),"Expected exact dirty-editor capture");

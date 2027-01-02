@@ -14,6 +14,7 @@ export const publicationDocumentAction=z.object({action:z.enum(["finalize","canc
 export const publicationDocumentOffset=z.coerce.number().int().min(0).max(10*1024*1024).refine(value=>value%privateDocumentChunkSize===0);
 const format="YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"";
 export async function issuePublicationDocument(actor:ActorContext,kind:Kind,target:string,key:string|null,input:z.infer<typeof publicationDocumentIssue>){
+  if(actor.persona!=="admin")throw new ApiError("forbidden");
   const idem=idempotencyKeySchema.safeParse(key);
   if(!idem.success)throw new ApiError("invalid_idempotency_key");
   const entry=await withActor(actor,async tx=>{
@@ -24,6 +25,7 @@ export async function issuePublicationDocument(actor:ActorContext,kind:Kind,targ
   return privateDocumentGrant.parse({...entry,url:await signDocumentUpload(ns,entry.uploadId,input.mime),maxBytes:10*1024*1024});
 }
 export async function updatePublicationDocument(actor:ActorContext,kind:Kind,target:string,upload:string,input:z.infer<typeof publicationDocumentAction>){
+  if(actor.persona!=="admin")throw new ApiError("forbidden");
   if(input.action!=="finalize"){
     await withActor(actor,async tx=>{await tx`select app.publication_document_cancel(${kind},${target},${upload},${input.revision},${input.action==="remove"})`;});
     return {transfer:privateDocumentState.parse({state:"cancelled"}),publication:await readSchoolPublishing(actor,kind,target)};

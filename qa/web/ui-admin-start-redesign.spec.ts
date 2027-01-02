@@ -6,7 +6,7 @@ import {fixtureApi} from "../support/api";
 import {schoolClock as clock} from "../fixtures/clock";
 import {localOrigin,performanceProduction} from "../support/target";
 
-test("admin dashboard is compact, localized, theme-safe and uses real notebook and data",async({context})=>{
+test("admin dashboard is compact, localized, theme-safe and uses clickable overview cards and actual authorized data",async({context})=>{
   test.setTimeout(180_000);
   const school=schoolFixtures();
   try{
@@ -39,37 +39,27 @@ test("admin dashboard is compact, localized, theme-safe and uses real notebook a
       await page.setViewportSize({width,height:844});
       await page.emulateMedia({colorScheme:theme});
       const main=page.locator(".school-content");
-      await expect(main.locator(".admin-start-hero .role-hero img")).toHaveAttribute("src","/notebook-admin.svg",{timeout:30000});
-      await expect(main.locator(".admin-start-metrics > div")).toHaveCount(3);
-      await expect(main.locator(".admin-start-ring")).toBeVisible();
-      await expect(main.locator(".admin-start-split")).toBeVisible();
-      await expect(main.locator(".admin-start-actions a")).toHaveCount(6);
-      await expect(main.locator('.admin-start-actions a[href$="/more/invoices?view=all&state=open"]')).toBeVisible();
-      const points=await main.evaluate(el=>({actions:el.querySelector('.admin-start-actions')!.getBoundingClientRect().top,metrics:el.querySelector('.admin-start-metrics')!.getBoundingClientRect().top}));
-      expect(points.actions).toBeLessThan(points.metrics);
-      await expect(main.locator("a.group-row")).toHaveCount(0);
+      await expect(main.locator("[data-admin-home]")).toBeVisible({timeout:30000});
+      const cards=main.locator("a[data-admin-home-card]");await expect(cards).toHaveCount(4);
+      await expect(main.locator(".admin-start-hero,.admin-start-actions")).toHaveCount(0);
+      await expect(cards.locator("[data-admin-home-value]")).not.toHaveCount(0);
+      for(const [key,expected] of [["students",dashboard.overview.students],["classes",dashboard.overview.classes],["teachers",dashboard.overview.teachers]] as const){
+        const value=await page.evaluate(({locale,expected})=>new Intl.NumberFormat(locale).format(expected),{locale,expected});
+        await expect(main.locator(`[data-admin-home-card="${key}"] [data-admin-home-value]`)).toHaveText(value);
+      }
       await page.evaluate(theme=>{document.documentElement.dataset.theme=theme;},theme);
       await main.evaluate(el=>el.scrollTop=0);
       if(width===390){
-        await page.waitForFunction(()=>{const group=document.querySelector(".admin-start-actions");return !!group&&group.getAnimations({subtree:true}).every(a=>a.playState!=="running"&&!a.pending);});
-        // Strict first viewport: no scrollIntoView, no clipping by the pinned
-        // mobile navigation, exact action coverage before the long task hero.
+        await page.waitForFunction(()=>{const root=document.querySelector("[data-admin-home]");return !!root&&root.getAnimations({subtree:true}).every(a=>a.playState!=="running"&&!a.pending);});
         const first=await main.evaluate(el=>{
-          const nav=document.querySelector(".school-nav")!.getBoundingClientRect();
-          const clip=el.getBoundingClientRect();
-          const links=[...el.querySelectorAll<HTMLAnchorElement>(".admin-start-actions a")];
-          const bounds=links.slice(0,3).map(a=>{const r=a.getBoundingClientRect();return {href:a.getAttribute("href"),left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};});
-          return {bounds,scroll:el.scrollTop,width:window.innerWidth,top:clip.top,bottom:Math.min(clip.bottom,nav.top,window.innerHeight),
-            hero:el.querySelector(".admin-start-hero")!.getBoundingClientRect().top};
+          const nav=document.querySelector(".school-nav")!.getBoundingClientRect(),clip=el.getBoundingClientRect();
+          const links=[...el.querySelectorAll<HTMLAnchorElement>("a[data-admin-home-card]")];
+          const bounds=links.map(a=>{const r=a.getBoundingClientRect();return {href:a.getAttribute("href"),left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};});
+          return {bounds,scroll:el.scrollTop,width:window.innerWidth,top:clip.top,bottom:Math.min(clip.bottom,nav.top,window.innerHeight)};
         });
         expect(first.scroll).toBe(0);
-        expect(first.bounds.map(b=>b.href)).toEqual([`/${locale}/school/students`,`/${locale}/school/students?add=family`,`/${locale}/school/more/invoices?view=all&state=open`]);
-        for(const box of first.bounds){
-          expect(box.width).toBeGreaterThanOrEqual(44);expect(box.height).toBeGreaterThanOrEqual(44);
-          expect(box.left).toBeGreaterThanOrEqual(0);expect(box.right).toBeLessThanOrEqual(first.width);
-          expect(box.top).toBeGreaterThanOrEqual(first.top);
-          expect(box.bottom).toBeLessThanOrEqual(Math.min(first.bottom,first.hero));
-        }
+        expect(first.bounds.map(b=>b.href?.split("?")[0])).toEqual([`/${locale}/school/students`,`/${locale}/school/more/classes`,`/${locale}/school/more/assignments`,`/${locale}/school/more/finance-reports`]);
+        for(const box of first.bounds){expect(box.width).toBeGreaterThanOrEqual(44);expect(box.height).toBeGreaterThanOrEqual(44);expect(box.left).toBeGreaterThanOrEqual(0);expect(box.right).toBeLessThanOrEqual(first.width);expect(box.top).toBeGreaterThanOrEqual(first.top);expect(box.bottom).toBeLessThanOrEqual(first.bottom);}
       }
       const sizes=await main.evaluate(el=>({client:el.clientWidth,scroll:el.scrollWidth}));
       expect(sizes.scroll-sizes.client).toBeLessThanOrEqual(1);
@@ -94,10 +84,10 @@ test("admin dashboard is compact, localized, theme-safe and uses real notebook a
       try{
         await page.setViewportSize({width:390,height:844});
         await page.goto("/de/school/home");
-        await expect(page.locator(".admin-start-actions a")).toHaveCount(6,{timeout:30000});
-        await expect(page.locator('.admin-start-actions a[href$="/students"]')).toBeVisible();
-        await expect(page.locator('.admin-start-actions a[href$="/students?add=family"]')).toBeVisible();
-        await expect(page.locator('.admin-start-actions a[href$="/more/invoices?view=all&state=open"]')).toBeVisible();
+        await expect(page.locator("a[data-admin-home-card]")).toHaveCount(4,{timeout:30000});
+        await expect(page.locator('a[data-admin-home-card=students]')).toBeVisible();
+        await expect(page.locator('a[data-admin-home-card=classes]')).toBeVisible();
+        await expect(page.locator('a[data-admin-home-card=finance]')).toBeVisible();
       }finally{await page.close();}
     }
     for(const [principal,persona] of [["teacher","teacher"],["guardian-de","guardian"]] as const){
@@ -111,8 +101,8 @@ test("admin dashboard is compact, localized, theme-safe and uses real notebook a
         await page.setViewportSize({width:390,height:844});
         await page.goto("/de/school/home");
         await expect(page.locator(".school-shell")).toHaveAttribute("data-persona",persona);
-        await expect(page.locator("[data-home-guide]")).toBeVisible({timeout:30000});
-        await expect(page.locator(".admin-start-actions")).toHaveCount(0);
+        if(persona==="teacher")await expect(page.locator("[data-home-guide]")).toBeVisible({timeout:30000});else await expect(page.locator("[data-home-guide]")).toHaveCount(0);
+        await expect(page.locator("[data-admin-home-card]")).toHaveCount(0);
       }finally{await page.close();}
     }
   }finally{await school.close();}

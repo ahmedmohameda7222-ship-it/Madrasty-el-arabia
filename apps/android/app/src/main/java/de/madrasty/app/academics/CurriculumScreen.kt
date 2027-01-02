@@ -17,15 +17,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -47,7 +46,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.window.DialogProperties
@@ -110,6 +111,7 @@ private fun nativeCurriculumGroups(items:List<JSONObject>):List<NativeCurriculum
     val ids=mutableSetOf<String>()
     for(item in items){
         if(!ids.add(item.getString("id"))||!item.has("currentEnrollment")||item.opt("currentEnrollment") !is Boolean||
+            item.optString("subjectNameAr").isBlank()||item.optString("subjectNameDe").isBlank()||
             listOf("canPlan","canPublish","canLog","canGrade").any{item.optBoolean(it)})throw HttpFailure(404,"not_found")
         val id=item.getString("yearId")+"/"+item.getString("classId")
         val existing=groups[id]
@@ -126,7 +128,7 @@ private fun nativeCurriculumGroups(items:List<JSONObject>):List<NativeCurriculum
 }
 
 private fun nativeCurriculumGroup(groups:List<NativeCurriculumGroup>,requested:String?):NativeCurriculumGroup? =
-    if(requested!=null)groups.firstOrNull{it.id==requested}else groups.firstOrNull{it.current}?:groups.firstOrNull()
+    if(requested!=null)groups.firstOrNull{it.id==requested}else groups.firstOrNull{it.current}
 
 private fun confirmedCurriculumLesson(value:JSONObject,lesson:String,offering:String?):JSONObject{
     if(value.optString("id")!=lesson||offering!=null&&value.optString("offeringId")!=offering)throw HttpFailure(404,"not_found")
@@ -142,15 +144,22 @@ private fun nativeGuardianHistoryRows(items:List<JSONObject>,offering:String):Li
         val publishedAt=row.optString("publishedAt")
         if(id.isBlank()||row.optString("offeringId")!=offering||publication.isBlank()||revision<1||
             row.opt("publishedRevision") !is Number||row.optDouble("publishedRevision")!=revision.toDouble()||
+            row.opt("revision") !is Number||row.optDouble("revision")!=revision.toDouble()||
             runCatching{Instant.parse(publishedAt)}.isFailure||row.opt("canEdit")!=false||row.opt("canPublish")!=false||
             listOf("plannedDate","latestDeliveryDate").any{field->row.string(field)?.let{!timetableDate(it)}==true})
             throw HttpFailure(404,"not_found")
         val previous=published[id]
-        if(previous!=null&&(previous.getString("publicationId")!=publication||previous.getInt("publishedRevision")!=revision))
+        if(previous!=null&&(previous.getString("publicationId")!=publication||previous.getInt("publishedRevision")!=revision||
+                previous.optString("guardianHistoryState")!=row.optString("guardianHistoryState")||
+                previous.optString("guardianHistoryDate")!=row.optString("guardianHistoryDate")))
             throw HttpFailure(404,"not_found")
         if(previous==null)published[id]=row
     }
-    return published.values.toList()
+    val rows=published.values.toList()
+    // The server provides school-local classification and ordering. Never
+    // manufacture upcoming state using the phone's clock or reorder a page.
+    if(!validGuardianLessonHistory(rows))throw HttpFailure(404,"not_found")
+    return rows
 }
 
 private data class GuardianHistoryLease(val offering:String,val revision:Int)
@@ -228,7 +237,7 @@ fun CurriculumScreen(model:IdentityViewModel,persona:Persona,initialChild:String
         Column(Modifier.widthIn(max=if(guardian)760.dp else Dp.Infinity).fillMaxSize().safeDrawingPadding().imePadding()
             .verticalScroll(scroll).padding(padding),verticalArrangement=Arrangement.spacedBy(8.dp)){
             if(guardian){
-                PolishDetailHeader(R.string.curriculum_title,::returnToCaller)
+                PolishDetailHeader(R.string.curriculum_parent_title,::returnToCaller)
                 key(actor){GuardianCurriculum(model,initialChild,initialLesson,refresh,scroll){curriculumDetailBack=it}}
             }else{
                 if(curriculumDetailBack!=null)PolishDetailHeader(R.string.curriculum_title,::returnToCaller,backEnabled=curriculumGate?.pending!=true)
@@ -402,7 +411,7 @@ private fun CurriculumCatalog(model:IdentityViewModel,persona:Persona,child:Stri
     val lease=guardianHistoryLeaseFor(guardianHistoryLease,offeringId,requested,historyScopeReady)
     LaunchedEffect(historyScopeReady,offeringId,requested){if(historyScopeReady)guardianHistoryLease=lease}
     val historyPath=if(child!=null&&!historyRevoked&&lease!=null)
-        "/academics/lessons?limit=25&offeringId=${Uri.encode(lease.offering)}$filter" else null
+        "/academics/lessons?limit=25&offeringId=${Uri.encode(lease.offering)}$filter&history=chronological" else null
     val historyScope=lease?.offering.orEmpty()
     val history=teachingPager(model,historyPath.orEmpty(),historyScope,lease?.revision?:requested,historyPath!=null,
         mergePages={first,last->nativeGuardianHistoryRows(first+last,historyScope)}){
@@ -465,13 +474,11 @@ private fun CurriculumCatalog(model:IdentityViewModel,persona:Persona,child:Stri
         fun preview(item:JSONObject):String{
             val translated=item.optString("title$suffix")
             val source=if(item.optString("sourceLanguage")=="de")"De" else "Ar"
-            return listOf(translated.ifBlank{item.optString("title$source")},reportDate(item.getString("date"),language),
-                lessonLocationLabel(item.optJSONObject("location"),language)).filter(String::isNotBlank).joinToString(" · ",transform=::isolate)
+            return listOf(translated.ifBlank{item.optString("title$source")},reportDate(item.getString("date"),language))
+                .filter(String::isNotBlank).joinToString(" · ",transform=::isolate)
         }
-        val allOpeners=active?.subjects.orEmpty().flatMap{item->
-            val id=item.getString("id")
-            listOfNotNull("$id-history",item.optJSONObject("lastTaught")?.let{"$id-last"},item.optJSONObject("nextPlanned")?.let{"$id-next"})
-        }
+        val displayedSubjects=active?.subjects.orEmpty().filter{active?.current!=true||it.getBoolean("currentEnrollment")}
+        val allOpeners=displayedSubjects.map{it.getString("id")+"-history"}
         LaunchedEffect(returnOrigin,guardianOfferingsCurrent,allOpeners,chosenGuardian?.getString("id")){
             val target=returnOrigin?:return@LaunchedEffect
             if(guardianOfferingsCurrent&&chosenGuardian==null&&target.opener !in allOpeners){
@@ -483,40 +490,29 @@ private fun CurriculumCatalog(model:IdentityViewModel,persona:Persona,child:Stri
                 val offeringScopeReady=guardianOfferingsCurrent&&active!=null
                 Text(stringResource(R.string.curriculum_offering),Modifier.focusRequester(heading).focusable().semantics{heading()},
                     style=MaterialTheme.typography.titleMedium)
-                active?.className?.let{Text(offeringLabel(it,language))}
                 if(guardianOfferingsCurrent&&groups.isNotEmpty()&&(groups.size>1||active==null)){
                     PolishScopeSelector(groups.map{ScopeOption(it.id,offeringLabel(it.className,language))},active?.id){id->
                         if(guardianOfferingsCurrent&&groups.any{it.id==id})enrollment=id
                     }
-                }
+                }else active?.className?.let{Text(offeringLabel(it,language))}
                 if(!guardianOfferingsCurrent&&currentGuardianRows.isNotEmpty())
                     Text(stringResource(R.string.read_only),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
                 if(active==null&&guardianOfferingsCurrent){
-                    if(enrollment==null)AsyncSurface<Nothing>(AsyncState.Empty()){}
+                    if(enrollment==null&&groups.isNotEmpty())Text(stringResource(R.string.curriculum_parent_no_current),style=MaterialTheme.typography.bodyMedium)
+                    else if(enrollment==null)AsyncSurface<Nothing>(AsyncState.Empty()){}
                     else AsyncSurface<Nothing>(AsyncState.Forbidden()){}
-                }else active?.subjects?.forEach{item->
-                    val id=item.getString("id")
-                    key(id){
-                        Text(isolate(title(item)),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
-                        PolishGroup{
-                            listOf(Triple("last",R.string.curriculum_recent_lesson,R.string.curriculum_no_recent),
-                                Triple("next",R.string.curriculum_upcoming_lesson,R.string.curriculum_no_upcoming)).forEachIndexed{index,(kind,label,empty)->
-                                if(index>0)HorizontalDivider(Modifier.padding(horizontal=16.dp))
-                                val lesson=item.optJSONObject(if(kind=="last")"lastTaught" else "nextPlanned")
-                                val opener="$id-$kind"
-                                if(lesson!=null)PolishRow(title=stringResource(label),subtitle=preview(lesson),enabled=offeringScopeReady,
-                                    modifier=curriculumRowFocus(opener,returnOrigin,offeringScopeReady,scroll){returnOrigin=null},onClick={
-                                        if(offeringScopeReady){
-                                            overviewOrigin=CurriculumBrowseAnchor(opener,scroll.value);overviewLessonOffering=id;lessonId=lesson.getString("id")
-                                        }
-                                    })
-                                else ListItem(headlineContent={Text(stringResource(label))},supportingContent={Text(stringResource(empty))},
-                                    colors=ListItemDefaults.colors(containerColor=Color.Transparent))
-                            }
-                            HorizontalDivider(Modifier.padding(horizontal=16.dp))
-                            val opener="$id-history"
-                            PolishRow(title=stringResource(R.string.curriculum_history),enabled=offeringScopeReady,
-                                modifier=curriculumRowFocus(opener,returnOrigin,offeringScopeReady,scroll){returnOrigin=null},onClick={
+                }else if(active!=null)PolishGroup{
+                    displayedSubjects.forEachIndexed{index,item->
+                        val id=item.getString("id")
+                        val opener="$id-history"
+                        key(id){
+                            if(index>0)HorizontalDivider(Modifier.padding(horizontal=16.dp))
+                            val last=item.optJSONObject("lastTaught")
+                            val description=last?.let(::preview)
+                            PolishRow(title=isolate(title(item)),subtitle=description,enabled=offeringScopeReady,
+                                trailing={Icon(painterResource(R.drawable.ic_chevron_end),null,Modifier.size(16.dp))},
+                                modifier=curriculumRowFocus(opener,returnOrigin,offeringScopeReady,scroll){returnOrigin=null}
+                                    .testTag("guardian-curriculum-subject-$id"),onClick={
                                     if(offeringScopeReady){overviewOrigin=CurriculumBrowseAnchor(opener,scroll.value);offeringId=id}
                                 })
                         }
@@ -710,21 +706,29 @@ private fun GuardianOfferingHistory(offering:JSONObject?,scopeResult:AsyncState<
     if(!historyCurrent&&rows.isNotEmpty())Text(stringResource(R.string.read_only),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
     AsyncSurface(history.state,SkeletonShape.Records){page->
         if(page.data.isEmpty()&&historyCurrent)AsyncSurface<Nothing>(AsyncState.Empty()){}
-        else if(page.data.isNotEmpty())PolishGroup{
-            page.data.forEachIndexed{index,value->
-                val id=value.getString("id")
-                val opener="curriculum-history-row-$id"
-                key(id){
-                    if(index>0)HorizontalDivider(Modifier.padding(horizontal=16.dp))
-                    val planned=value.string("plannedDate")
-                    val delivered=value.string("latestDeliveryDate")
-                    val location=lessonLocationLabel(value.optJSONObject(if(delivered!=null)"deliveryLocation" else "plannedLocation"),language)
-                    val plannedLabel=planned?.let{stringResource(R.string.curriculum_planned)+" · "+isolate(reportDate(it,language))}
-                    val deliveredLabel=delivered?.let{stringResource(R.string.curriculum_delivery)+" · "+isolate(reportDate(it,language))}
-                        ?:stringResource(R.string.curriculum_delivery_pending)
-                    PolishRow(title=isolate(lessonText(value,language).title),subtitle=listOfNotNull(plannedLabel,deliveredLabel,isolate(location)).joinToString("\n"),
-                        modifier=curriculumRowFocus(opener,historyReturn,historyCurrent,scroll){restored();firstFocus=true},
-                        enabled=historyCurrent,onClick={if(historyCurrent)open(value,opener)})
+        else if(page.data.isNotEmpty()){
+            page.data.groupBy{it.getString("guardianHistoryState")}.forEach{(kind,entries)->
+                val headingLabel=when(kind){
+                    "upcoming"->R.string.curriculum_parent_upcoming
+                    "delivered"->R.string.curriculum_parent_delivered
+                    else->R.string.curriculum_parent_published
+                }
+                Text(stringResource(headingLabel),Modifier.semantics{heading()}.testTag("guardian-curriculum-phase-$kind"),
+                    style=MaterialTheme.typography.titleMedium)
+                PolishGroup{
+                    entries.forEachIndexed{index,value->
+                        val id=value.getString("id")
+                        val opener="curriculum-history-row-$id"
+                        key(id){
+                            if(index>0)HorizontalDivider(Modifier.padding(horizontal=16.dp))
+                            val date=reportDate(value.getString("guardianHistoryDate"),language)
+                            PolishRow(title=isolate(lessonText(value,language).title),subtitle=isolate(date),
+                                trailing={Icon(painterResource(R.drawable.ic_chevron_end),null,Modifier.size(16.dp))},
+                                modifier=curriculumRowFocus(opener,historyReturn,historyCurrent,scroll){restored();firstFocus=true}
+                                    .testTag(opener),
+                                enabled=historyCurrent,onClick={if(historyCurrent)open(value,opener)})
+                        }
+                    }
                 }
             }
         }
@@ -974,8 +978,10 @@ private fun CurriculumLessonDetail(model:IdentityViewModel,value:JSONObject,cont
     }
     if(context!=null)Text(offeringLabel(context,language))
     AcademicLessonBody(value,language,Modifier.focusRequester(heading).focusable().semantics{heading()})
-    value.string("plannedDate")?.let{
-        Text(stringResource(R.string.curriculum_planned)+" · "+isolate(reportDate(it,language))+" · "+isolate(lessonLocationLabel(value.optJSONObject("plannedLocation"),language)))
+    val guardian=actor?.persona==Persona.Guardian
+    val delivered=value.string("latestDeliveryDate")
+    if(!guardian||delivered==null)value.string("plannedDate")?.let{
+        Text(stringResource(R.string.curriculum_planned)+" · "+isolate(reportDate(it,language))+(if(guardian)"" else " · "+isolate(lessonLocationLabel(value.optJSONObject("plannedLocation"),language))))
     }
     val publication=value.string("publishedAt")
     if(publication==null&&teacher)Text(stringResource(R.string.curriculum_draft))
@@ -985,9 +991,8 @@ private fun CurriculumLessonDetail(model:IdentityViewModel,value:JSONObject,cont
         Text(stringResource(R.string.curriculum_published)+" · "+isolate(localized))
         if(teacher&&value.optInt("publishedRevision")!=revision)Text(stringResource(R.string.curriculum_draft_changes))
     }
-    val delivered=value.string("latestDeliveryDate")
     if(delivered==null)Text(stringResource(R.string.curriculum_delivery_pending))
-    else Text(stringResource(R.string.curriculum_delivery)+" · "+isolate(reportDate(delivered,language))+" · "+isolate(lessonLocationLabel(value.optJSONObject("deliveryLocation"),language)))
+    else Text(stringResource(R.string.curriculum_delivery)+" · "+isolate(reportDate(delivered,language))+(if(guardian)"" else " · "+isolate(lessonLocationLabel(value.optJSONObject("deliveryLocation"),language))))
     if(!current)Text(stringResource(R.string.read_only),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
     val editingBaseline=editing
     if(teacher&&editingBaseline!=null){

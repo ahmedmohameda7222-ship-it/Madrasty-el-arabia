@@ -115,12 +115,14 @@ class NativeTransferDateCapacityTest {
             }}}}
             signIn("admin",Persona.Admin)
             assertEquals(item.getJSONArray("originalHistory").toString(),history().toString())
-            tap(action("In eine andere Klasse versetzen"))
+            tap(action("Klasse ändern"))
             compose.waitUntil(25_000){nav.page==WorkspacePage.Enrollment(student)}
+            tap(action("Optionen"))
             val selectedYear=exact(hasText(yearLabel(item.getJSONObject("year")),substring=false) and SemanticsMatcher.expectValue(SemanticsProperties.Selected,true))
             selectedYear.assertIsSelected()
             exact(hasText(yearLabel(item.getJSONObject("second")),substring=false) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).assertIsNotSelected()
             exact(hasText(source.getString("code"),substring=true) and hasClickAction() and !hasText("Kapazität",substring=true) and SemanticsMatcher.expectValue(SemanticsProperties.Selected,true)).assertIsSelected()
+            tap(action("Optionen"))
             // Source pupil and class are selected by actual profile scope.
             edit("Datum (JJJJ-MM-TT)",item.getString("day"))
             tap(action("Liste öffnen"))

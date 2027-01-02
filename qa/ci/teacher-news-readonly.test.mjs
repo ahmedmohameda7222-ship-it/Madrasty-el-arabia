@@ -1,0 +1,41 @@
+import {readFileSync as read} from 'node:fs';
+import assert from 'node:assert/strict';
+import test from 'node:test';
+const file=p=>read(p,'utf8');
+test('teacher feed is full text, unfiltered, and does not request publishing options',()=>{
+ const web=file('apps/web/src/features/comms/CommunicationHub.tsx');
+ const native=file('apps/android/app/src/main/java/de/madrasty/app/comms/CommunicationFeed.kt');
+ assert.match(web,/const teacher=actor.persona==="teacher"/);
+ assert.match(web,/filter=teacher\|\|administrator\?"all":feedFilterFromRoute/);
+ assert.match(web,/preview=teacher\|\|administrator\?undefined:feedPreview/);
+ assert.match(web,/actor.persona==="admin"\?"\/school\/publishing-options":null/);
+ assert.match(web,/!teacher&&!administrator&&<div className="comms-segments comms-feed-filters"/);
+ assert.match(native,/val teacher=persona==Persona.Teacher/);
+ assert.match(native,/if\(persona==Persona.Admin\)\{/);
+ assert.match(native,/if\(!teacher&&!administrator\)FlowRow/);
+ assert.match(native,/if\(teacher\|\|administrator\)null else nativeFeedPreview/);
+});
+test('teacher legacy news and broadcast indexes route to one feed while exact detail stays',()=>{
+ const news=file('apps/web/src/app/[locale]/school/more/news/page.tsx');
+ const broadcast=file('apps/web/src/app/[locale]/school/more/broadcasts/page.tsx');
+ const nav=file('apps/android/app/src/main/java/de/madrasty/app/identity/SchoolWorkspace.kt');
+ assert.match(news,/\(session\?\.activePersona==="teacher"\|\|session\?\.activePersona==="admin"&&create!=="1"\)&&!selected/);
+ assert.match(news,/redirect\(`\/\$\{locale\}\/school\/more\/updates`\)/);
+ assert.match(broadcast,/session.activePersona==="teacher"\)redirect\(`\/\$\{locale\}\/school\/more\/updates`\)/);
+ assert.match(nav,/page.section==PublicationSection.News&&page.item==null&&\(session.actor.persona==Persona.Teacher\|\|session.actor.persona==Persona.Admin&&!page.create\)/);
+ assert.match(nav,/session.actor.persona==Persona.Teacher\)LaunchedEffect\(Unit\)\{ state.replace\(WorkspacePage.Updates\) \}/);
+ assert.match(nav,/page.announcement != null\) BroadcastThreadLink/);
+});
+test('teacher cannot publish news or announcements in database or request path and feed attachments are scoped',()=>{
+ const sql=file('supabase/migrations/20270101014200_teacher_news_read_only.sql');
+ assert.match(sql,/app.actor_persona\(\)='admin' and app.has_capability\('comms.publish'\)/);
+ assert.match(sql,/create or replace function app.publishing_class_write/);
+ assert.match(sql,/create or replace function app.broadcast_classes/);
+ assert.match(sql,/create or replace function app.broadcast_sender_allowed/);
+ const api=file('apps/web/src/server/comms/broadcasts.ts');
+ assert.match(api,/if\(actor.persona!=="admin"\)throw new ApiError\("forbidden"\)/);
+ const feed=file('apps/web/src/server/comms/feed.ts');
+ assert.match(feed,/app.publication_document_visible\('news',n.id,null::uuid\)/);
+ assert.match(feed,/items.filter\(item=>item.kind==="news"\)/);
+ assert.match(feed,/canManage:false/);
+});

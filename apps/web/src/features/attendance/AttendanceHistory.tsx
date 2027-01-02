@@ -1,6 +1,7 @@
 "use client";
 
 import { NativeButton, NativeScopeSelect } from "../../ui/NativeControls";
+import {TeacherLegacyAttendanceGate} from "./LessonAttendance";
 import { ActiveTask } from "../../ui/ScreenMode";
 import Link from "next/link";
 import {useSearchParams} from "next/navigation";
@@ -124,9 +125,12 @@ function message(locale:Locale,error:unknown){
   return error instanceof ApiResponseError?localizedError(locale,error.messageKey):dictionary(locale)["error.unavailable"];
 }
 
-export function AttendanceHistory({locale,childId,classId,rowId}:{
-  locale:Locale;childId?:string;classId?:string;rowId?:string;
-}){
+type AttendanceHistoryProps={locale:Locale;childId?:string;classId?:string;rowId?:string};
+export function AttendanceHistory(props:AttendanceHistoryProps){
+  const {persona}=useAccountScope();
+  return persona==="teacher"?<TeacherLegacyAttendanceGate locale={props.locale}>{archive=><AttendanceHistoryContent {...props} archive={archive}/>}</TeacherLegacyAttendanceGate>:<AttendanceHistoryContent {...props}/>;
+}
+function AttendanceHistoryContent({locale,childId,classId,rowId,archive=false}:AttendanceHistoryProps&{archive?:boolean}){
   const text=copy[locale],{persona,accountId,sessionId}=useAccountScope();
   const guardianSelection=useGuardianSelection();
   const routeParams=useSearchParams();
@@ -324,9 +328,10 @@ export function AttendanceHistory({locale,childId,classId,rowId}:{
         changeStatus={guardian?(status)=>applyGuardian({...filter,status},appliedPeriod):undefined}/>}
   </>;
   const historyContent=<>
-    <h1 ref={staffHeading} tabIndex={-1}>{text.title}</h1>
+    <h1 ref={staffHeading} tabIndex={-1}>{archive?(locale==="de"?"Frühere tägliche Anwesenheit":"سجل الحضور اليومي السابق"):text.title}</h1>
+    {archive&&<p>{locale==="de"?"Archiv · Nur zur Ansicht":"الأرشيف · للعرض فقط"}</p>}
     {!teacher&&!guardian&&<p>{locale==="de"?"Nur bestätigte Anwesenheit · Schreibgeschützt":"عرض الحضور المعتمد فقط · للقراءة فقط"}</p>}
-    {staffHistorySelection&&<RecordHistory key={staffHistorySelection} locale={locale} id={staffHistorySelection} classId={classId} revision={refresh} close={closeStaffRow}/>}
+    {staffHistorySelection&&<RecordHistory key={staffHistorySelection} locale={locale} id={staffHistorySelection} classId={classId} revision={refresh} close={closeStaffRow} archive={archive}/>}
     {guardian?historyBrowse:staffBrowseMounted?<div hidden={!!staffHistorySelection}>{historyBrowse}</div>:null}
   </>;
   return guardian?historyContent:<div className="staff-history">{historyContent}</div>;
@@ -483,7 +488,7 @@ function AttendanceSummary({locale,summary,selected,change,enabled}:{locale:Loca
 
 type AttendanceReview={mode:"correct"|"cancel";rowRevision:number;approvalRevision:number;sheetId:string;reason:string;status?:AttendanceStatus};
 
-export function RecordHistory({locale,id,classId,revision=0,close}:{locale:Locale;id:string;classId?:string;revision?:number;close:()=>void}){
+export function RecordHistory({locale,id,classId,revision=0,close,archive=false}:{locale:Locale;id:string;classId?:string;revision?:number;close:()=>void;archive?:boolean}){
   const text=copy[locale],{persona}=useAccountScope(),command=useSchoolCommand(persona);
   const [refresh,setRefresh]=useState(0);
   const [mode,setMode]=useState<"correct"|"cancel">();
@@ -516,7 +521,7 @@ export function RecordHistory({locale,id,classId,revision=0,close}:{locale:Local
   // Keep the original wire schema; attach local freshness metadata only after the exact owner read.
   const record=useTimetableRead(`/attendance/rows/${id}/history`,attendanceRevisionHistory,version,load);
   const value=record.value?.data as (AttendanceRevisionHistory&{readVersion:number})|undefined;
-  const currentAuthority=persona==="teacher"&&!denied&&!invalidated&&!record.pending&&!record.value?.error&&value?.readVersion===version;
+  const currentAuthority=persona==="teacher"&&!archive&&!denied&&!invalidated&&!record.pending&&!record.value?.error&&value?.readVersion===version;
   const dirty=!!mode&&(reason.trim()!==""||status!==undefined);
   const showEditor=!!mode;
   const canUse=(kind:"correct"|"cancel",entry:AttendanceRevisionHistory)=>kind==="correct"?entry.canCorrect:entry.canCancel;

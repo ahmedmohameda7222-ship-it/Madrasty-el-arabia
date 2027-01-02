@@ -81,11 +81,22 @@ test("teacher records independent submission, exact linked child reads and stale
   await fixtureApi(school,"/academics/grading/summary",{token:parent,status:403});
   const totals=(await fixtureApi(school,`${path}/submission/summary`,{token:teacher})).payload.data;
   assert.equal(totals?.toGrade,1);assert.equal(totals?.notReceived,1);assert.equal(totals?.graded,0);
+  const staffWork=async()=>homeworkEntry.parse((await fixtureApi(school,path,{token:teacher})).payload.data);
+  assert.deepEqual((await staffWork()).workspaceCounts,{submitted:1,graded:0,toGrade:1});
+  const listed=homeworkEntry.array().parse((await fixtureApi(school,`/academics/homework?offeringId=${offering.offeringId}`,{token:teacher})).payload.data);
+  assert.deepEqual(listed.find(row=>row.id===created.payload.data.id)?.workspaceCounts,{submitted:1,graded:0,toGrade:1});
+  assert.equal((await family(ids.ahmed)).workspaceCounts,null);
+  const corrections=async()=>(await fixtureApi(school,"/academics/grading?correctionsOnly=1&limit=1",{token:teacher})).payload.data;
+  assert.equal((await corrections())[0].homeworkId,created.payload.data.id);
+  await fixtureApi(school,"/academics/grading?correctionsOnly=1",{token:parent,status:403});
   await fixtureApi(school,`${path}/grades/${ids.ahmed}`,write("PATCH",{revision:a.revision,score:0}));
   const updated=await family(ids.ahmed);
   assert.equal(updated.score,0);assert.deepEqual(updated.submission,{state:"received",revision:1});
   assert.equal((await roster()).find(r=>r.studentId===ids.omar)?.score,null);
   assert.equal((await fixtureApi(school,"/academics/grading/summary",{token:teacher})).payload.data.correctionsNeeded,0);
+  assert.deepEqual((await staffWork()).workspaceCounts,{submitted:1,graded:1,toGrade:0});
+  assert.deepEqual(await corrections(),[]);
+
  }));
 
 test("teacher summary counts ended assignment-day once, excludes later slot and any existing log, and denies guardian", ()=>
@@ -150,9 +161,10 @@ test("exam announcements and published scores are separate, and a family cannot 
     assert.equal(published.scheduleGroup,"results");
     // The full suite can already contain other published exams with the same
     // date/time. Exercise the one-row cursor rather than assuming our UUID sorts first.
-    const readGroup=async(group:"results"|"upcoming")=>{
+    const readGroup=async(group:"results"|"upcoming"|"pending"|"history")=>{
       const seen=new Set<string>();
       let cursor:string|undefined;
+      let previous:[string,string,string]|undefined;
       do{
         const query=new URLSearchParams({childId:ids.ahmed,group,limit:"1"});
         if(cursor)query.set("cursor",cursor);
@@ -160,7 +172,12 @@ test("exam announcements and published scores are separate, and a family cannot 
         const rows=examEntry.array().parse(page.data);
         assert.ok(rows.length<=1);
         for(const row of rows){
-          assert.equal(row.scheduleGroup,group);
+          if(group==="history"){
+            assert.ok(row.scheduleGroup==="results"||row.scheduleGroup==="pending");
+            const key:[string,string,string]=[row.resultDate??row.announcedDate!,row.announcedTime??"23:59",row.id];
+            if(previous)assert.ok(previous.join("|")>=key.join("|"),"combined history must descend across every page");
+            previous=key;
+          }else assert.equal(row.scheduleGroup,group);
           assert.ok(!seen.has(row.id),"group cursor must not repeat an exam");
           seen.add(row.id);
         }
@@ -175,6 +192,21 @@ test("exam announcements and published scores are separate, and a family cannot 
     const upcoming=await fixtureApi(school,"/academics/exams",write("POST",{offeringId:offering.offeringId,date:clock.homeworkDue,time:"10:00",kind:"written",title:"Future exam",maxScore:10},201));
     await fixtureApi(school,`/academics/exams/${upcoming.payload.data.id}/announce`,write("POST",{revision:upcoming.payload.data.revision,date:clock.homeworkDue}));
     assert.ok((await readGroup("upcoming")).has(upcoming.payload.data.id));
+    const past=await fixtureApi(school,"/academics/exams",write("POST",{offeringId:offering.offeringId,date:clock.day,time:"00:00",kind:"written",title:"QA previous exam awaiting result",maxScore:10},201));
+    await fixtureApi(school,`/academics/exams/${past.payload.data.id}/announce`,write("POST",{revision:past.payload.data.revision,date:clock.day,time:"00:00"}));
+    const awaiting=examEntry.parse((await fixtureApi(school,`/academics/exams/${past.payload.data.id}?childId=${ids.ahmed}`,{token:parent})).payload.data);
+    assert.equal(awaiting.scheduleGroup,"pending");
+    assert.equal(awaiting.resultScore,null);
+    assert.ok((await readGroup("pending")).has(awaiting.id));
+    const combined=await readGroup("history");
+    assert.ok(combined.has(published.id)&&combined.has(awaiting.id)&&!combined.has(upcoming.payload.data.id));
+    const page=(await fixtureApi(school,`/academics/exams?childId=${ids.ahmed}&group=history&limit=1`,{token:parent})).payload;
+    assert.ok(page.meta?.nextCursor);
+    await fixtureApi(school,`/academics/exams?childId=${ids.ahmed}&group=upcoming&limit=1&cursor=${encodeURIComponent(page.meta.nextCursor)}`,{token:parent,status:422});
+    await fixtureApi(school,`/academics/exams?childId=${ids.ahmed}&group=history`,{token:stranger,status:404});
+    await fixtureApi(school,`/academics/exams?childId=${ids.ahmed}&group=history`,{token:teacher,status:422});
+    await fixtureApi(school,"/academics/exams?group=history",{token:teacher,status:403});
+
     await fixtureApi(school, `${path}?childId=${ids.other}`, { token: stranger, status: 404 });
     const reason = "Private correction explanation";
     await fixtureApi(school, `${path}/results/${ids.ahmed}/correct`, write("POST", {

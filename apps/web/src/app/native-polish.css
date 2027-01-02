@@ -531,7 +531,11 @@
 }
 .school-shell :is(.family-excuse-date,.guardian-excuse-editor) label { gap:8px; }
 .school-shell .guardian-excuse-editor > .auth-form { gap:16px; margin:0; }
-.school-shell :is(.family-excuse-date input[type="date"],.guardian-excuse-editor textarea) {
+.school-shell .guardian-excuse-editor > .family-excuse-date { padding:0; margin:0; background:transparent; }
+.school-shell .guardian-excuse-editor details { min-inline-size:0; }
+.school-shell .guardian-excuse-editor details > summary { padding-block:12px; min-block-size:48px; color:var(--primary); cursor:pointer; }
+.school-shell .guardian-excuse-editor details[open] > :is(label,p) { margin-block:8px; }
+.school-shell :is(.family-excuse-date select,.guardian-excuse-editor textarea) {
   inline-size:100%; min-inline-size:0; max-inline-size:100%; min-block-size:var(--excuse-field-min);
   padding:8px var(--excuse-inset); border:1px solid var(--control-outline); border-radius:12px;
   background:var(--canvas); color:var(--ink); font:inherit;
@@ -606,7 +610,10 @@
 .guardian-child-options > button + button { border-block-start: 1px solid var(--rule); }
 .guardian-child-options > button[aria-pressed="true"] { font-weight: 650; color: var(--primary); }
 .guardian-child-options bdi { min-inline-size: 0; overflow-wrap: anywhere; }
-.guardian-child-identity { display:grid;grid-template-columns:48px minmax(0,1fr);align-items:start;gap:12px;background:var(--card);border:0;border-radius:20px;padding:16px;margin-block:0 24px;min-inline-size:0; }
+.guardian-child-identity { display:grid;grid-template-columns:minmax(0,1fr);align-items:start;background:var(--card);border:0;border-radius:16px;padding:12px 16px;margin-block:0 20px;min-inline-size:0; }
+.guardian-child-identity h2 {margin-block:0;min-block-size:0;font-size:1.125rem}
+.guardian-child-identity p {margin-block:2px 0}
+.guardian-child-group + .guardian-child-group {margin-block-start:18px}
 
 /* Approved compact Start updates and the new-conversation action. */
 .home-updates{display:grid;gap:8px;min-width:0;}
@@ -626,10 +633,7 @@
 .comms-empty-thread{text-align:center;color:var(--muted);font-size:.875rem;padding:1rem;}
 .school-shell[data-view="thread"] .draft-language-action{display:none;}
 
-.homework-subject-group{background:transparent;border-radius:0;}
-.homework-subject-group>summary{padding:8px 0;min-block-size:52px;align-content:center;font-size:19px;font-weight:700;cursor:pointer;overflow-wrap:anywhere;}
-.school-shell[data-platform="android"] .homework-subject-group>summary{min-block-size:56px;}
-.homework-subject-group .group-row,.calendar-agenda-row{min-height:48px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;text-align:start;padding:12px 16px;}
+.calendar-agenda-row{min-height:48px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;text-align:start;padding:12px 16px;}
 .calendar-agenda-row>span{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere;}
 .calendar-agenda-groups h3{margin-block:12px 8px;}
 
@@ -715,19 +719,24 @@
 .guardian-academic-list .homework-overview-focus{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .guardian-academic-list .homework-subject-filter{display:flex;align-items:center;gap:8px;min-inline-size:0}
 .guardian-academic-list .homework-subject-filter select{min-inline-size:0;flex:1}
-.guardian-academic-list [data-homework-phase]{gap:6px}
-.school-shell[data-persona="guardian"] .guardian-academic-list .homework-subject-group .group-list{border:0;border-radius:13px;overflow:hidden}
-.school-shell[data-persona="guardian"] .guardian-academic-list .homework-subject-group .group-row{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name score" "date score";align-items:center;gap:4px 11px;padding:11px 14px;min-height:48px;position:relative}
-.school-shell[data-persona="guardian"] .homework-subject-group .group-row>bdi{grid-area:name;font-size:16px;font-weight:400}
-.school-shell[data-persona="guardian"] .homework-subject-group .group-row>small{grid-area:date;font-size:13px}
-.school-shell[data-persona="guardian"] .homework-subject-group .group-row>.reference-homework-score{grid-area:score;color:var(--ink);font-weight:600;max-width:100%;overflow-wrap:anywhere}
+ .guardian-homework-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
+.guardian-homework-tabs button{min-block-size:52px;white-space:normal;overflow-wrap:anywhere;padding-inline:8px}
+.school-shell[data-platform="android"] .guardian-homework-tabs button{min-block-size:56px}
+.guardian-homework-rows{border:0;border-radius:13px;overflow:hidden}
+.guardian-homework-rows .group-row{display:flex;align-items:center;text-align:start;gap:8px;padding:12px;min-block-size:56px;inline-size:100%}
+.guardian-homework-rows .group-row>span:first-child{display:grid;gap:4px;flex:1;min-inline-size:0;overflow-wrap:anywhere}
+.guardian-homework-rows .group-row>span:first-child>bdi{font-size:16px;font-weight:600}
+.guardian-homework-rows .group-row small{font-size:13px}
+.guardian-homework-rows .reference-homework-score{color:var(--ink);font-weight:600;white-space:nowrap;flex-shrink:0}
+.guardian-homework-chevron{font-size:20px;flex-shrink:0}
+[dir="rtl"] .guardian-homework-chevron{transform:scaleX(-1)}
 
 /* Approved recording state replaces, rather than duplicates, the text composer. */
 .comms-media[data-recording=true]{grid-row:1;grid-column:1/-1}
 .comms-recording-panel{padding:0;background:transparent;border-radius:0;gap:9px}
 .comms-recording-progress,.chat-voice-control{display:flex;align-items:center;gap:10px;padding:4px 13px;min-block-size:48px;border-radius:26px;background:var(--card);min-inline-size:0}
 .comms-recording-dot{inline-size:9px;block-size:9px;border-radius:50%;background:var(--error);flex:none}
-.comms-recording-actions{display:grid;grid-template-columns:repeat(4,minmax(44px,1fr));justify-items:center;gap:8px}
+.comms-recording-actions{display:grid;grid-template-columns:repeat(3,minmax(44px,1fr));justify-items:center;gap:8px}
 .comms-recording-actions>.comms-send-button{grid-column:auto;grid-row:auto}
 .comms-recording-discard{color:var(--error)}
 .chat-voice-control{flex-wrap:wrap;--voice-hit-min:44px}
@@ -828,10 +837,6 @@
 .guardian-home-recovery { display:grid; gap:12px; max-inline-size:47.5rem; }
 .guardian-home-recovery .guardian-child-menu { justify-self:start; }
 .school-shell[data-persona="guardian"] .guardian-home-day>.group-list,.school-shell[data-persona="guardian"] .home-updates-list,.school-shell[data-persona="guardian"] .calendar-agenda-groups .group-list{border:0;border-radius:13px;background:var(--card)}
-.school-shell[data-persona="guardian"] [data-guardian-home-actions] .group-row{display:grid;grid-template-columns:24px minmax(0,1fr) 16px;align-items:center;text-decoration:none;gap:12px}
-.school-shell[data-persona="guardian"] [data-guardian-home-actions] .family-row-label{min-inline-size:0;display:grid;gap:4px;overflow-wrap:anywhere}
-.school-shell[data-persona="guardian"] [data-guardian-home-actions] .group-row>svg:last-child{justify-self:end}
-.school-shell[data-persona="guardian"] .guardian-home-secondary-summary{font-size:var(--supporting-size);color:var(--muted)}
 .school-shell[data-persona="guardian"] .role-hero[data-persona="guardian"]{padding:12px 16px;min-block-size:0}
 .school-shell[data-persona="guardian"] .role-hero[data-persona="guardian"] img{display:none}
 .school-shell[data-persona="guardian"] .role-hero[data-persona="guardian"] p{margin-block:2px 6px}
@@ -842,6 +847,28 @@
 .school-shell[data-persona="guardian"] .home-updates-list p{font-size:var(--supporting-size);color:var(--muted);line-height:var(--supporting-line);font-weight:400}
 .school-shell[data-persona="guardian"] :is(.home-updates-heading,.guardian-home-day)>h2{font-size:1.375rem;font-weight:600;line-height:calc(28 / 22);letter-spacing:0}
 .school-shell[data-persona="guardian"] .guardian-home-day .timetable-session{padding:11px 14px;min-height:48px}
+/* Parent Home compact identity and unclipped publication preview. Other role heroes,
+   child-detail pages and standardized feed cards retain their existing layouts. */
+.school-shell[data-persona="guardian"] [data-parent-home] .role-hero[data-parent-home-identity] {background:var(--card);color:var(--ink);border:1px solid var(--rule);border-radius:16px;padding:12px 14px;margin:0;min-block-size:0}
+.school-shell[data-persona="guardian"] [data-parent-home] .role-hero[data-parent-home-identity] .role-hero-content {display:block;min-inline-size:0}
+.school-shell[data-persona="guardian"] [data-parent-home] .role-hero[data-parent-home-identity] h2 {min-inline-size:0;margin:0;font-size:1.125rem;line-height:1.4;font-weight:650;letter-spacing:0}
+[data-parent-home-picker] {inline-size:100%}
+[data-parent-home-picker] .guardian-child-trigger {display:flex;inline-size:100%;min-block-size:44px;justify-content:space-between;align-items:center;padding:0;padding-inline-end:8px;gap:12px}
+.parent-home-child-copy {display:grid;min-inline-size:0;gap:2px;overflow-wrap:anywhere;text-align:start}
+.parent-home-child-copy small,[data-parent-home-picker] .guardian-child-choice small {font-size:var(--supporting-size);line-height:var(--supporting-line);font-weight:400;color:var(--muted)}
+[data-parent-home-picker] .guardian-child-options {inline-size:max(100%,12rem);max-inline-size:min(24rem,calc(100vw - 2*var(--page-inset)));scroll-padding-block:4px}
+[data-parent-home-picker] .guardian-child-trigger:focus-visible,[data-parent-home-picker] .guardian-child-choice:focus-visible {outline:2px solid var(--focus);outline-offset:2px}
+.school-shell[data-persona="guardian"] [data-parent-home] .guardian-home-day {display:grid;gap:8px;padding:0;margin:0;min-inline-size:0;scroll-margin-block-start:12px}
+.school-shell[data-persona="guardian"] [data-parent-home] .guardian-home-day .home-lesson-date {display:block;position:static;margin:0;line-height:var(--supporting-line);min-block-size:1.5em;color:var(--muted);font-size:var(--supporting-size);scroll-margin-block-start:12px;overflow-wrap:anywhere}
+.school-shell[data-persona="guardian"] [data-parent-home] .guardian-home-day > .plain-button {margin:0;min-block-size:48px;min-inline-size:48px;padding:8px 16px;border-radius:24px;font-size:var(--supporting-size);font-weight:600;justify-self:start;text-decoration:none}
+.school-shell[data-persona="guardian"] [data-parent-home] .home-updates-list {display:grid;gap:8px;background:transparent;padding:0;border:0;border-radius:0}
+.school-shell[data-persona="guardian"] [data-parent-home] [data-parent-home-update] {padding:12px 14px;min-inline-size:0;background:var(--card);border:1px solid var(--rule);border-radius:14px;overflow-wrap:anywhere}
+.school-shell[data-persona="guardian"] [data-parent-home] [data-parent-home-update] .native-surface {display:grid;gap:4px;background:transparent;padding:0;border:0;min-inline-size:0}
+.school-shell[data-persona="guardian"] [data-parent-home] [data-parent-home-update] strong {display:block;font-size:1rem;line-height:1.45;font-weight:650}
+.school-shell[data-persona="guardian"] [data-parent-home] [data-parent-home-update] time {display:block;font-size:var(--supporting-size);line-height:var(--supporting-line);font-weight:400;color:var(--muted)}
+.school-shell[data-persona="guardian"] [data-parent-home] [data-parent-home-update] p {display:block;margin:4px 0 0;white-space:pre-wrap;overflow:visible;-webkit-line-clamp:unset;font-size:1rem;color:var(--ink);line-height:1.55;font-weight:400}
+.school-content:has([data-parent-home]) {scroll-padding-block-start:12px}
+
 .school-shell[data-persona="guardian"] .calendar-agenda-row{text-decoration:none;color:var(--ink);padding:11px 14px}
 .school-shell[data-persona="guardian"] .calendar-agenda-row small{font-size:var(--supporting-size);line-height:var(--supporting-line);font-weight:400;color:var(--muted)}
 @media(max-width:1023px){
@@ -890,7 +917,7 @@
 /* Approved parent evaluation and activity groups; no staff layout changes. */
 .reference-assessment{display:grid;gap:21px;min-width:0}
 .reference-assessment-section{min-width:0}
-.reference-assessment-section>h3{font-size:14px;font-weight:600;color:var(--muted);margin:0 4px 7px;line-height:1.35;overflow-wrap:anywhere}
+.reference-assessment-section>h3,.guardian-evaluation-periods .reference-assessment-section>h2{font-size:14px;font-weight:600;color:var(--muted);margin:0 4px 7px;line-height:1.35;overflow-wrap:anywhere}
 .reference-assessment-group{background:var(--card);border-radius:13px;overflow:hidden;list-style:none;padding:0;margin:0}
 .reference-assessment-row{display:flex;align-items:center;gap:11px;width:100%;min-height:48px;padding:12px 14px;box-sizing:border-box;border:0;background:transparent;color:var(--ink);font:inherit;text-align:start;position:relative}
 .reference-assessment-group>li+li>.reference-assessment-row:before{content:'';position:absolute;inset-block-start:0;inset-inline-start:14px;inset-inline-end:0;height:.5px;background:var(--rule)}
@@ -966,3 +993,50 @@
   .comms-row-main { gap:8px; }
   .comms-row-main .comms-row-menu { position:static; }
 }
+
+/* Parent Home secondary navigation uses the same tonal action as the app. */
+.school-shell[data-persona="guardian"] [data-parent-home] .parent-home-updates-action {display:inline-flex;flex:none;align-items:center;justify-content:center;min-block-size:48px;min-inline-size:48px;padding:8px 16px;border-radius:24px;background:var(--selected-container);color:var(--on-selected-container);text-decoration:none;font-size:var(--supporting-size);font-weight:600;white-space:normal;text-align:center;max-inline-size:100%}
+.school-shell[data-persona="guardian"] [data-parent-home] .parent-home-updates-action[aria-disabled="true"] {background:var(--disabled-container);color:var(--on-disabled)}
+.school-shell[data-persona="guardian"] [data-parent-home] .parent-home-updates-action:focus-visible {outline:2px solid var(--focus);outline-offset:2px}
+/* Parent evaluation dimensions use available space, never a fixed-width grade column. */
+.guardian-evaluation-scope{display:grid;justify-items:start;gap:3px;min-width:0;margin-block:0 6px}
+.guardian-evaluation-scope>small{color:var(--muted);overflow-wrap:anywhere}
+.guardian-evaluation-scores{display:flex;flex-wrap:wrap;gap:6px 12px;margin-block-start:5px}
+.guardian-evaluation-scores>span{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px;min-width:0}
+.guardian-evaluation-scores strong{font-size:13px;font-weight:650;overflow-wrap:anywhere}
+
+.school-shell[data-persona="guardian"] .guardian-evaluation-list{padding:0;border:0;background:transparent;box-shadow:none}
+.guardian-evaluation-values{display:grid;gap:0;margin:0;padding:0}
+.guardian-evaluation-values>div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 12px;padding-block:10px;border-block-end:1px solid var(--rule)}
+.guardian-evaluation-values dd{margin:0;font-weight:650;overflow-wrap:anywhere}
+
+/* Parents Unterricht: a single compact subject row and verified history groups. */
+.parent-curriculum-subjects{list-style:none;padding:0;margin:0}
+.parent-curriculum-subjects>li+li>.reference-curriculum-row:before{content:'';position:absolute;inset-block-start:0;inset-inline-start:14px;inset-inline-end:0;height:1px;background:var(--rule)}
+.parent-curriculum-subjects .reference-curriculum-row:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;border-radius:12px}
+.parent-curriculum-scope{color:var(--muted);font-size:var(--supporting-size);margin:0 4px;overflow-wrap:anywhere}
+.parent-curriculum-history-groups,.parent-curriculum-history-groups>section{display:grid;min-inline-size:0;gap:8px}
+.parent-curriculum-history-groups>section>h3{margin:4px 4px 0;font-size:var(--supporting-size);color:var(--muted);font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+
+/* Guardian curriculum controls align with the app's native presentation. */
+.parent-curriculum-enrollment{display:grid;gap:6px;min-inline-size:0;color:var(--muted);font-size:var(--supporting-size)}
+.parent-curriculum-enrollment>select.native-scope-select{inline-size:100%;min-block-size:48px;min-inline-size:0;border:1px solid var(--rule);border-radius:14px;background:var(--card);color:var(--ink);padding:8px 12px;font:inherit;font-size:1rem}
+.parent-curriculum-enrollment>select.native-scope-select:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.parent-curriculum-enrollment>select.native-scope-select:disabled{background:var(--disabled-container);color:var(--on-disabled)}
+.parent-curriculum-history{display:grid;gap:12px;min-inline-size:0}
+.parent-curriculum-history-header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-inline-size:0}
+.parent-curriculum-history-header>div{flex:1;min-inline-size:0}
+.parent-curriculum-history-header h2,.parent-curriculum-history-header p{margin:0;overflow-wrap:anywhere}
+.parent-curriculum-history-header p{font-size:var(--supporting-size);color:var(--muted);margin-block-start:4px}
+.parent-curriculum-history-header .native-button{min-block-size:48px;border-radius:24px;padding:8px 14px;max-inline-size:100%;font-size:var(--supporting-size);font-weight:600;white-space:normal}
+.parent-curriculum-history>.native-button{justify-self:start;min-block-size:48px;border-radius:24px}
+.parent-curriculum-history .group-list{border:0;border-radius:14px;background:var(--card);overflow:hidden}
+/* Teacher assessment tokens keep the same explicit state and scalable targets as other school choices. */
+.teacher-evaluation-scale{border:0;padding:0;margin:0;min-width:0}
+.teacher-evaluation-scale>legend{font-weight:600;margin-block-end:6px}
+.teacher-evaluation-tokens{display:flex;flex-wrap:wrap;gap:7px}
+.teacher-evaluation-tokens>button{min-block-size:44px;min-inline-size:44px;padding:8px 12px;border:1px solid var(--rule);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
+.teacher-evaluation-tokens>button[aria-pressed="true"]{border-color:var(--accent);background:var(--inset);font-weight:650;box-shadow:inset 0 0 0 1px var(--accent)}
+.teacher-evaluation-tokens>button:disabled{opacity:.55}
+.teacher-period-evaluations{padding:0;border:0;background:transparent;box-shadow:none}
+.teacher-period-evaluations>.auth-form{padding:12px}

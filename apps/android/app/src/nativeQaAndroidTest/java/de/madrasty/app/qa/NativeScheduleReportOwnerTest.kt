@@ -95,6 +95,43 @@ class NativeScheduleReportOwnerTest {
         try{requireNotNull(resolver.openOutputStream(uri)).use{assertTrue(pixels.compress(Bitmap.CompressFormat.PNG,100,it))};resolver.update(uri,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null)}finally{pixels.recycle()}
     }
 
+    @Test fun retiredParentActivitiesKeepTeacherWork(){
+        init()
+        try{
+            signIn("guardian-de",Persona.Guardian)
+            val child=id("ahmed")
+            assertEquals(listOf(child),list("/me/children?limit=100").map{it.getString("id")})
+            val before=list("/academics/activities?limit=30&childId=$child").map{it.getString("id")}
+            touch(tab("Kinder"))
+            shown(text("Wochenplan"))
+            compose.onAllNodes(text("Bewertete Aktivitäten")).assertCountEquals(0)
+            compose.runOnIdle{nav.value.open(WorkspacePage.AcademicWork(child,before.firstOrNull()))}
+            shown(text("Dieser Inhalt ist für Ihr Konto nicht mehr verfügbar."))
+            compose.onAllNodes(text("Bewertete Aktivitäten")).assertCountEquals(0)
+            screenshot("guardian-activity-unavailable")
+            androidx.test.espresso.Espresso.pressBack()
+            shown(text("Wochenplan"))
+            assertEquals(before,list("/academics/activities?limit=30&childId=$child").map{it.getString("id")})
+            signOut()
+            signIn("teacher",Persona.Teacher)
+            touch(tab("Mehr"))
+            compose.onAllNodes(text("Bewertete Aktivitäten")).assertCountEquals(0)
+            touch(text("Unterricht"))
+            shown(text("Heute"))
+            shown(text("Planung"))
+            screenshot("teacher-unterricht-canonical")
+            // A retained actual record, when present in the disposable fixture, keeps its exact authorized legacy deep link.
+            before.firstOrNull()?.let { activity ->
+                val record=obj("/academics/activities/$activity")
+                assertEquals(activity,record.getString("id"))
+                compose.runOnIdle{nav.value.open(WorkspacePage.AcademicWork(activity=activity))}
+                shown(text(de.madrasty.app.ui.isolate(record.getString("title"))))
+                shown(text("Historischer Eintrag · Nur lesen"))
+                screenshot("teacher-activity-preserved")
+            }
+        }finally{cleanup()}
+    }
+
     @Test fun w02ActualTeacherHomeCurrentLessonAndScopedActions(){
         init()
         try{
@@ -116,86 +153,61 @@ class NativeScheduleReportOwnerTest {
             val zone=ZoneId.of(today.getString("timezone"))
             fun minute():Int{val now=Instant.now().atZone(zone);assertEquals(day,now.toLocalDate().toString());return now.hour*60+now.minute}
             fun currentId():String{val now=minute();return slots.single{it.getInt("start")<=now&&now<it.getInt("end")}.getString("classId")}
-            val current=currentId();val name=if(current==a)classA else classB
-            val heading=text("Jetzt") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
-            shown(heading)
-            val action=if(current==a)"Unterrichtsstunde öffnen" else "Wochenplan"
-            val currentRow=hasText("Jetzt",substring=false) and hasText(name,substring=true) and hasClickAction()
-            shown(currentRow).assertIsEnabled();assertEquals(current,currentId())
-            compose.onAllNodes(text("Als Nächstes")).assertCountEquals(0)
+            val current=currentId()
+            val activeSlot=slots.single{it.getString("classId")==current}.getString("id")
+            val inactiveSlot=slots.single{it.getString("classId")!=current}.getString("id")
+            shown(hasAnyAncestor(hasTestTag("home-teacher-lesson-$activeSlot")) and text("Jetzt"))
+            assertEquals(current,currentId());compose.onAllNodes(text("Als Nächstes")).assertCountEquals(0)
+            shown(hasAnyAncestor(hasTestTag("home-teacher-lesson-$inactiveSlot")) and text(if(current==a)"Später heute" else "Zeitfenster beendet"))
             screenshot("w02-current")
-            val first=hasText("00:00 – 12:00",substring=true) and hasText(classA,substring=true) and hasClickAction()
-            val second=hasText("12:00 – 24:00",substring=true) and hasText(classB,substring=true) and hasClickAction()
-            shown(text("Geplante Unterrichtsstunden: 2"))
-            // Clock-derived phase is not a claim that learning/attendance records were completed.
-            if(current==a)shown(second and hasText("Später heute",substring=false))
-            else shown(first and hasText("Zeitfenster beendet",substring=false))
-            // Actual current hero action uses the exact current class and authority.
-            if(current==a){touch(text(action) and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button));compose.waitUntil(25_000){nav.value.tab==SchoolTab.Attendance&&nav.value.attendanceClass==a&&nav.value.attendanceDate==day};touch(tab("Start"))}
-            else {
-                // The hero and lower timetable CTA share the label. Prove the
-                // upper action follows the actual hero heading, then touch it.
-                val heroHeading=shown(heading)
-                val timetableButtons=compose.onAllNodes(text(action) and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button))
-                timetableButtons.assertCountEquals(2)
-                val top=timetableButtons[0]
-                if(!top.isDisplayed())top.performScrollTo()
-                top.assertIsDisplayed().assertIsEnabled()
-                heroHeading.assertIsDisplayed()
-                val heroBounds=heroHeading.fetchSemanticsNode().boundsInWindow
-                val actionBounds=top.fetchSemanticsNode().boundsInWindow
-                assertFalse(heroBounds.isEmpty);assertFalse(actionBounds.isEmpty)
-                assertTrue(heroBounds.bottom<=actionBounds.top)
-                // Off-screen controls can have clipped/empty bounds in Compose.
-                // Only compare actual visible geometry, never an invisible CTA.
-                val lower=timetableButtons[1]
-                if(lower.isDisplayed()){
-                    val lowerBounds=lower.fetchSemanticsNode().boundsInWindow
-                    assertFalse(lowerBounds.isEmpty);assertTrue(actionBounds.bottom<=lowerBounds.top)
-                }
-                top.performTouchInput{click()}
-                compose.waitUntil(25_000){nav.value.page is WorkspacePage.Timetable}
-                androidx.test.espresso.Espresso.pressBack()
-                compose.waitUntil(25_000){nav.value.page==WorkspacePage.Tabs&&nav.value.tab==SchoolTab.Home}
+            // No class-day fallback can fabricate a per-occurrence attendance action.
+            val occurrenceAttendance=obj("/attendance/lesson-day?date=$day")
+            val ids=if(occurrenceAttendance.getBoolean("active"))occurrenceAttendance.getJSONArray("lessons").rows().filter{it.getBoolean("teaching")&&it.getString("state")!="cancelled"}.map{it.getString("slotId")}.toSet()else emptySet()
+            for(slot in slots){
+                val id=slot.getString("id")
+                if(id in ids)shown(hasTestTag("home-teacher-attendance-$id")).assertIsEnabled()
+                else compose.onAllNodesWithTag("home-teacher-attendance-$id").assertCountEquals(0)
             }
-            // The currently running lesson has a second exact, signed academic destination;
-            // it must not select another class or open a generic offering fallback.
-            val active=currentId()
-            val follow=binding.getJSONArray("contexts").rows().single{it.getString("classId")==active}
+            // Exact actual offering/date/slot from the signed timetable, never a generic course fallback.
+            val follow=binding.getJSONArray("contexts").rows().single{it.getString("classId")==current}
             val offeringId=follow.getString("offeringId");val assignmentId=follow.getString("assignmentId")
-            val academicBefore=list("/academics/teaching-log/assignments?offeringId=$offeringId&date=$day")
-            assertEquals(1,academicBefore.count{it.getString("id")==assignmentId})
-            val followAction=text("Unterricht nachbereiten") and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button)
-            shown(followAction).assertIsEnabled();touch(followAction)
-            compose.waitUntil(25_000){(nav.value.page as? WorkspacePage.AcademicWork)?.context?.let{it.offeringId==offeringId&&it.assignmentId==assignmentId&&it.classId==active&&it.date==day}==true}
-            shown(text("Datum der Einträge"))
+            val exactPath="/academics/unterricht/$activeSlot?date=$day"
+            val academicBefore=obj(exactPath)
+            val occurrence=academicBefore.getJSONObject("occurrence")
+            assertEquals(offeringId,occurrence.getString("offeringId"));assertEquals(assignmentId,occurrence.getString("assignmentId"));assertEquals(current,occurrence.getString("classId"))
+            touch(hasTestTag("home-teacher-unterricht-$activeSlot"))
+            compose.waitUntil(25_000){nav.value.page==WorkspacePage.Unterricht(activeSlot,day)}
+            shown(hasTestTag("unterricht-occurrence-$activeSlot"))
             assertEquals(actor,model.session?.actor);screenshot("w02-exact-academic-follow-up")
             androidx.test.espresso.Espresso.pressBack()
             compose.waitUntil(25_000){nav.value.page==WorkspacePage.Tabs&&nav.value.tab==SchoolTab.Home}
-            assertEquals(academicBefore.map{it.toString()},list("/academics/teaching-log/assignments?offeringId=$offeringId&date=$day").map{it.toString()})
-            val correction=fixture.getJSONObject("correctionAcceptance")
-            val taskSummary=obj("/academics/grading/summary")
+            assertEquals(academicBefore.toString(),obj(exactPath).toString())
+            val correction=fixture.getJSONObject("correctionAcceptance");val taskSummary=obj("/academics/grading/summary")
             assertEquals(correction.getInt("correctionsNeeded"),taskSummary.getInt("correctionsNeeded"))
-            val correctionCount=hasTestTag("home-teacher-corrections-needed") and text("1 Abgabe wartet auf Korrektur")
-            shown(correctionCount)
-            val missingCount=java.text.NumberFormat.getIntegerInstance(german).format(taskSummary.getInt("missingTeachingGroups"))
-            if(taskSummary.getInt("missingTeachingGroups")>0)shown(hasTestTag("home-teacher-missing-groups") and text("Heutige Einsätze ohne Unterrichtsprotokoll: $missingCount"))
-            else compose.onAllNodes(hasTestTag("home-teacher-missing-groups")).assertCountEquals(0)
+            shown(hasTestTag("home-teacher-corrections-needed") and text("1 Abgabe wartet auf Korrektur"))
+            val active=taskSummary.optBoolean("lessonOccurrenceTasksActive")
+            val count=if(active&&!taskSummary.isNull("missingTeachingOccurrences"))taskSummary.getInt("missingTeachingOccurrences")else if(!active)taskSummary.getInt("missingTeachingGroups")else null
+            val tag=if(active)"home-teacher-missing-occurrences" else "home-teacher-missing-groups"
+            if(count!=null&&count>0){
+                val number=java.text.NumberFormat.getIntegerInstance(german).format(count)
+                shown(hasTestTag(tag) and text((if(active)"Heute noch nicht dokumentierte Unterrichtsstunden" else "Heutige Einsätze ohne Unterrichtsprotokoll")+": "+number))
+            }else compose.onAllNodesWithTag(tag).assertCountEquals(0)
             screenshot("u11-correction-count")
-            touch(text("Jetzt korrigieren"))
-            compose.waitUntil(25_000){nav.value.page is WorkspacePage.Gradebook}
+            touch(text("Jetzt korrigieren"));compose.waitUntil(25_000){nav.value.page is WorkspacePage.Gradebook}
             shown(hasText("QA U11 received and not received",substring=true))
             androidx.test.espresso.Espresso.pressBack()
             compose.waitUntil(25_000){nav.value.page==WorkspacePage.Tabs&&nav.value.tab==SchoolTab.Home}
-            touch(first);compose.waitUntil(25_000){nav.value.tab==SchoolTab.Attendance&&nav.value.attendanceClass==a&&nav.value.attendanceDate==day}
+            touch(hasTestTag("home-teacher-unterricht-$inactiveSlot"))
+            compose.waitUntil(25_000){nav.value.page==WorkspacePage.Unterricht(inactiveSlot,day)}
+            shown(hasTestTag("unterricht-occurrence-$inactiveSlot"));assertEquals(actor,model.session?.actor);screenshot("w02-other-occurrence")
             val after=obj("/attendance/classes/$a/days/$day");assertEquals(before.getString("state"),after.getString("state"));assertEquals(before.getJSONArray("rows").toString(),after.getJSONArray("rows").toString())
-            touch(tab("Start"));touch(second);compose.waitUntil(25_000){nav.value.page is WorkspacePage.Timetable};assertEquals(actor,model.session?.actor);shown(hasTestTag("teacher-timetable-ready"));compose.onAllNodes(hasTestTag("teacher-timetable-loading")).assertCountEquals(0);screenshot("w02-subject-only")
             signOut();signIn("teacher-other",Persona.Teacher);assertEquals(0,obj("/school/timetable?view=today").getJSONArray("slots").length())
-            shown(text("Für heute sind keine Stunden geplant."));compose.onAllNodes(heading).assertCountEquals(0);screenshot("w02-empty")
+            shown(text("Für heute sind keine Stunden geplant."));compose.onAllNodes(text("Jetzt")).assertCountEquals(0);screenshot("w02-empty")
             val none=obj("/academics/grading/summary")
             assertEquals(0,none.getInt("correctionsNeeded"));assertEquals(0,none.getInt("missingTeachingGroups"))
-            shown(hasTestTag("home-teacher-corrections-needed") and text("0 Abgaben warten auf Korrektur"))
-            compose.onAllNodes(hasTestTag("home-teacher-missing-groups")).assertCountEquals(0)
+            compose.onAllNodesWithTag("home-teacher-corrections-needed").assertCountEquals(0)
+            compose.onAllNodesWithTag("home-teacher-missing-groups").assertCountEquals(0)
+            compose.onAllNodesWithTag("home-teacher-missing-occurrences").assertCountEquals(0)
             compose.onAllNodes(text("Jetzt korrigieren")).assertCountEquals(0)
             signOut();signIn("substitute",Persona.Teacher)
             assertTrue(list("/me/teaching").any{it.getString("classId")==a&&it.getBoolean("substitute")&&it.getString("untilExclusive")==tomorrow})
@@ -222,29 +234,33 @@ class NativeScheduleReportOwnerTest {
             val before=obj("/attendance/classes/$a/days/$day")
             touch(tab("Mehr"));touch(text("Wochenplan"))
             compose.waitUntil(25_000){nav.value.page is WorkspacePage.Timetable}
-            val dayLabel=day.format(DateTimeFormatter.ofPattern("EEEE, d MMMM",german))
-            touch(hasContentDescription(dayLabel,substring=false) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
-            val open=text("Klassenanwesenheit öffnen") and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button)
-            shown(open).assertIsEnabled()
-            compose.onAllNodes(open).assertCountEquals(1)
-            compose.onAllNodesWithText("Unterrichtsstunde",substring=false).assertCountEquals(2)
+            val primary=todays.single{it.getString("classId")==a};val subject=todays.single{it.getString("classId")==b}
+            val primaryOpen=hasTestTag("teacher-timetable-slot-$day-${primary.getString("id")}")
+            val subjectOpen=hasTestTag("teacher-timetable-slot-$day-${subject.getString("id")}")
+            shown(primaryOpen).assertIsEnabled();shown(subjectOpen).assertIsEnabled()
+            compose.onAllNodesWithText("Klassenanwesenheit öffnen",substring=false).assertCountEquals(0)
             screenshot("w24-lesson")
-            touch(open)
-            compose.waitUntil(25_000){nav.value.page==WorkspacePage.Tabs&&nav.value.tab==SchoolTab.Attendance&&nav.value.attendanceClass==a&&nav.value.attendanceDate==day.toString()}
-            compose.waitUntil(25_000){compose.onAllNodes(hasText(binding.getString("className"),substring=true) and hasText(binding.getString("classCode"),substring=true)).fetchSemanticsNodes().isNotEmpty()}
+            for(slot in listOf(primary,subject)){
+                val id=slot.getString("id");touch(hasTestTag("teacher-timetable-slot-$day-$id"))
+                compose.waitUntil(25_000){nav.value.page==WorkspacePage.Unterricht(id,day.toString())}
+                val detail=obj("/academics/unterricht/$id?date=$day").getJSONObject("occurrence")
+                assertEquals(id,detail.getString("slotId"));assertEquals(day.toString(),detail.getString("date"));assertEquals(slot.getString("classId"),detail.getString("classId"))
+                shown(hasTestTag("unterricht-occurrence-$id"))
+                androidx.test.espresso.Espresso.pressBack()
+                compose.waitUntil(25_000){nav.value.page is WorkspacePage.Timetable}
+                shown(hasTestTag("teacher-timetable-slot-$day-$id")).assertIsEnabled();assertEquals(actor,model.session?.actor)
+            }
+            // Legacy class-day authorization was independently verified; opening
+            // Unterricht must not create/modify any class-day attendance record.
             val after=obj("/attendance/classes/$a/days/$day")
             assertEquals(before.getString("state"),after.getString("state"));assertEquals(before.getJSONArray("rows").toString(),after.getJSONArray("rows").toString())
-            touch(tab("Mehr"))
-            compose.waitUntil(25_000){nav.value.page is WorkspacePage.Timetable}
-            assertEquals(day.toString(),nav.value.teacherTimetableDay(nav.value.page as WorkspacePage.Timetable))
-            shown(open).assertIsEnabled();assertEquals(actor,model.session?.actor)
             signOut();signIn("guardian-de",Persona.Guardian)
             val published=obj("/events/$eventId")
             assertEquals(eventId,published.getString("id"));assertEquals("published",published.getString("state"))
             val eventCopy=published.getJSONObject("copy").getJSONObject("de")
             assertEquals(title,eventCopy.getString("title"));assertEquals(binding.getString("body"),eventCopy.getString("body"))
             touch(tab("Kalender"))
-            val eventRow=hasText(title,substring=true) and hasText("Veranstaltung",substring=true) and hasClickAction()
+            val eventRow=hasText(title,substring=true) and hasClickAction()
             shown(eventRow).assertIsEnabled();screenshot("w24-event")
             touch(eventRow)
             // Calendar uses embedded PublicationFeedState detail selection, not
@@ -255,7 +271,8 @@ class NativeScheduleReportOwnerTest {
             shown(hasText(de.madrasty.app.ui.isolate(binding.getString("body")),substring=false))
             assertEquals(WorkspacePage.Tabs,nav.value.page);assertEquals(SchoolTab.Calendar,nav.value.tab)
             compose.onAllNodes(eventRow).assertCountEquals(0)
-            compose.onAllNodes(open).assertCountEquals(0)
+            compose.onAllNodes(primaryOpen).assertCountEquals(0)
+            compose.onAllNodes(subjectOpen).assertCountEquals(0)
             screenshot("w24-event-detail")
             signOut();signIn("guardian-other",Persona.Guardian);denied("/events/$eventId")
         }finally{cleanup()}
@@ -279,26 +296,22 @@ class NativeScheduleReportOwnerTest {
             fun examSources(report:JSONObject)=report.getJSONArray("sources").rows().filter{it.optString("resourceId")==examId&&it.getString("kind")=="exam"}
             assertTrue(examSources(report(id("ahmed"))).isEmpty())
             val pupils=list("/academics/reports/students?$query&limit=30")
-            fun pupilRow(id:String):SemanticsMatcher{val pupil=pupils.single{it.getString("id")==id};return hasText(pupil.getString("displayName"),substring=true) and hasText(pupil.getString("studentNumber"),substring=true) and hasClickAction()}
-            val zeroRow=pupilRow(id("ahmed"));val missingRow=pupilRow(id("omar"))
-            touch(tab("Mehr"));touch(text("Lernbericht"))
-            compose.waitUntil(25_000){nav.value.page is WorkspacePage.Report}
-            val dateFormat=DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(german)
-            shown(hasText("Ab Datum",substring=false) and hasText(LocalDate.parse(from).format(dateFormat),substring=true) and hasClickAction())
-            shown(hasText("Bis Datum",substring=false) and hasText(LocalDate.parse(today).format(dateFormat),substring=true) and hasClickAction())
-            touch(zeroRow);shown(text("Im gewählten Zeitraum liegen keine veröffentlichten oder bestätigten Einträge vor."));compose.onAllNodesWithText(title,substring=true).assertCountEquals(0)
+            assertTrue(pupils.any{it.getString("id")==id("ahmed")});assertTrue(pupils.any{it.getString("id")==id("omar")})
+            touch(tab("Mehr"));shown(text("Hausaufgaben"));compose.onAllNodesWithText("Lernbericht",substring=false).assertCountEquals(0)
+            compose.runOnIdle{nav.value.open(WorkspacePage.Report(id("ahmed")))}
+            compose.waitUntil(25_000){nav.value.page==WorkspacePage.Tabs&&nav.value.tab==SchoolTab.More}
+            shown(text("Hausaufgaben"));compose.onAllNodesWithText(title,substring=true).assertCountEquals(0);screenshot("w26-teacher-report-retired")
             obj("$path/results/publish",JSONObject().put("revision",binding.getInt("revision")).put("reviewedRows",JSONArray().put(JSONObject().put("studentId",id("ahmed")).put("revision",binding.getInt("markRevision")))))
             val source=examSources(report(id("ahmed"))).single();assertEquals(0.0,source.getDouble("numerator"),0.0001);assertEquals(25.0,source.getDouble("maximum"),0.0001);assertTrue(source.getBoolean("included"));assertEquals("published",source.getString("visibility"))
             assertTrue(examSources(report(id("omar"))).isEmpty())
-            touch(text("Bericht aktualisieren"));shown(hasText(title,substring=true));shown(hasText(de.madrasty.app.ui.isolate("0 / 25"),substring=false));screenshot("w26-published-zero")
-            touch(missingRow);shown(text("Im gewählten Zeitraum liegen keine veröffentlichten oder bestätigten Einträge vor."));compose.waitUntil(25_000){compose.onAllNodesWithText(title,substring=true).fetchSemanticsNodes().isEmpty()}
             assertEquals(actor,model.session?.actor)
             signOut();signIn("guardian-de",Persona.Guardian)
             val currentYear=list("/academics/reports/students/${id("ahmed")}/years").single{it.getBoolean("current")}
             val family=obj("/academics/reports/students/${id("ahmed")}?yearId=${currentYear.getString("id")}")
             assertEquals(binding.getString("yearId"),currentYear.getString("id"));assertEquals(0.0,examSources(family).single().getDouble("numerator"),0.0001)
-            touch(tab("Kinder"));touch(text("Lernbericht"));shown(text("Quellen des Berichts"));touch(text("Quellen des Berichts"));shown(hasText(title,substring=true));screenshot("w26-family-zero")
+            touch(tab("Kinder"));shown(text("Prüfungen"));compose.onAllNodesWithText("Lernbericht",substring=false).assertCountEquals(0);screenshot("w26-family-report-retired")
             signOut();signIn("guardian-other",Persona.Guardian);denied("/academics/reports/students/${id("ahmed")}?$query")
+            signOut();signIn("admin",Persona.Admin);compose.runOnIdle{nav.value.open(WorkspacePage.Report())};shown(text("Klassenübersicht"));screenshot("w26-admin-oversight-retained")
         }finally{cleanup()}
     }
     @Test fun w26ActualReportManualRangeFailureRetry(){
@@ -314,49 +327,87 @@ class NativeScheduleReportOwnerTest {
             val defaults=binding.getString("from");val manual=binding.getString("manualFrom")
             assertNotEquals(defaults,manual);assertTrue(manual<=today)
             val title=binding.getString("title")
-            val dateFormat=DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(german)
-            fun display(day:String)=LocalDate.parse(day).format(dateFormat)
-            fun dateField(label:String,day:String)=shown(text(label) and hasText(display(day),substring=true) and hasClickAction())
-            fun selectStart(){
-                touch(text("Ab Datum"))
-                val inPicker=hasAnyAncestor(isDialog())
-                val textMode=inPicker and hasClickAction() and hasContentDescription("In den Texteingabemodus wechseln",substring=false)
-                shown(textMode).assertIsEnabled().performClick()
-                val entry=shown(inPicker and hasSetTextAction() and isEnabled())
-                val digits=LocalDate.parse(manual).format(DateTimeFormatter.ofPattern("ddMMyyyy",Locale.ROOT))
-                entry.performTextReplacement(digits)
-                val choose=inPicker and text("Auswählen") and hasClickAction()
-                compose.waitUntil(10_000){compose.onAllNodes(choose and isEnabled()).fetchSemanticsNodes().size==1}
-                shown(choose).assertIsEnabled().performClick()
-                compose.waitUntil(10_000){compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty()}
-                dateField("Ab Datum",manual)
-            }
-            touch(tab("Mehr"));touch(text("Lernbericht"))
-            compose.waitUntil(25_000){nav.value.page is WorkspacePage.Report}
-            dateField("Ab Datum",defaults);dateField("Bis Datum",today)
-            selectStart();touch(text("Zeitraum anzeigen"))
-            dateField("Ab Datum",manual);dateField("Bis Datum",today)
-            val pupil=list("/academics/reports/students?from=$manual&to=$today&limit=30").single{it.getString("id")==id("ahmed")}
-            val row=hasText(pupil.getString("displayName"),substring=true) and hasText(pupil.getString("studentNumber"),substring=true) and hasClickAction()
-            shown(row).assertIsEnabled();screenshot("w26-manual-selected")
-            // No direct detail read here: the actual UI must issue the one exact
-            // armed failure, and only its explicit retry may reach the provider.
-            assertTrue(armed.createNewFile());touch(row)
-            val failed=text("Daten konnten nicht geladen werden")
-            val empty=text("Im gewählten Zeitraum liegen keine veröffentlichten oder bestätigten Einträge vor.")
-            shown(failed);compose.onAllNodes(empty).assertCountEquals(0)
+            touch(tab("Mehr"));shown(text("Hausaufgaben"));compose.onAllNodesWithText("Lernbericht",substring=false).assertCountEquals(0)
+            compose.runOnIdle{nav.value.open(WorkspacePage.Report(id("ahmed")))}
+            compose.waitUntil(25_000){nav.value.page==WorkspacePage.Tabs&&nav.value.tab==SchoolTab.More}
+            screenshot("w26-manual-retired")
+            // Formal UI is retired. Preserve the signed existing API recovery
+            // witness at the exact same manual range, without pretending that
+            // the former report UI still displays the retry or a result.
+            val exactPath="/academics/reports/students/${id("ahmed")}?from=$manual&to=$today"
+            assertTrue(armed.createNewFile())
+            try{obj(exactPath);fail("Expected the isolated exact range 503") }catch(error:HttpFailure){assertEquals(503,error.status)}
+            assertTrue(retried.createNewFile())
+            val returned=obj(exactPath)
+            assertEquals(manual,returned.getString("from"));assertEquals(today,returned.getString("to"))
+            val source=returned.getJSONArray("sources").rows().single{it.optString("resourceId")==binding.getString("examId")&&it.getString("kind")=="exam"}
+            assertEquals(0.0,source.getDouble("numerator"),0.0001);assertEquals(25.0,source.getDouble("maximum"),0.0001);assertTrue(source.getBoolean("included"))
+            assertEquals(actor,model.session?.actor);assertEquals(WorkspacePage.Tabs,nav.value.page)
             compose.onAllNodesWithText(title,substring=true).assertCountEquals(0)
-            dateField("Ab Datum",manual);dateField("Bis Datum",today)
-            shown(failed);screenshot("w26-manual-failed")
-            assertTrue(retried.createNewFile());touch(text("Bericht aktualisieren"))
-            shown(hasText(title,substring=true))
-            shown(hasText(de.madrasty.app.ui.isolate("0 / 25"),substring=false))
-            compose.onAllNodes(failed).assertCountEquals(0)
-            compose.onAllNodes(empty).assertCountEquals(0)
-            dateField("Ab Datum",manual);dateField("Bis Datum",today)
-            assertEquals(actor,model.session?.actor);assertTrue(nav.value.page is WorkspacePage.Report)
-            shown(hasText(de.madrasty.app.ui.isolate("0 / 25"),substring=false));screenshot("w26-manual-retry")
         }finally{armed.delete();retried.delete();cleanup()}
+    }
+
+    /** Isolated lesson-cutover fixture, not a legacy daily sheet. The two
+     * occurrences use the same class and day, but never share a roster. */
+    @Test fun nativeActualLessonAttendanceAllRoles(){
+        init()
+        try{
+            val binding=fixture.getJSONObject("lessonAttendanceAcceptance")
+            val day=binding.getString("day");val child=binding.getString("child")
+            val first=binding.getString("firstSlot");val second=binding.getString("secondSlot")
+            fun schoolDay()=obj("/attendance/lesson-day?date="+day)
+            fun slotRecord(slot:String)=schoolDay().getJSONArray("lessons").rows().single{it.getString("slotId")==slot}
+            fun sheet(slot:String)=obj("/attendance/lessons/"+slot+"/days/"+day)
+            signIn("guardian-de",Persona.Guardian)
+            val options=obj("/children/"+child+"/attendance/lesson-excuses?date="+day)
+            assertTrue(options.getBoolean("active"))
+            val eligible=options.getJSONArray("lessons").rows()
+            assertTrue(eligible.any{it.getJSONObject("lesson").getString("slotId")==first&&it.getBoolean("eligible")})
+            val firstLesson=eligible.single{it.getJSONObject("lesson").getString("slotId")==first}.getJSONObject("lesson")
+            compose.runOnIdle{nav.value.open(WorkspacePage.Excuse(child,day))}
+            touch(text("Einzelne Stunde"))
+            val label=de.madrasty.app.attendance.lessonLabel(firstLesson,true)+" · "+de.madrasty.app.attendance.lessonDetails(firstLesson)
+            touch(hasText(label,substring=true))
+            shown(hasSetTextAction() and hasText("Grund",substring=true)).performTextReplacement("QA isolierter Grund")
+            touch(text("Entschuldigung senden"));touch(text("Bestätigen"))
+            shown(text("Entschuldigung gesendet."))
+            val receipt=obj("/children/"+child+"/attendance/lesson-excuses?date="+day).getJSONArray("receipts").rows().single{it.getString("reason")=="QA isolierter Grund"}
+            assertEquals(listOf(first),receipt.getJSONArray("targets").rows().map{it.getJSONObject("lesson").getString("slotId")})
+            screenshot("lesson-guardian-excuse-first")
+            signOut();signIn("teacher",Persona.Teacher)
+            assertEquals("unstarted",slotRecord(second).getString("state"))
+            compose.runOnIdle{nav.value.switchRoot(SchoolTab.Attendance);nav.value.attendanceSlot=first;nav.value.attendanceClass=null;nav.value.attendanceDate=day}
+            // A guardian excuse can legitimately materialize this exact sheet already.
+            if(slotRecord(first).getString("state")=="unstarted")touch(text("Anwesenheit öffnen"))
+            shown(text("Entschuldigung geschützt"))
+            val opened=sheet(first)
+            val childRow=opened.getJSONArray("rows").rows().single{it.getString("studentId")==child}
+            assertEquals("absent_excused",childRow.getString("status"));assertTrue(childRow.getBoolean("locked"))
+            if(opened.getJSONArray("rows").rows().any{it.isNull("status")&&!it.getBoolean("locked")})
+                touch(text("Nicht erfasste als anwesend markieren"))
+            touch(text("Anwesenheit bestätigen") and isEnabled());touch(text("Bestätigen") and isEnabled())
+            shown(text("Bestätigt"))
+            assertEquals("approved",sheet(first).getJSONObject("lesson").getString("state"))
+            assertEquals("unstarted",slotRecord(second).getString("state"))
+            screenshot("lesson-teacher-approved-first")
+            signOut();signIn("admin",Persona.Admin)
+            assertTrue(slotRecord(second).isNull("counts"));assertFalse(slotRecord(second).getBoolean("canMark"))
+            assertEquals("approved",slotRecord(first).getString("state"))
+            compose.runOnIdle{nav.value.open(WorkspacePage.AttendanceReview(date=day))}
+            shown(hasText("Bestätigte / geplante Stunden: 1 / 2",substring=true))
+            compose.onAllNodes(text("Bestätigte Anwesenheit") and hasClickAction()).assertCountEquals(1)
+            compose.onAllNodes(text("Anwesenheit bestätigen") and hasClickAction()).assertCountEquals(0)
+            screenshot("lesson-admin-approved-count")
+            signOut();signIn("guardian-de",Persona.Guardian)
+            val history=obj("/children/"+child+"/attendance/lessons?from="+day+"&to="+day+"&limit=30")
+            val entries=history.getJSONArray("entries").rows()
+            assertTrue(entries.any{it.getJSONObject("lesson").getString("slotId")==first&&it.getString("publication")=="approved"&&it.getString("status")=="absent_excused"})
+            assertFalse(entries.any{it.getJSONObject("lesson").getString("slotId")==second&&it.getString("publication")=="approved"})
+            compose.runOnIdle{nav.value.open(WorkspacePage.AttendanceHistory(child=child))}
+            shown(text("Anwesenheit je Unterrichtsstunde"))
+            shown(text("Entschuldigt") and !hasClickAction())
+            screenshot("lesson-guardian-confirmed-first")
+        }finally{cleanup()}
     }
 
 }

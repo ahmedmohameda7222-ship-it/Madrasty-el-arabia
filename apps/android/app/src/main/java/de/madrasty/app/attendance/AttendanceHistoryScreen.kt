@@ -144,7 +144,7 @@ private suspend fun readSupervisorClasses(model:IdentityViewModel,path:String,da
 }
 
 @Composable
-fun SupervisorAttendanceScreen(model:IdentityViewModel,initialClass:String?=null,initialDate:String?=null,close:()->Unit) {
+fun SupervisorAttendanceScreen(model:IdentityViewModel,initialClass:String?=null,initialDate:String?=null,close:()->Unit,legacyMode:Boolean=false) {
     val actor=model.session?.actor
     val staff=actor?.persona==Persona.Admin||actor?.persona==Persona.Teacher
     var invalid by remember(actor,initialDate){mutableStateOf(initialDate!=null&&!timetableDate(initialDate))}
@@ -201,6 +201,7 @@ fun SupervisorAttendanceScreen(model:IdentityViewModel,initialClass:String?=null
         Column(Modifier.widthIn(max=760.dp).fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(scroll).padding(spacing),
             verticalArrangement=Arrangement.spacedBy(8.dp)){
             PolishDetailHeader(R.string.attendance_review,::back)
+            if(legacyMode)Text(if(language=="de")"Frühere tägliche Anwesenheit" else "سجل الحضور اليومي السابق",style=MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.attendance_approved_only),Modifier.focusRequester(overview).focusable().semantics{heading()},
                 style=MaterialTheme.typography.titleMedium)
             if(staff){
@@ -261,9 +262,10 @@ internal fun AttendanceHistoryScreen(
     onMissingInitialChild: (() -> Unit)? = null,
     registerStaffExit: (StaffHistoryExternalExit?) -> Unit = {},
     retainedStaffBrowse: StaffHistoryBrowse? = null,
+    legacyReadOnly:Boolean=false,
 ) {
     if(initialChild==null){
-        StaffAttendanceHistoryScreen(model,classId,initialRow,initialDate,classTitle,close,registerStaffExit,retainedStaffBrowse)
+        StaffAttendanceHistoryScreen(model,classId,initialRow,initialDate,classTitle,close,registerStaffExit,retainedStaffBrowse,legacyReadOnly)
         return
     }
     val actor=model.session?.actor ?: return
@@ -342,7 +344,7 @@ internal class StaffHistoryBrowse(initialDate:String?=null){
 
 @Composable
 private fun StaffAttendanceHistoryScreen(model:IdentityViewModel,classId:String?,initialRow:String?,initialDate:String?,
-    classTitle:String?,close:()->Unit,registerExit:(StaffHistoryExternalExit?)->Unit,retainedStaffBrowse:StaffHistoryBrowse?){
+    classTitle:String?,close:()->Unit,registerExit:(StaffHistoryExternalExit?)->Unit,retainedStaffBrowse:StaffHistoryBrowse?,legacyReadOnly:Boolean=false){
     val actor=model.session?.actor
     val role=actor?.persona
     val browse=retainedStaffBrowse?:remember(actor,classId,initialDate){StaffHistoryBrowse(initialDate)}
@@ -378,12 +380,13 @@ private fun StaffAttendanceHistoryScreen(model:IdentityViewModel,classId:String?
             if(id==null){
                 classTitle?.let{Text(isolate(it),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)}
                 if(role!=Persona.Teacher)Text(stringResource(R.string.attendance_approved_only))
-                if(role==Persona.Admin&&classId!=null&&browse.filters.from==browse.filters.to&&timetableDate(browse.filters.from))
+                if(legacyReadOnly)Text(if(LocalConfiguration.current.locales[0].language=="de")"Frühere Tagesaufzeichnungen · Nur lesen" else "سجلات الأيام السابقة · للقراءة فقط")
+                if(!legacyReadOnly&&role==Persona.Admin&&classId!=null&&browse.filters.from==browse.filters.to&&timetableDate(browse.filters.from))
                     ScopedAttendanceFollowUp(model,classId,browse.filters.from)
                 StaffAttendanceHistoryList(model,classId,browse,scroll,historyHeading,
                     openRow=if(role==Persona.Teacher)({value->browse.returnId=value;browse.offset=scroll.value;browse.ready=false;selected=value})else null)
             }else key(actor,id){
-                AttendanceRecordHistory(model,id,classId,task,{task=it},{pending=it},{editorBack=it},registerExit,backFocus)
+                AttendanceRecordHistory(model,id,classId,task,{task=it},{pending=it},{editorBack=it},registerExit,backFocus,legacyReadOnly)
             }
         }
     }
@@ -928,7 +931,7 @@ private data class StaffHistoryExitRequest(val proceed:()->Unit,val cancel:(()->
 @Composable
 private fun AttendanceRecordHistory(model:IdentityViewModel,id:String,classId:String?,mode:HistoryEdit?,
     setMode:(HistoryEdit?)->Unit,reportPending:(Boolean)->Unit,registerBack:((()->Unit)?)->Unit,
-    registerExit:(StaffHistoryExternalExit?)->Unit,backFocus:FocusRequester){
+    registerExit:(StaffHistoryExternalExit?)->Unit,backFocus:FocusRequester,legacyReadOnly:Boolean=false){
     val actor=model.session?.actor
     val role=actor?.persona
     val path="/attendance/rows/${Uri.encode(id)}"
@@ -1013,8 +1016,8 @@ private fun AttendanceRecordHistory(model:IdentityViewModel,id:String,classId:St
         val row=value.getJSONObject("row")
         val cancelled=value.getBoolean("calendarCancelled")
         val edit=mode
-        val canCorrect=value.optBoolean("canCorrect")
-        val canCancel=value.optBoolean("canCancel")
+        val canCorrect=!legacyReadOnly&&value.optBoolean("canCorrect")
+        val canCancel=!legacyReadOnly&&value.optBoolean("canCancel")
         val canEdit=edit!=null&&(if(edit==HistoryEdit.Correction)canCorrect else canCancel)
         val options=historyStatuses.filterKeys{it!="cancelled"&&it!=row.optString("status")&&(!cancelled||it!="absent_unexcused")}
         fun historyReviewSnapshot():ReviewedHistoryEdit?{

@@ -9,6 +9,7 @@ import {
   type CurriculumLesson,type CurriculumOffering,type HomeworkEntry,type Locale,
 } from "@madrasty/contracts";
 import {SelectScopedAttachment,ScopedAttachmentDownload,stageSelectedDocument,type SelectedDocument} from "@/features/documents/ScopedAttachment";
+import { Gradebook } from "./Gradebook";
 import { HomeworkConversation } from "@/features/comms/StartConversation";
 import { useSchoolCommand } from "@/api/commands";
 import { dictionary } from "@/i18n";
@@ -25,7 +26,7 @@ import { AsyncSurface } from "@/ui/AsyncSurface";
 import { TimetableRead,timetableError,useTimetableRead } from "@/features/school/timetable/shared";
 import { AcademicPageItems,AcademicReadError,AcademicScopeValue,guardianAcademicDate,offeringText,useAcademicPage,
   loadAcademicGuardianChildren,useAcademicDraftExit,type AcademicDraftExitGate } from "./shared";
-import {guardianHomeworkGroups,guardianHomeworkSections} from "./homework-priority";
+import {guardianHomeworkRows,guardianHomeworkEmpty,type GuardianHomeworkView} from "./homework-priority";
 import {homeworkDateSuggestion} from "./homework-date-suggestion";
 import {homeworkDueStatus} from "./homework-date-status";
 
@@ -67,15 +68,20 @@ function homeworkScopePath(child?:string,offering?:string):`/${string}`|null{
 function homeworkScopedRows(input:HomeworkEntry[],offering?:string,guardian=false){
   const result=new Map<string,HomeworkEntry>();
   for(const item of input){
-    if(offering&&item.offeringId!==offering||guardian&&(item.canEdit||item.canGrade||item.rosterCount!==null))return undefined;
+    if(offering&&item.offeringId!==offering||guardian&&(item.canEdit||item.canGrade||item.rosterCount!==null||!!item.workspaceCounts))return undefined;
     const previous=result.get(item.id);
-    if(previous&&previous.revision!==item.revision)return undefined;
+    if(previous&&(previous.revision!==item.revision||guardian&&(previous.score!==item.score||previous.submission?.state!==item.submission?.state||previous.submission?.revision!==item.submission?.revision)))return undefined;
     if(!previous)result.set(item.id,item);
   }
   return [...result.values()];
 }
 
 export function Homework({locale}:{locale:Locale}){
+  const {persona}=useAccountScope(),route=useSearchParams(),mode=route.get("mode");
+  if(persona==="teacher"&&(mode==="corrections"||mode==="roster"))return <Gradebook locale={locale} initial={z.uuid().safeParse(route.get("work")).data} homeworkWorkspace correctionsOnly={mode==="corrections"} rosterFromAssignment={mode==="roster"}/>;
+  return <HomeworkWorkspace locale={locale}/>;
+}
+function HomeworkWorkspace({locale}:{locale:Locale}){
   const {persona}=useAccountScope(),text=copy[locale],guardian=persona==="guardian";
   const route=useSearchParams(),selection=useGuardianSelection(),gate=useRef<AcademicDraftExitGate|null>(null);
   const rawChild=route.get("child"),explicitChild=z.uuid().safeParse(rawChild).data;
@@ -99,11 +105,12 @@ export function Homework({locale}:{locale:Locale}){
     if(!childrenReady||active?.id===id||!linked.value?.data?.some(item=>item.id===id))return;
     const here=window.location.pathname+window.location.search+window.location.hash;
     const next=guardianSelectionLocation(here,id);
-    if(next&&next!==here)window.history.replaceState(null,"",next);
+    if(next&&next!==here){const url=new URL(next,window.location.origin);url.searchParams.delete("homeworkView");window.history.replaceState(null,"",url);}
   }
   const offline=guardian&&!linked.value?.data&&!!linked.value?.error&&typeof navigator!=="undefined"&&!navigator.onLine&&!denied(linked.value.error);
   return <>
     <h1>{text.title}</h1>
+    {!guardian&&persona==="teacher"&&!directWork&&<Link className="plain-button" href={`/${locale}/school/more/homework?mode=corrections`}>{locale==="ar"?"التصحيح":"Korrigieren"}</Link>}
     {guardian?<>
       {offline?<AsyncSurface locale={locale} state={{kind:"offline",retry:linked.retry}}/>:
         <TimetableRead locale={locale} result={linked} shape="roster" showRefresh>{(items)=>items.length?
@@ -120,6 +127,7 @@ function StaffHomework({locale,revision,initial,gate}:{locale:Locale;revision:nu
   const text=copy[locale],route=useSearchParams();
   const requestedOffering=z.uuid().safeParse(route.get("offering")).data??"";
   const requestedCreate=route.get("create")==="1"&&!!requestedOffering&&!initial;
+  const requestedLesson=requestedCreate?z.uuid().safeParse(route.get("lesson")).data:undefined;
   const [selected,setSelected]=useState(requestedOffering);
   const prior=useRef<CurriculumOffering|undefined>(undefined);
   const available=useTimetableRead("/academics/offerings",offerings,revision);
@@ -151,7 +159,7 @@ function StaffHomework({locale,revision,initial,gate}:{locale:Locale;revision:nu
             {!active&&<option value="">{dictionary(locale).choose}</option>}
             {scoped.map(item=><option key={item.id} value={item.id}>{label(item)}</option>)}
           </NativeScopeSelect>
-          {active&&<AcademicScopeValue>{label(active)}</AcademicScopeValue>}
+          <AcademicScopeValue>{active?label(active):dictionary(locale).choose}</AcademicScopeValue>
         </label>:staffScopeReady&&!selected?<AsyncSurface locale={locale} state={{kind:"empty",message:locale==="ar"
           ?"لم تُعيَّن لك مادة لتسجيل الواجبات أو تقييمها بعد. تواصل مع إدارة المدرسة."
           :"Ihnen ist noch kein Fach zur Hausaufgabenerfassung oder Benotung zugewiesen. Wenden Sie sich an die Schulverwaltung."}}/>:null}
@@ -159,23 +167,29 @@ function StaffHomework({locale,revision,initial,gate}:{locale:Locale;revision:nu
     {staffScopeReady&&((!!selected&&!active)||(requestedCreate&&!active?.canPlan))&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
     {(retained||!selected&&initial)&&<WorkList key={retained?.id??"detail"} locale={locale} offering={retained?.id} canPlan={retained?.canPlan}
       initial={selected?undefined:initial} revision={revision} scopeReady={staffScopeReady&&(!retained||active?.id===retained.id)} gate={gate}
-      requestedCreate={requestedCreate&&retained?.id===requestedOffering} offeringLabel={retained?label(retained):undefined}/>}
+      requestedCreate={requestedCreate&&retained?.id===requestedOffering} requestedLesson={requestedLesson} offeringLabel={retained?label(retained):undefined}/>}
   </>;
 }
 
-function WorkList({locale,revision,initial,child,offering,canPlan,scopeReady,gate,requestedCreate=false,offeringLabel}:{
+function WorkList({locale,revision,initial,child,offering,canPlan,scopeReady,gate,requestedCreate=false,offeringLabel,requestedLesson}:{
   locale:Locale;revision:number;initial?:string;child?:string;offering?:string;canPlan?:boolean;scopeReady:boolean;gate:RefObject<AcademicDraftExitGate|null>;
-  requestedCreate?:boolean;offeringLabel?:string;
+  requestedCreate?:boolean;offeringLabel?:string;requestedLesson?:string;
 }){
   const text=copy[locale],teacher=useAccountScope().persona==="teacher";
-  const [id,setId]=useState(initial),[homeworkCreateScope,setHomeworkCreateScope]=useState<string>();
+  const [id,setId]=useState(initial),[homeworkCreateScope,setHomeworkCreateScope]=useState<string>(),[createLesson,setCreateLesson]=useState<string>();
   const lastDirect=useRef(initial);
   useEffect(()=>{
     if(lastDirect.current===initial)return;
     const previous=lastDirect.current;lastDirect.current=initial;
     setId(value=>initial??(value===previous?undefined:value));
   },[initial]);
-  const [collapsed,setCollapsed]=useState<string[]>([]);
+  const browseRoute=useSearchParams();
+  const guardianView:GuardianHomeworkView=browseRoute.get("homeworkView")==="completed"?"completed":"open";
+  function chooseGuardianView(view:GuardianHomeworkView){
+    if(!child||view===guardianView)return;
+    const url=new URL(window.location.href);if(view==="completed")url.searchParams.set("homeworkView",view);else url.searchParams.delete("homeworkView");
+    window.history.replaceState(null,"",url);
+  }
   const [subjectFilter,setSubjectFilter]=useState("");
   const [changes,setChanges]=useState(0),[notice,setNotice]=useState("");
   const homeworkBrowseAnchor=useRef<HomeworkAnchor|null>(null),overviewHeading=useRef<HTMLHeadingElement>(null);
@@ -190,13 +204,16 @@ function WorkList({locale,revision,initial,child,offering,canPlan,scopeReady,gat
   const workScopeReady=scopeReady&&!!scoped&&!!workScopePath;
   const workCurrent=workScopeReady&&page.visible?.refresh===workRevision&&!page.visible.error&&page.notice===undefined&&!page.busy;
   const homeworkCreateReady=teacher&&!!offering&&!!canPlan&&workCurrent;
+  const guardianRows=child?guardianHomeworkRows(scoped??[],guardianView,subjectFilter):[];
+  const guardianEmpty=guardianHomeworkEmpty(guardianRows,workCurrent,page.visible?.cursor);
+  const guardianEmptyMessage=(locale==="ar"?(guardianView==="open"?"لا توجد واجبات مفتوحة":"لا توجد واجبات مكتملة"):(guardianView==="open"?"Keine offenen Hausaufgaben":"Keine abgeschlossenen Hausaufgaben"))+(subjectFilter?(locale==="ar"?" في هذه المادة":" in diesem Fach"):"");
+  const guardianIncompleteMessage=page.visible?.cursor?(locale==="ar"?"حمّل المزيد للتحقق من جميع الواجبات.":"Weitere Aufgaben laden, um die Liste vollständig zu prüfen."):(locale==="ar"?"تعذر التحقق من جميع الواجبات حاليًا.":"Die Liste ist derzeit nicht vollständig bestätigt.");
   const schoolDay=useTimetableRead(child&&scopeReady?`/school/timetable?view=today&childId=${encodeURIComponent(child)}`:null,timetableTodaySchema,workRevision);
   const knownSchoolDay=scopeReady&&!schoolDay.pending&&!schoolDay.value?.error&&schoolDay.value?.readRevision===workRevision?schoolDay.value?.data?.date??null:null;
   function dueContext(item:HomeworkEntry){
     const status=homeworkDueStatus(item,knownSchoolDay);
     if(status==="passed")return locale==="ar"?"موعد التسليم مضى":"Abgabetermin vorbei";
     if(status==="today")return locale==="ar"?"موعد التسليم اليوم":"Heute fällig";
-    if(status==="upcoming")return locale==="ar"?"موعد تسليم قادم":"Bevorstehender Abgabetermin";
     return undefined;
   }
 
@@ -204,10 +221,10 @@ function WorkList({locale,revision,initial,child,offering,canPlan,scopeReady,gat
   useEffect(()=>{
     if(requestedCreate&&homeworkCreateReady&&!initialCreateConsumed.current&&!id&&offering){
       initialCreateConsumed.current=true;
-      const target=new URL(window.location.href);target.searchParams.delete("create");window.history.replaceState(null,"",target);
-      setHomeworkCreateScope(offering);setNotice("");
+      const target=new URL(window.location.href);target.searchParams.delete("create");target.searchParams.delete("lesson");window.history.replaceState(null,"",target);
+      setCreateLesson(requestedLesson);setHomeworkCreateScope(offering);setNotice("");
     }
-  },[requestedCreate,homeworkCreateReady,id,offering]);
+  },[requestedCreate,requestedLesson,homeworkCreateReady,id,offering]);
   const expectedOffering=selectedFrom.current?.id===id?selectedFrom.current?.offering:undefined;
   const loadWork=useCallback(async(path:`/${string}`,read:(path:`/${string}`)=>ReturnType<typeof requestApi<HomeworkEntry>>)=>{
     const {data}=await read(path);
@@ -263,51 +280,46 @@ function WorkList({locale,revision,initial,child,offering,canPlan,scopeReady,gat
       <AsyncRegion shape="detail"><TimetableRead locale={locale} result={detail} showRefresh>{value=><HomeworkDetails key={value.id} locale={locale} value={value} child={child}
         saved={saved} current={detailCurrent} gate={gate} refresh={()=>setChanges(n=>n+1)}/>}</TimetableRead></AsyncRegion>}
     </>:<>
-      <h2 ref={overviewHeading} tabIndex={-1} className={child?"homework-overview-focus":undefined}>{locale==="ar"?"الواجبات المسجلة":"Aufgabenübersicht"}</h2>
+      <h2 ref={overviewHeading} tabIndex={-1} className={child?"homework-overview-focus":undefined}>{child?(guardianView==="open"?(locale==="ar"?"الواجبات المفتوحة":"Offene Hausaufgaben"):(locale==="ar"?"الواجبات المكتملة":"Abgeschlossene Hausaufgaben")):(locale==="ar"?"الواجبات المسجلة":"Aufgabenübersicht")}</h2>
+      {child&&<div className="guardian-homework-tabs" role="group" aria-label={locale==="ar"?"عرض الواجبات":"Hausaufgabenansicht"}>
+        <NativeButton variant={guardianView==="open"?"primary":"secondary"} aria-pressed={guardianView==="open"} onClick={()=>chooseGuardianView("open")}>{locale==="ar"?"مفتوحة":"Offen"}</NativeButton>
+        <NativeButton variant={guardianView==="completed"?"primary":"secondary"} aria-pressed={guardianView==="completed"} onClick={()=>chooseGuardianView("completed")}>{locale==="ar"?"مكتملة":"Abgeschlossen"}</NativeButton>
+      </div>}
       {offering&&canPlan&&teacher&&!homeworkCreateScope&&<NativeButton id="homework-create" variant="primary" className="teacher-academic-create"
         disabled={!homeworkCreateReady} onClick={event=>{
           if(!homeworkCreateReady)return;
-          capture(event.currentTarget,event.detail===0);setHomeworkCreateScope(offering);setNotice("");
-        }}>{text.newWork}</NativeButton>}
+          capture(event.currentTarget,event.detail===0);setCreateLesson(undefined);setHomeworkCreateScope(offering);setNotice("");
+        }}><span aria-hidden="true">+ </span>{text.newWork}</NativeButton>}
       {homeworkCreateScope&&<HomeworkForm key={homeworkCreateScope} locale={locale} offering={homeworkCreateScope}
-        current={homeworkCreateReady&&offering===homeworkCreateScope} gate={gate} reload={()=>setChanges(n=>n+1)} offeringLabel={offeringLabel}
+        current={homeworkCreateReady&&offering===homeworkCreateScope} gate={gate} reload={()=>setChanges(n=>n+1)} offeringLabel={offeringLabel} requestedLesson={createLesson}
         saved={saved} cancel={()=>setHomeworkCreateScope(undefined)}/>}
       {!homeworkCreateScope&&workScopePath&&<>
         {page.refreshing&&raw&&<p role="status">{dictionary(locale).loading}</p>}
         {scoped&&!workCurrent&&<p role="status">{dictionary(locale).readOnly}</p>}
         {page.notice!==undefined&&page.visible?.confirmedAt&&<ConfirmedAt locale={locale} value={page.visible.confirmedAt}/>}
+        {child&&page.notice!==undefined&&!!scoped?.length&&<NativeButton onClick={page.retry}>{dictionary(locale).retry}</NativeButton>}
         {raw&&!scoped?<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>:
           listingOffline?<AsyncSurface locale={locale} state={{kind:"offline",retry:page.retry}}/>:
           scoped?.length===0&&!workCurrent?page.notice!==undefined?<AcademicReadError locale={locale} error={page.notice} retry={page.retry}/>:null:
           <AcademicPageItems locale={locale} page={page} moreDisabled={!workCurrent} emptyMessage={child
-            ?(locale==="ar"?"لا توجد واجبات مسجلة لهذا الطفل حاليًا.":"Für dieses Kind sind derzeit keine Hausaufgaben eingetragen.")
+            ?(guardianEmpty==="empty"?guardianEmptyMessage:guardianIncompleteMessage)
             :(locale==="ar"?"لم يتم تسجيل واجبات لهذا الفصل حتى الآن.":"Für diese Klasse sind noch keine Hausaufgaben eingetragen.")}>{()=>child?
-            <div className="auth-form">
-              {page.visible?.cursor&&<p>{locale==="ar"?"لا تزال هناك واجبات أخرى.":"Weitere Aufgaben sind verfügbar."}</p>}
-              {!!scoped?.length&&<label className="homework-subject-filter">{locale==="ar"?"المادة":"Fach"}<select aria-label={locale==="ar"?"المادة":"Fach"} value={subjectFilter} onChange={event=>setSubjectFilter(event.target.value)}><option value="">{locale==="ar"?"كل المواد":"Alle Fächer"}</option>{guardianHomeworkGroups(scoped??[]).map(([id,rows])=><option key={id} value={id}>{locale==="ar"?rows[0]!.subjectNameAr:rows[0]!.subjectNameDe}</option>)}</select></label>}
-              {guardianHomeworkSections(guardianHomeworkGroups((scoped??[]).filter(row=>!subjectFilter||row.subjectId===subjectFilter)),knownSchoolDay).map(section=><section className="auth-form" data-homework-phase={section.kind} key={section.kind}>
-              <h3>{({today:locale==="ar"?"المطلوب اليوم":"Heute fällig",past:locale==="ar"?"مواعيد مضت":"Vergangene Abgabetermine",upcoming:locale==="ar"?"الواجبات القادمة":"Kommende Aufgaben",unassessed:locale==="ar"?"الواجبات المفتوحة":"Offene Aufgaben",received:locale==="ar"?"تم التسليم، بانتظار التصحيح":"Abgegeben · Bewertung ausstehend",assessed:locale==="ar"?"سجل الواجبات المقيّمة":"Bewertete Hausaufgaben · Verlauf"})[section.kind]}</h3>
-              {section.groups.map(([subjectId,rows])=>{
-              const subject=rows[0]!,groupKey=section.kind+":"+subjectId;
-              return <details className="homework-subject-group" key={groupKey} open={!collapsed.includes(groupKey)} onToggle={event=>{
-                const open=event.currentTarget.open;
-                setCollapsed(old=>open?old.filter(key=>key!==groupKey):old.includes(groupKey)?old:[...old,groupKey]);
-              }}>
-                <summary><bdi>{locale==="ar"?subject.subjectNameAr:subject.subjectNameDe}</bdi> · <bdi>{new Intl.NumberFormat(locale).format(rows.length)}</bdi></summary>
-                <ul className="group-list">{rows.map(item=><li key={item.id}>
-                  <button className="group-row" id={`homework-row-${item.id}`} type="button" aria-disabled={!workCurrent||undefined}
-                    onClick={event=>openWork(item,event.currentTarget,event.detail===0)}>
-                    <bdi>{item.title}</bdi><small>{text.due} · <bdi>{guardianAcademicDate(locale,item.dueOn)}</bdi>{dueContext(item)&&<> · {dueContext(item)}</>} · {submissionLabel(locale,item.submission?.state)}</small>
-                    <span className="reference-homework-score">{item.score!==null?<bdi>{new Intl.NumberFormat(locale).format(item.score)} / {new Intl.NumberFormat(locale).format(20)}</bdi>:
-                      <small>{locale==="ar"?"غير مقيم":"Unbewertet"}</small>}</span>
-                  </button>
-                </li>)}</ul>
-              </details>;
-            })}</section>)}</div>:<ul className="group-list">{scoped?.map(item=><li key={item.id}>
+            <div className="auth-form" data-guardian-homework-view={guardianView}>
+              {!!scoped?.length&&<label className="homework-subject-filter">{locale==="ar"?"المادة":"Fach"}<select aria-label={locale==="ar"?"المادة":"Fach"} value={subjectFilter} onChange={event=>setSubjectFilter(event.target.value)}><option value="">{locale==="ar"?"كل المواد":"Alle Fächer"}</option>{[...new Map((scoped??[]).map(row=>[row.subjectId,row])).values()].map(row=><option key={row.subjectId} value={row.subjectId}>{locale==="ar"?row.subjectNameAr:row.subjectNameDe}</option>)}</select></label>}
+              {guardianEmpty==="empty"?<p role="status">{guardianEmptyMessage}</p>:guardianEmpty==="incomplete"?<p role="status">{guardianIncompleteMessage}</p>:<ul className="group-list guardian-homework-rows">{guardianRows.map(item=><li key={item.id}>
+                <button className="group-row" id={`homework-row-${item.id}`} type="button" aria-disabled={!workCurrent||undefined} onClick={event=>openWork(item,event.currentTarget,event.detail===0)}>
+                  <span><bdi>{item.title}</bdi><small><bdi>{locale==="ar"?item.subjectNameAr:item.subjectNameDe}</bdi> · <bdi>{guardianAcademicDate(locale,item.dueOn)}</bdi>{dueContext(item)&&<> · {dueContext(item)}</>}</small>
+                    <small>{guardianView==="completed"&&item.score!==null?(locale==="ar"?"تم التقييم":"Bewertet"):submissionLabel(locale,item.submission?.state)}</small></span>
+                  {item.score!==null&&<bdi className="reference-homework-score">{new Intl.NumberFormat(locale).format(item.score)} / {new Intl.NumberFormat(locale).format(20)}</bdi>}
+                  <span aria-hidden="true" className="guardian-homework-chevron">›</span>
+                </button>
+              </li>)}</ul>}
+            </div>:<ul className="group-list">{scoped?.map(item=><li key={item.id}>
               <button className="group-row" id={`homework-row-${item.id}`} type="button" aria-disabled={!workCurrent||undefined}
                 onClick={event=>openWork(item,event.currentTarget,event.detail===0)}>
                 <bdi>{item.title}</bdi><bdi>{locale==="ar"?item.subjectNameAr:item.subjectNameDe}</bdi>
                 <small>{text.due} · <bdi>{guardianAcademicDate(locale,item.dueOn)}</bdi></small>
+                {item.workspaceCounts&&<small data-homework-workspace-counts>{locale==="ar"?"تم التسليم":"Abgegeben"}: <bdi>{new Intl.NumberFormat(locale).format(item.workspaceCounts.submitted)}</bdi> · {locale==="ar"?"تم التقييم":"Bewertet"}: <bdi>{new Intl.NumberFormat(locale).format(item.workspaceCounts.graded)}</bdi></small>}
               </button>
             </li>)}</ul>}</AcademicPageItems>}
       </>}
@@ -384,7 +396,7 @@ function HomeworkDetails({locale,value,child,saved,refresh,current,gate}:{
       {value.feedback&&<><h3>{text.feedback}</h3><p dir="auto" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{value.feedback}</p></>}
       {(actionable.conversation||current&&contactPending)&&<HomeworkConversation key={`${child}:${value.id}`} locale={locale} homework={value.id} onPending={conversationPending}/>}
     </NativeSurface>:value.rosterCount!==null&&<p>{text.roster} · <bdi>{number.format(value.rosterCount)}</bdi></p>}
-    {actionable.grade&&<Link className="plain-button" href={`/${locale}/school/more/grading?work=${value.id}`}>{locale==="ar"?"كشف التصحيح":"Bewertungsliste"}</Link>}
+    {actionable.grade&&<Link className="plain-button" href={`/${locale}/school/more/homework?mode=roster&work=${value.id}`}>{locale==="ar"?"كشف التصحيح":"Bewertungsliste"}</Link>}
     {teacher&&value.canEdit&&!editBaseline&&<NativeButton id={editOpener} disabled={!actionable.edit}
       onClick={()=>{if(actionable.edit)setEditBaseline(value);}}>{text.edit}</NativeButton>}
     {teacher&&editBaseline&&<HomeworkForm locale={locale} offering={editBaseline.offeringId} item={editBaseline}
@@ -408,9 +420,9 @@ function homeworkReceiptMatches(entry:HomeworkEntry,intent:HomeworkFields,offeri
   return entry.id===original.id&&entry.revision===original.revision+(homeworkFieldsMatch(original,intent)&&intent.documentId===undefined?0:1);
 }
 
-function HomeworkForm({locale,offering,item,saved,cancel,current,gate,reload,offeringLabel}:{
+function HomeworkForm({locale,offering,item,saved,cancel,current,gate,reload,offeringLabel,requestedLesson}:{
   locale:Locale;offering:string;item?:HomeworkEntry;saved:(id:string,changed?:boolean)=>void;cancel:()=>void;
-  current:boolean;gate:RefObject<AcademicDraftExitGate|null>;reload:()=>void;offeringLabel?:string;
+  current:boolean;gate:RefObject<AcademicDraftExitGate|null>;reload:()=>void;offeringLabel?:string;requestedLesson?:string;
 }){
   const text=copy[locale],{persona,accountId,sessionId}=useAccountScope(),command=useSchoolCommand(persona);
   const [baseline]=useState(item);
@@ -427,7 +439,11 @@ function HomeworkForm({locale,offering,item,saved,cancel,current,gate,reload,off
   const links=useAcademicPage(`/academics/lessons?offeringId=${encodeURIComponent(offering)}&limit=30`,lessonOptions,0,true,true);
   const rows=links.visible?.items;
   const validLinks=!!rows&&rows.every(row=>row.offeringId===offering);
-  const options=validLinks?[...new Map(rows.map(row=>[row.id,row])).values()]:[];
+  const directLesson=useTimetableRead(!baseline&&requestedLesson&&current?`/academics/lessons/${encodeURIComponent(requestedLesson)}`:null,curriculumLesson);
+  const exactLesson=!directLesson.pending&&!directLesson.value?.error&&directLesson.value?.data?.id===requestedLesson&&directLesson.value?.data?.offeringId===offering?directLesson.value.data:undefined;
+  const lessonEdited=useRef(false);
+  const options=[...new Map([...(validLinks?rows:[]),...(exactLesson?[exactLesson]:[])].map(row=>[row.id,row])).values()];
+  useEffect(()=>{if(!baseline&&exactLesson&&!lessonEdited.current){setDraft(old=>({...old,lessonId:exactLesson.id}));setInitial(old=>({...old,lessonId:exactLesson.id}));}},[baseline,exactLesson?.id]);
   const linksCurrent=validLinks&&!links.busy&&!links.visible?.error&&links.notice===undefined;
   const schoolDay=useTimetableRead(!baseline&&current?"/school/timetable?view=today":null,timetableTodaySchema);
   const knownDay=!schoolDay.pending&&!schoolDay.value?.error?schoolDay.value?.data?.date??null:null;
@@ -441,7 +457,7 @@ function HomeworkForm({locale,offering,item,saved,cancel,current,gate,reload,off
     setDraft(old=>({...old,issuedOn:old.issuedOn||issuedOn,dueOn:old.dueOn||dueOn||""}));
     setInitial(old=>({...old,issuedOn:old.issuedOn||issuedOn,dueOn:old.dueOn||dueOn||""}));
   },[baseline,current,suggested.issuedOn,suggested.dueOn]);
-  const linkAllowed=!draft.lessonId||draft.lessonId===baseline?.lessonId||linksCurrent&&options.some(option=>option.id===draft.lessonId);
+  const linkAllowed=(!requestedLesson||lessonEdited.current||!!exactLesson&&draft.lessonId===exactLesson.id||!!directLesson.value&&!directLesson.pending&&!exactLesson)&&(!draft.lessonId||draft.lessonId===baseline?.lessonId||exactLesson?.id===draft.lessonId||linksCurrent&&options.some(option=>option.id===draft.lessonId));
   useLayoutEffect(()=>{titleFocus.current?.focus({preventScroll:true});},[]);
   function validation(label:string,name?:string){
     setNotice(label);setFieldError(name);
@@ -481,18 +497,20 @@ function HomeworkForm({locale,offering,item,saved,cancel,current,gate,reload,off
       onChange={event=>setDraft({...draft,title:event.target.value})}/></label>
     <label>{text.instructions}<textarea {...attrs("instructions")} aria-label={text.instructions} required value={draft.instructions} maxLength={12000} rows={5} dir="auto"
       onChange={event=>setDraft({...draft,instructions:event.target.value})}/></label>
-    <label>{text.issue}<input {...attrs("issuedOn")} type="date" required value={draft.issuedOn} onChange={event=>{dateEdited.current=true;setDraft({...draft,issuedOn:event.target.value});}}/></label>
+    <details data-homework-issue-disclosure open={baseline!==undefined||!draft.issuedOn||undefined}><summary>{locale==="ar"?"موعد النشر":"Ausgabe planen"} {draft.issuedOn&&<bdi>· {guardianAcademicDate(locale,draft.issuedOn)}</bdi>}</summary>
+      <label>{text.issue}<input {...attrs("issuedOn")} type="date" required value={draft.issuedOn} onChange={event=>{dateEdited.current=true;setDraft({...draft,issuedOn:event.target.value});}}/></label></details>
     <label>{text.due}<input {...attrs("dueOn")} type="date" required min={draft.issuedOn||undefined} value={draft.dueOn}
       onChange={event=>{dateEdited.current=true;setDraft({...draft,dueOn:event.target.value});}}/></label>
     {z.iso.date().safeParse(draft.issuedOn).success&&<p data-homework-family-preview><strong>{locale==="ar"?"الظهور للأسرة":"Sichtbarkeit für die Familie"}</strong> · <bdi>{guardianAcademicDate(locale,draft.issuedOn)}</bdi><br/>{locale==="ar"?"بعد الحفظ الناجح يظهر الواجب للأسر المخوّلة على الفور إذا حان تاريخ التكليف، وإلا من منتصف الليل (٠٠:٠٠) بتوقيت المدرسة في تاريخ التكليف، أو عند انضمام الطالب لاحقًا. لا يضمن هذا إرسال إشعار في وقت محدد.":"Nach erfolgreichem Speichern sehen berechtigte Familien die Aufgabe sofort, wenn das Ausgabedatum erreicht ist, sonst ab 00:00 Uhr Schulzeit am Ausgabedatum, bei späterem Eintritt ab Eintritt. Ein Benachrichtigungszeitpunkt wird damit nicht zugesichert."}</p>}
     {!baseline&&suggested.issuedOn&&<small>{locale==="ar"?"يمكن تعديل التاريخين المقترحين.":"Die vorgeschlagenen Daten können geändert werden."}</small>}
     <label>{text.reference}<NativeScopeSelect {...attrs("lessonId")} value={draft.lessonId} onChange={event=>{
-      const id=event.target.value;if(!id||linksCurrent&&options.some(option=>option.id===id))setDraft({...draft,lessonId:id});
+      const id=event.target.value;if(!id||exactLesson?.id===id||linksCurrent&&options.some(option=>option.id===id)){lessonEdited.current=true;setDraft({...draft,lessonId:id});}
     }}>
       <option value="">{text.noLesson}</option>
       {draft.lessonId&&!options.some(value=>value.id===draft.lessonId)&&<option value={draft.lessonId}>{text.reference}</option>}
-      {options.map(value=><option key={value.id} value={value.id} disabled={!linksCurrent}>{lessonLabel(value,locale)}</option>)}
+      {options.map(value=><option key={value.id} value={value.id} disabled={!linksCurrent&&exactLesson?.id!==value.id}>{lessonLabel(value,locale)}</option>)}
     </NativeScopeSelect></label>
+    {requestedLesson&&directLesson.value&&!directLesson.pending&&!exactLesson&&<p role="status">{locale==="ar"?"تعذر تأكيد الدرس المرتبط؛ اختره إن كان متاحًا.":"Die zugeordnete Stunde konnte nicht bestätigt werden. Wählen Sie sie bei Bedarf aus."}</p>}
     {links.visible?.error!==undefined&&<AcademicReadError locale={locale} error={links.visible.error} retry={links.retry}/>}
     {links.visible?.cursor&&<NativeButton onClick={()=>void links.more()} disabled={!linksCurrent||busy}>{text.more}</NativeButton>}
     <SelectScopedAttachment locale={locale} selected={selectedDocument} existing={removeDocument?null:baseline?.document} disabled={busy||!current} onSelect={setSelectedDocument} onRemove={()=>setRemoveDocument(!!baseline?.document)}/>

@@ -44,14 +44,14 @@ export async function w27HomeworkOrder(school:FixtureSchool,calendar:Awaited<Ret
     created.push({id:work.id,...spec});
     await fixtureApi(school,`/academics/homework/${work.id}?childId=${ids.other}`,{...stranger,status:404});
   }
-  for(const [work,state] of [[created[0],"received"],[created[3],"not_received"]] as const){
+  for(const [work,state] of [[created[0],"received"],[created[2],"received"],[created[3],"not_received"]] as const){
     const receipt=(await fixtureApi(school,`/academics/homework/${work.id}/submission/${ids.ahmed}`,{
       ...teacher,method:"PATCH",key:randomUUID(),body:{state,revision:0},status:200})).payload.data;
     assert.equal(receipt.state,state);assert.equal(receipt.revision,1);assert.equal(receipt.studentId,ids.ahmed);
   }
   const read=async(child:string)=>homeworkEntry.array().parse((await fixtureApi(school,`/academics/homework?limit=25&childId=${child}`,family)).payload.data);
   const signed=await read(ids.ahmed),sibling=await read(ids.omar);
-  assert.equal(signed.find(r=>r.id===created[0].id)?.submission?.state,"received");assert.equal(signed.find(r=>r.id===created[3].id)?.submission?.state,"not_received");assert.ok(sibling.every(r=>r.submission?.state==="unknown"));
+  assert.equal(signed.find(r=>r.id===created[0].id)?.submission?.state,"received");assert.equal(signed.find(r=>r.id===created[2].id)?.submission?.state,"received");assert.equal(signed.find(r=>r.id===created[1].id)?.submission?.state,"unknown");assert.equal(signed.find(r=>r.id===created[3].id)?.submission?.state,"not_received");assert.ok(sibling.every(r=>r.submission?.state==="unknown"));
   assert.equal(signed.length,4);assert.equal(sibling.length,4);assert.equal(new Set(signed.map(r=>r.subjectId)).size,2);
   for(const work of created){const row=signed.find(r=>r.id===work.id);assert.ok(row);assert.equal(row.dueOn,work.dueOn);assert.equal(row.title,work.title);assert.equal(row.score,work.score);assert.equal(sibling.find(r=>r.id===work.id)?.score,null)}
   await fixtureApi(school,`/academics/homework?limit=25&childId=${ids.ahmed}`,{...stranger,status:404});

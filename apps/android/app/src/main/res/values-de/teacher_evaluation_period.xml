@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="teacher_evaluation_show_period">Zeitraum anzeigen</string>
+    <string name="teacher_evaluation_pupils">Schülerinnen und Schüler</string>
+    <string name="teacher_evaluation_open">Noch offen</string>
+    <string name="teacher_evaluation_confirm_publish">Veröffentlichung bestätigen</string>
+    <string name="teacher_evaluation_strengths_optional">Stärken (optional)</string>
+    <string name="teacher_evaluation_improvements_optional">Entwicklungsmöglichkeiten (optional)</string>
+    <string name="teacher_evaluation_continue">Weiter bearbeiten</string>
+    <string name="teacher_evaluation_published">Beurteilung veröffentlicht.</string>
+    <string name="teacher_evaluation_corrected">Korrektur veröffentlicht.</string>
+</resources>

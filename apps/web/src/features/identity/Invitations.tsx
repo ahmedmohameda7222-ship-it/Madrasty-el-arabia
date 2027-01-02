@@ -1,4 +1,5 @@
 "use client";
+import {PasswordChecklist} from "@/features/identity/PasswordChecklist";
 
 import {NativeActionGroup,NativeButton,NativeChoiceRow} from "@/ui/NativeControls";
 import {useRouter} from "next/navigation";
@@ -21,8 +22,8 @@ import {PasswordField} from "./PasswordField";
 
 const names = {
   ar: {
-    title: "الدعوات", invited: "دعوة إلى مدرستي العربية", continue: "متابعة الدعوة",
-    newPassword: "كلمة سر جديدة", repeat: "تأكيد كلمة السر", activate: "تفعيل الحساب",
+    title: "الدعوات", invited: "دعوة إلى مدرستي العربية",
+    newPassword: "كلمة سر جديدة", newAccount:"إنشاء كلمة سر جديدة", confirmed:"تم تأكيد بريدك الإلكتروني وتعيين كلمة السر بنجاح.", repeat: "تأكيد كلمة السر", activate: "تفعيل الحساب",
     current: "عندي حساب بالفعل", email: "البريد الإلكتروني", password: "كلمة السر", verify: "تأكيد الدعوة",
     expired: "الدعوة غير متاحة. تواصل مع المدرسة لطلب رابط جديد.", success: "تم تفعيل الدعوة. سجّل الدخول للمتابعة.",
     signIn: "تسجيل الدخول", mismatch: "كلمتا السر غير متطابقتين.",
@@ -34,8 +35,8 @@ const names = {
     done: "تمت جدولة الدعوة.", batchQueued: "دعوات جديدة", alreadyPending: "دعوات صالحة موجودة بالفعل",
   },
   de: {
-    title: "Einladungen", invited: "Einladung zu Madrasty El Arabia", continue: "Einladung öffnen",
-    newPassword: "Neues Passwort", repeat: "Passwort bestätigen", activate: "Konto aktivieren",
+    title: "Einladungen", invited: "Einladung zu Madrasty El Arabia",
+    newPassword: "Neues Passwort", newAccount:"Neues Passwort festlegen", confirmed:"Deine E-Mail-Adresse wurde bestätigt und dein Passwort erfolgreich festgelegt.", repeat: "Passwort bestätigen", activate: "Konto aktivieren",
     current: "Ich habe bereits ein Konto", email: "E-Mail-Adresse", password: "Passwort", verify: "Einladung bestätigen",
     expired: "Die Einladung ist nicht verfügbar. Bitten Sie die Schule um einen neuen Link.",
     success: "Die Einladung wurde aktiviert. Melden Sie sich an.",
@@ -75,7 +76,8 @@ export function InvitationLanding({ locale }: { locale: Locale }) {
       // Remove the credential fragment before rendering or starting any claim.
       // replaceState does not dispatch hashchange.
       if(fragment)window.history.replaceState(window.history.state,"",window.location.pathname);
-      const secret=token.success?{token:token.data,proof:proof.success?proof.data:undefined}:undefined;
+      const exact=params.getAll("token").length===1&&params.getAll("proof").length<=1&&(!params.has("proof")||proof.success)&&[...params.keys()].every(key=>key==="token"||key==="proof");
+      const secret=exact&&token.success?{token:token.data,proof:proof.success?proof.data:undefined}:undefined;
       const previous=selected.current;
       // Reopening the same invitation while it is active must retain its attempt.
       if(secret&&previous&&secret.token===previous.token)return;
@@ -97,7 +99,7 @@ export function InvitationLanding({ locale }: { locale: Locale }) {
   return <section className="auth-card">
     <h1>{text.invited}</h1>
     {!realm?<div className="auth-form"><p role="status">{dictionary(locale).loading}</p></div>:
-      realm.completed?<div className="auth-form"><p role="status">{realm.completed.existing?text.success:dictionary(locale)["password.created"]}</p><Link className="primary-button" href={`/${locale}/account/sign-in`}>{dictionary(locale)["password.continue"]}</Link></div>:
+      realm.completed?<div className="auth-form"><p role="status" style={{color:"var(--success)"}}>{realm.completed.existing?text.success:text.confirmed}</p><Link className="primary-button" href={`/${locale}/account/sign-in`}>{dictionary(locale)["password.continue"]}</Link></div>:
       !realm.secret?<div className="auth-form"><p role="alert">{text.expired}</p>{signin}</div>:
       <InvitationClaim key={realm.generation} locale={locale} secret={realm.secret}
         isCurrent={()=>isCurrent(realm.generation)} complete={existing=>complete(realm.generation,existing)}/>}
@@ -110,7 +112,6 @@ export function InvitationLanding({ locale }: { locale: Locale }) {
 // response is simply forbidden from changing the newly selected realm.
 function InvitationClaim({locale,secret,isCurrent,complete}:{locale:Locale;secret:InvitationSecret;isCurrent:()=>boolean;complete:(existing:boolean)=>void}){
   const text=names[locale];
-  const [open,setOpen]=useState(false);
   const [existing,setExisting]=useState(!secret.proof);
   const [pending,setPending]=useState(false);
   const [error,setError]=useState("");
@@ -156,17 +157,16 @@ function InvitationClaim({locale,secret,isCurrent,complete}:{locale:Locale;secre
       if(isCurrent())setPending(false);
     }
   }
-  return !open?<div className="auth-form"><NativeButton variant="primary" onClick={()=>{if(isCurrent())setOpen(true);}}>{text.continue}</NativeButton></div>
-      : <div className="auth-form">
+  return <div className="auth-form">
         <form className="auth-form" method="post" onSubmit={submit} aria-busy={pending} key={String(existing)}>
           {existing && <div className="account-preference-field"><label htmlFor="invite-email">{text.email}</label><input id="invite-email" name="email" type="email" dir="ltr" inputMode="email" autoCapitalize="none" spellCheck={false} required autoComplete="username" disabled={pending} aria-invalid={invalidField==="email"} aria-describedby={error&&(!invalidField||invalidField==="email")?"invite-error":undefined}/>{error&&invalidField==="email"&&<p id="invite-error" role="alert">{error}</p>}</div>}
           <div className="account-preference-field"><label htmlFor="invite-password">{existing ? text.password : text.newPassword}</label><PasswordField locale={locale} id="invite-password" name="password" required disabled={pending}
-            aria-invalid={invalidField === "password"} aria-describedby={[existing?undefined:"invite-password-hint",error&&(!invalidField||invalidField==="password")?"invite-error":undefined].filter(Boolean).join(" ")||undefined} minLength={existing ? 1 : newPasswordMinimum} maxLength={existing ? 1024 : newPasswordMaximum} autoComplete={existing ? "current-password" : "new-password"} />{error && invalidField === "password" && <p id="invite-error" role="alert">{error}</p>}{!existing && <p id="invite-password-hint">{dictionary(locale)["password.requirements"]}</p>}</div>
-          {!existing && <div className="account-preference-field"><label htmlFor="invite-repeat">{text.repeat}</label><PasswordField locale={locale} id="invite-repeat" name="repeat" aria-invalid={invalidField === "repeat"} aria-describedby={invalidField==="repeat"?"invite-error":undefined} required disabled={pending} minLength={newPasswordMinimum} maxLength={newPasswordMaximum} autoComplete="new-password" />{error && invalidField === "repeat" && <p id="invite-error" role="alert">{error}</p>}</div>}
+            aria-invalid={invalidField === "password"} aria-describedby={[existing?undefined:"invite-password-hint",error&&(!invalidField||invalidField==="password")?"invite-error":undefined].filter(Boolean).join(" ")||undefined} minLength={existing ? 1 : newPasswordMinimum} maxLength={existing ? 1024 : newPasswordMaximum} autoComplete={existing ? "current-password" : "new-password"} />{error && invalidField === "password" && <p id="invite-error" role="alert">{error}</p>}{!existing && <PasswordChecklist locale={locale} id="invite-password-hint" passwordName="password" confirmationName="repeat"/>}</div>
+          {!existing && <div className="account-preference-field"><label htmlFor="invite-repeat">{text.repeat}</label><PasswordField locale={locale} id="invite-repeat" name="repeat" aria-invalid={invalidField === "repeat"} aria-describedby={invalidField==="repeat"?"invite-password-hint-match invite-error":"invite-password-hint-match"} required disabled={pending} minLength={newPasswordMinimum} maxLength={newPasswordMaximum} autoComplete="new-password" />{error && invalidField === "repeat" && <p id="invite-error" role="alert">{error}</p>}</div>}
           {error && !invalidField && <p id="invite-error" role="alert">{error}</p>}
           <NativeButton type="submit" variant="primary" busy={pending} busyLabel={dictionary(locale).loading}>{existing ? text.verify : text.activate}</NativeButton>
         </form>
-        {!existing && <button className="plain-button" disabled={pending} onClick={() => { if(!isCurrent()||attempt.current.pending)return;setExisting(true); setError(""); setInvalidField(null); }}>{text.current}</button>}
+        {secret.proof && <button className="plain-button" disabled={pending} onClick={() => { if(!isCurrent()||attempt.current.pending)return;setExisting(value=>!value); setError(""); setInvalidField(null); }}>{existing?text.newAccount:text.current}</button>}
       </div>;
 }
 

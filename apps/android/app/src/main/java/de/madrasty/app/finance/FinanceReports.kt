@@ -45,6 +45,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.madrasty.app.R
@@ -56,6 +58,10 @@ import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.school.records
 import de.madrasty.app.school.scheduleRead
 import de.madrasty.app.ui.PolishGroup
+import de.madrasty.app.ui.PolishRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
+import java.time.YearMonth
 import de.madrasty.app.ui.AsyncState
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.ConfirmedAt
@@ -85,20 +91,21 @@ private data class ReportFilters(
             (dateFrom.isEmpty() || dateThrough.isEmpty() || dateFrom <= dateThrough)
 }
 
-private fun nativePayerPreviewMatches(rows:List<JSONObject>,filters:ReportFilters):Boolean=
-    rows.size<=3&&rows.map{it.optString("id")}.distinct().size==rows.size&&rows.all{item->
-        item.optString("id").isNotBlank()&&item.optString("state") in setOf("unpaid","partial")&&item.optLong("balanceMinor")>0&&
+private fun nativePayerInvoiceMatches(rows:List<JSONObject>,filters:ReportFilters,history:Boolean):Boolean=
+    rows.map{it.optString("id")}.distinct().size==rows.size&&rows.all{item->
+        item.optString("id").isNotBlank()&&(if(history)item.optString("state") in setOf("paid","cancelled") else item.optString("state") in setOf("unpaid","partial")&&item.optLong("balanceMinor")>0)&&
             (filters.student==null||item.optString("studentId")==filters.student)&&
             (filters.period.isBlank()||item.optString("period")==filters.period)
     }
 
 /** Retain confirmed summaries only within the same active actor and exact filter query. */
 @Composable
-private fun financeSummaryRead(model: IdentityViewModel, path: String, version: Int): AsyncState<JSONObject> {
+private fun financeSummaryRead(model: IdentityViewModel, path: String?, version: Int): AsyncState<JSONObject> {
     val actor = model.session?.actor
     var retry by remember(model, actor, path) { mutableIntStateOf(0) }
     var state by remember(model, actor, path) { mutableStateOf<AsyncState<JSONObject>>(AsyncState.InitialLoading()) }
     LaunchedEffect(model, actor, path, version, retry) {
+        if(path==null){state=AsyncState.InitialLoading();return@LaunchedEffect}
         if (actor == null) {
             state = AsyncState.Forbidden()
             return@LaunchedEffect
@@ -129,11 +136,12 @@ private fun financeSummaryRead(model: IdentityViewModel, path: String, version: 
 @Composable
 internal fun FinanceReports(
     model: IdentityViewModel, initialStudent: String?, staff: Boolean,
-    openInvoice: (String) -> Unit, openReceipt: (String) -> Unit, openMatching: () -> Unit, close: () -> Unit, openInvoices: (String?, String?) -> Unit,
+    openInvoice: (String) -> Unit, openReceipt: (String) -> Unit, openStopReviews: () -> Unit, close: () -> Unit, openInvoices: (String?, String?) -> Unit,
     openBilling: (() -> Unit)? = null, initialPeriod:String?=null, switchInvoices:((String?,String?)->Unit)?=null,
     openPreviewInvoice:((String,String?,String?)->Unit)?=null,
     retainedMonth: String? = null, retainMonth: ((String) -> Unit)? = null,
     retainedHistory:Boolean=false,openHistoryDocument:((String,Boolean,String?,String?)->Unit)?=null,
+    openAdminInvoices:((String,String)->Unit)?=null,openPayment:(()->Unit)?=null,openCashbook:((String)->Unit)?=null,
 ) {
     val actor=model.session?.actor
     val expectedReportScope=if(staff)"staff" else "payer"
@@ -147,24 +155,33 @@ internal fun FinanceReports(
     var applied by remember(actor){mutableStateOf(false)}
     val filterTrigger=remember{FocusRequester()}
     fun closeFilters(){showFilters=false;restoreFilters=true}
-    val read = financeSummaryRead(model, "/finance/reports/summary?${filters.query()}", version)
+    var overviewMonth by remember(actor,initialPeriod){mutableStateOf(retainedMonth?:initialPeriod.orEmpty())}
+    var optionsOpen by remember(actor){mutableStateOf(staff&&initialStudent!=null)}
+    var reportOpen by remember(actor){mutableStateOf(optionsOpen)}
+    val overviewRead=financeSummaryRead(model,if(staff)"/finance/overview"+if(validBillingMonth(overviewMonth))"?month=$overviewMonth" else "" else null,version)
+    val overviewSelected=(overviewRead as? AsyncState.WithContent)?.content?.optString("month")?.takeIf{validBillingMonth(it)&&(overviewMonth.isBlank()||overviewMonth==it)}
+    val cohortRead=financeSummaryRead(model,overviewSelected?.let{"/finance/reports/summary?period=$it"},version)
+    val sameCohort=staff&&overviewSelected!=null&&filters==ReportFilters(period=overviewSelected)
+    val distinctRead=financeSummaryRead(model,if(!staff||optionsOpen&&(reportOpen||showFilters)&&!sameCohort)"/finance/reports/summary?${filters.query()}" else null,version)
+    val read = if(sameCohort)cohortRead else distinctRead
     val reportCurrent=read is AsyncState.Ready
     val confirmedData=(read as? AsyncState.WithContent)?.content?.takeIf{it.optString("scope")==expectedReportScope}
     LaunchedEffect(restoreFilters,showFilters){
         if(restoreFilters&&!showFilters){withFrameNanos{};if(runCatching{filterTrigger.requestFocus()}.getOrDefault(false))restoreFilters=false}
     }
     FinancePage(if (staff) R.string.finance_report_title else R.string.parent_finance, close, compact = !staff) {
-        if(!staff){
-            ParentFinanceTabs(true){(switchInvoices?:openInvoices)(filters.student,filters.period.ifBlank{null})}
-            FinanceMonthPicker(filters.period){value->draft=draft.copy(period=value);filters=draft;if(filters.student==initialStudent)retainMonth?.invoke(value);version++}
-            FinanceScopePicker(model,filters.student){student->draft=draft.copy(student=student);filters=draft;version++}
-        }
         if(staff){
+            AdminFinanceMonth(model,overviewMonth,overviewRead,cohortRead,openAdminInvoices,openPayment,openCashbook,onResolved={actual->if(filters.period.isBlank()){filters=filters.copy(period=actual);draft=filters}}){month->overviewMonth=month;retainMonth?.invoke(month);filters=ReportFilters(period=month);draft=filters;version++}
+            SchoolButton(stringResource(R.string.finance_overview_options),onClick={optionsOpen=!optionsOpen})
+        }
+        if(staff&&optionsOpen){
+            SchoolButton(stringResource(R.string.stop_review_title),onClick=openStopReviews)
+            SchoolButton(stringResource(R.string.finance_overview_refresh),onClick={version++})
             SchoolButton(stringResource(R.string.finance_filters),modifier=Modifier.focusRequester(filterTrigger),
-                onClick={draft=filters;showFilters=true})
+                onClick={draft=filters;showFilters=true;reportOpen=true})
             if(applied&&reportCurrent&&confirmedData!=null)Text(stringResource(R.string.finance_report_updated),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
         }
-        if(staff && openBilling!=null){
+        if(staff && optionsOpen && openBilling!=null){
             val billing=academicRead("/finance/automatic-billing",version){model.financeObject(it)}
             AsyncSurface(billing){settings->
                 val issues=settings.optJSONArray("payerIssues")
@@ -179,61 +196,61 @@ internal fun FinanceReports(
                 }
             }
         }
-        AsyncSurface(read,SkeletonShape.Finance) { data ->
+        if(!staff||optionsOpen&&reportOpen)AsyncSurface(read,SkeletonShape.Finance) { data ->
             if(data.optString("scope")!=expectedReportScope){
                 AsyncSurface<JSONObject>(AsyncState.Forbidden(),SkeletonShape.Finance){}
                 return@AsyncSurface
             }
             if (data.getString("scope") == "payer") {
                 FinancePayerSummary(data.financeRows("totals"))
-                Text(stringResource(R.string.finance_recent_open),style=MaterialTheme.typography.titleMedium)
-                val previewPath="/finance/invoices?limit=3&state=open"+(filters.student?.let{"&studentId="+Uri.encode(it)}?:"")+(filters.period.takeIf(::validBillingMonth)?.let{"&period="+Uri.encode(it)}?:"")
-                val preview=scheduleRead(previewPath,version+model.attendanceNetworkRevision,{path->
-                    model.records(path).also{check(nativePayerPreviewMatches(it,filters))}
-                },retainConfirmed=true,retainedScope=actor)
-                AsyncSurface(preview,SkeletonShape.Records){items->
-                    if(items.isEmpty())Text(stringResource(R.string.finance_preview_empty),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
-                    else PolishGroup{items.forEachIndexed{index,item->
+                var showHistory by remember(actor,filters.student,filters.period) { mutableStateOf(retainedHistory) }
+                val language=LocalConfiguration.current.locales[0].language
+            var filtersExpanded by remember(actor){mutableStateOf(false)}
+            TextButton(onClick={filtersExpanded=!filtersExpanded}){Text(if(language=="ar")"تصفية (اختياري)" else "Filter (optional)")}
+            if(filtersExpanded){
+                FinanceMonthPicker(filters.period){value->draft=draft.copy(period=value);filters=draft;if(filters.student==initialStudent)retainMonth?.invoke(value);version++}
+                if(initialStudent==null)FinanceScopePicker(model,filters.student){student->draft=draft.copy(student=student);filters=draft;version++}
+            }
+                androidx.compose.material3.TabRow(selectedTabIndex=if(showHistory)1 else 0){
+                    androidx.compose.material3.Tab(selected=!showHistory,onClick={showHistory=false},text={Text(stringResource(R.string.parent_finance_open))})
+                    androidx.compose.material3.Tab(selected=showHistory,onClick={showHistory=true},text={Text(if(language=="ar")"السجل" else "Verlauf")})
+                }
+                val listPath="/finance/invoices?limit=25&state="+(if(showHistory)"history" else "open")+(filters.student?.let{"&studentId="+Uri.encode(it)}?:"")+(filters.period.takeIf(::validBillingMonth)?.let{"&period="+Uri.encode(it)}?:"")
+                val empty=if(showHistory){if(language=="ar")"لا توجد فواتير مسددة أو ملغاة." else "Keine bezahlten oder stornierten Rechnungen."}else{if(language=="ar")"لا توجد فواتير مستحقة." else "Keine offenen Rechnungen."}
+                val scope=filters
+                academicPages(model,listPath,version+model.attendanceNetworkRevision,emptyMessage=empty,preservePagination=true){items->
+                    if(!nativePayerInvoiceMatches(items,scope,showHistory))AsyncSurface<JSONObject>(AsyncState.Error({version++}),SkeletonShape.Records){}
+                    else if(items.isNotEmpty()){
+                        if(scope.student!=null)Text(isolate(items.first().getString("studentName")),style=MaterialTheme.typography.bodySmall)
+                        PolishGroup{items.forEachIndexed{index,item->
                         if(index>0)HorizontalDivider()
                         key(item.getString("id")){
-                            ParentInvoiceRow(item){
+                            ParentInvoiceRow(item,showStudent=scope.student==null){
                                 val id=item.getString("id")
-                                if(model.session?.actor==actor){
-                                    if(openPreviewInvoice!=null)openPreviewInvoice(id,filters.student,filters.period.ifBlank{null})else openInvoice(id)
+                                if(model.session?.actor==actor&&reportCurrent){
+                                    if(showHistory&&openHistoryDocument!=null)openHistoryDocument(id,false,scope.student,scope.period.ifBlank{null})
+                                    else if(openPreviewInvoice!=null)openPreviewInvoice(id,scope.student,scope.period.ifBlank{null}) else openInvoice(id)
                                 }
                             }
                         }
-                    }}
-                }
-                SchoolButton(stringResource(R.string.finance_my_invoices),onClick={ (switchInvoices?:openInvoices)(filters.student,filters.period.ifBlank{null}) })
-                var showHistory by remember(actor,filters.student,filters.period) { mutableStateOf(retainedHistory) }
-                val historyState=stringResource(if(showHistory)R.string.school_section_expanded else R.string.school_section_collapsed)
-                TextButton(onClick={showHistory=!showHistory},
-                    modifier=Modifier.fillMaxWidth().heightIn(min=56.dp).semantics{stateDescription=historyState}){
-                    Text(stringResource(R.string.finance_invoice_history))
+                    }}}
                 }
                 if(showHistory){
-                    val query=filters.copy(asOf=data.getString("asOf")).query(data.getString("cutoff"))
-                    val historyInvoice:(String)->Unit={id->if(model.session?.actor==actor){
-                        if(openHistoryDocument!=null)openHistoryDocument(id,false,filters.student,filters.period.ifBlank{null})else openInvoice(id)
-                    }}
-                    val historyReceipt:(String)->Unit={id->if(model.session?.actor==actor){
-                        if(openHistoryDocument!=null)openHistoryDocument(id,true,filters.student,filters.period.ifBlank{null})else openReceipt(id)
-                    }}
-                    if(data.getBoolean("canExport"))ExportStatement(model,data.getString("asOf"),query,current=reportCurrent)
-                    academicPages(model,"/finance/reports/statement?limit=25&$query",version,preservePagination=true){rows->
-                        if(rows.isNotEmpty())PolishGroup{
-                            rows.forEachIndexed{index,row->
+                    var movementsOpen by remember(actor,scope.student,scope.period){mutableStateOf(false)}
+                    TextButton(onClick={movementsOpen=!movementsOpen}){Text(if(language=="ar")"حركات كشف الحساب" else "Buchungsvorgänge")}
+                    if(movementsOpen){
+                        val query=scope.copy(asOf=data.getString("asOf")).query(data.getString("cutoff"))
+                        val historyInvoice:(String)->Unit={id->if(model.session?.actor==actor){if(openHistoryDocument!=null)openHistoryDocument(id,false,scope.student,scope.period.ifBlank{null})else openInvoice(id)}}
+                        val historyReceipt:(String)->Unit={id->if(model.session?.actor==actor){if(openHistoryDocument!=null)openHistoryDocument(id,true,scope.student,scope.period.ifBlank{null})else openReceipt(id)}}
+                        academicPages(model,"/finance/reports/statement?limit=25&$query",version,preservePagination=true){rows->
+                            if(rows.isNotEmpty())PolishGroup{rows.forEachIndexed{index,row->
                                 if(index>0)HorizontalDivider(Modifier.padding(horizontal=16.dp))
-                                key(row.getString("kind"),row.getString("id")){
-                                    Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                                        ReportLine(row,historyInvoice,historyReceipt,null)
-                                    }
-                                }
-                            }
+                                key(row.getString("kind"),row.getString("id")){Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){ReportLine(row,historyInvoice,historyReceipt,null)}}
+                            }}
                         }
                     }
                 }
+                if(showHistory&&data.getBoolean("canExport"))ExportStatement(model,data.getString("asOf"),filters.copy(asOf=data.getString("asOf")).query(data.getString("cutoff")),current=reportCurrent)
                 val locale=LocalConfiguration.current.locales[0]
                 val asOf=data.getString("asOf")
                 val visibleDate=runCatching{LocalDate.parse(asOf).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))}.getOrDefault(asOf)
@@ -249,14 +266,14 @@ internal fun FinanceReports(
                     version++
                 }) { Text(stringResource(R.string.finance_report_all_pupils)) }
             }
-            ReportResults(model, data, filters, version, openInvoice, openReceipt, openMatching, current=reportCurrent, showConfirmation=reportCurrent, focus = { selected ->
+            ReportResults(model, data, filters, version, openInvoice, openReceipt, current=reportCurrent, showConfirmation=reportCurrent, focus = { selected ->
                 filters = selected
                 draft = selected
                 version++
             })
         }
     }
-    if(staff&&showFilters){
+    if(staff&&optionsOpen&&showFilters){
         val draftClassRead=if(draft.period!=filters.period)financeSummaryRead(model,"/finance/reports/summary?${ReportFilters(period=draft.period).query()}",0) else null
         val classData=(draftClassRead as? AsyncState.WithContent)?.content?.takeIf{it.optString("scope")=="staff"}?:confirmedData?.takeIf{draftClassRead==null}
         val schoolDate=confirmedData?.string("schoolDate")
@@ -275,6 +292,55 @@ internal fun FinanceReports(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AdminFinanceMonth(model:IdentityViewModel,month:String,read:AsyncState<JSONObject>,cohort:AsyncState<JSONObject>,openInvoices:((String,String)->Unit)?,openPayment:(()->Unit)?,openCashbook:((String)->Unit)?,onResolved:(String)->Unit,select:(String)->Unit){
+    val actor=model.session?.actor?:return
+    val projection=(read as? AsyncState.WithContent)?.content
+    val selected=projection?.optString("month")?.takeIf{validBillingMonth(it)&&(month.isBlank()||month==it)}
+    LaunchedEffect(selected){if(month.isBlank()&&selected!=null)onResolved(selected)}
+    val locale=LocalConfiguration.current.locales[0]
+    val previousLabel=stringResource(R.string.publish_previous_month);val nextLabel=stringResource(R.string.publish_next_month)
+    AsyncSurface(read,SkeletonShape.Finance){data->
+        val actual=selected
+        val maximum=data.optString("schoolMonth")
+        if(actual==null||!validBillingMonth(maximum)){Text(stringResource(R.string.generic_error));return@AsyncSurface}
+        val current=read is AsyncState.Ready&&actor==model.session?.actor
+        val shown=runCatching{YearMonth.parse(actual).format(DateTimeFormatter.ofPattern("MMMM yyyy",locale))}.getOrDefault(actual)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+            TextButton(enabled=current&&actual>"0001-01",modifier=Modifier.semantics{contentDescription=previousLabel},onClick={select(YearMonth.parse(actual).minusMonths(1).toString())}){Text(if(locale.language=="ar")"›" else "‹")}
+            Text(shown,style=MaterialTheme.typography.titleMedium,modifier=Modifier.weight(1f),textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+            TextButton(enabled=current&&actual<maximum,modifier=Modifier.semantics{contentDescription=nextLabel},onClick={select(YearMonth.parse(actual).plusMonths(1).toString())}){Text(if(locale.language=="ar")"‹" else "›")}
+        }
+        Text(stringResource(R.string.finance_cohort_month),style=MaterialTheme.typography.titleMedium)
+        AsyncSurface(cohort,SkeletonShape.Finance){summary->
+            if(summary.optString("scope")!="staff"){AsyncSurface<JSONObject>(AsyncState.Forbidden(),SkeletonShape.Finance){};return@AsyncSurface}
+            val totals=summary.financeRows("totals")
+            val canOpen=current&&cohort is AsyncState.Ready&&openInvoices!=null
+            PolishGroup{
+                listOf(Triple("billedMinor",R.string.finance_report_billed,""),Triple("appliedMinor",R.string.finance_applied_metric,"applied"),Triple("outstandingMinor",R.string.finance_report_outstanding,"open")).forEachIndexed{index,(key,label,status)->
+                    if(index>0)HorizontalDivider()
+                    val amount=if(totals.isEmpty())financeDisplayMoney(0,data.getString("currency")) else totals.joinToString("\n"){financeDisplayMoney(it.getLong(key),it.getString("currency"))}
+                    PolishRow(title=stringResource(label),subtitle=amount,modifier=Modifier.testTag("finance-overview-metric-$key"),enabled=canOpen,onClick={if(canOpen&&actor==model.session?.actor)openInvoices?.invoke(actual,status)})
+                }
+            }
+        }
+        Text(stringResource(R.string.finance_receipt_month),style=MaterialTheme.typography.titleMedium)
+        val receipts=data.financeRows("months").singleOrNull{it.optString("month")==actual}
+        if(receipts==null)Text(stringResource(R.string.generic_error)) else PolishGroup{
+            val cash=receipts.getLong("cash");val bank=receipts.getLong("bank");val unit=data.getString("currency")
+            Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                listOf(R.string.receipt_cash to cash,R.string.receipt_bank to bank,R.string.finance_report_net to Math.addExact(cash,bank)).forEach{(label,value)->
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(stringResource(label),modifier=Modifier.weight(1f));Text(financeDisplayMoney(value,unit),style=MaterialTheme.typography.titleSmall)}
+                }
+                Text(stringResource(R.string.finance_receipt_net_hint),style=MaterialTheme.typography.bodySmall)
+            }
+        }
+        if(openInvoices!=null)SchoolButton(stringResource(R.string.fee_invoices),enabled=current,modifier=Modifier.fillMaxWidth(),onClick={openInvoices(actual,"")})
+        if(openPayment!=null)SchoolButton(stringResource(R.string.receipt_record),variant=SchoolButtonVariant.Primary,enabled=current,modifier=Modifier.fillMaxWidth(),onClick=openPayment)
+        if(openCashbook!=null)SchoolButton(stringResource(R.string.finance_cash_bank),enabled=current,modifier=Modifier.fillMaxWidth(),onClick={openCashbook(actual)})
     }
 }
 
@@ -322,7 +388,7 @@ private fun ReportForm(draft:ReportFilters, edit:(ReportFilters)->Unit,data:JSON
 @Composable
 private fun ReportResults(
     model: IdentityViewModel, data: JSONObject, filters: ReportFilters, version: Int, openInvoice: (String) -> Unit,
-    openReceipt: (String) -> Unit, openMatching: () -> Unit,current:Boolean,showConfirmation:Boolean,focus:(ReportFilters)->Unit,
+    openReceipt: (String) -> Unit,current:Boolean,showConfirmation:Boolean,focus:(ReportFilters)->Unit,
 ) {
     val asOf = data.getString("asOf")
     val cutoff = data.getString("cutoff")
@@ -335,7 +401,7 @@ private fun ReportResults(
     val filtered=filters!=ReportFilters()
     if(totals.isEmpty())Text(stringResource(if(filtered)R.string.finance_report_filtered_empty else R.string.empty),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
     for(total in totals)key(total.getString("currency")){
-        ReportTotals(total,{focus(filters.copy(status="overdue",asOf=asOf))},openMatching,current)
+        ReportTotals(total,{focus(filters.copy(status="overdue",asOf=asOf))},current)
     }
     if (data.getString("scope") == "staff" && filters.student == null && filters.classId == null) {
         Text(stringResource(R.string.finance_report_school_scope))
@@ -360,7 +426,7 @@ private fun ReportResults(
 }
 
 @Composable
-private fun ReportTotals(row:JSONObject,overdue:()->Unit,matching:()->Unit,current:Boolean){
+private fun ReportTotals(row:JSONObject,overdue:()->Unit,current:Boolean){
     HorizontalDivider()
     val currency = row.getString("currency")
     Text(isolate(currency), style = MaterialTheme.typography.titleMedium)
@@ -390,7 +456,7 @@ private fun ReportTotals(row:JSONObject,overdue:()->Unit,matching:()->Unit,curre
     val late = row.getLong("overdueCount")
     if (late > 0) TextButton(onClick = overdue,enabled=current) { Text(stringResource(R.string.finance_report_late_queue, late)) }
     val unmatched = row.optLong("matchingCount", 0)
-    if (unmatched > 0) TextButton(onClick = matching,enabled=current) { Text(stringResource(R.string.finance_report_matching_queue, unmatched)) }
+    if (unmatched > 0) Text(stringResource(R.string.finance_report_matching_queue, unmatched))
 }
 
 @Composable

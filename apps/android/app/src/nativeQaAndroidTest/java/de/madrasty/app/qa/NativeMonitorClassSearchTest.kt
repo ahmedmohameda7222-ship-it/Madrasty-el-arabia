@@ -69,338 +69,174 @@ class NativeMonitorClassSearchTest {
         }finally{bitmap.recycle()}
     }
 
-    @Test fun nativeW20MonitorLessonScheduleExact(){
-        assertEquals("https://127.0.0.1:4301",BuildConfig.API_ORIGIN)
-        assertEquals("de.madrasty.app.nativeqa",context.packageName)
-        assertEquals("private-file",InstrumentationRegistry.getArguments().getString("fixtureMode"))
-        val fixture=JSONObject(context.filesDir.resolve("native-qa-fixture.json").readText())
-        val email=fixture.getJSONObject("emails").getString("admin")
-        check(email.matches(Regex("qa-[a-f0-9]{32}\\.admin@madrasty\\.invalid")))
+    /** New canonical attendance acceptance; the retired class-first Monitor browse is not tested as a pass. */
+    @Test fun nativeW20CanonicalApprovedLessonAttendance(){
+        val fixture=verifiedFixture()
         val binding=fixture.getJSONObject("monitorLessonSchedule")
-        val year=binding.getString("yearId").also{check(it.matches(Regex("[a-f0-9-]{36}")))}
-        val day=binding.getString("day")
-        val future=binding.getString("future")
-        val rooms=binding.getJSONArray("rooms")
-        val records=(0 until rooms.length()).map(rooms::getJSONObject).associateBy{it.getString("code")}
-        assertEquals(setOf("QA_A","QA_B"),records.keys)
-        val store=ViewModelStore()
-        val nav=SchoolNavigation()
-        lateinit var model:IdentityViewModel
-        instrumentation.runOnMainSync{
-            model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
-        }
-        val locale=java.util.Locale.GERMAN
-        fun date(value:String)=de.madrasty.app.ui.formatSchoolDate(value,locale)
-        fun clean(value:String)=value.replace(Regex("[\\u061c\\u200e\\u200f\\u2066-\\u2069]"),"")
-        fun texts(node:androidx.compose.ui.semantics.SemanticsNode):List<String> =
-            if(SemanticsProperties.Text in node.config)node.config[SemanticsProperties.Text].map{clean(it.text)}else emptyList()
-        fun exactLabel(value:String)=SemanticsMatcher("exact logical confirmed Monitor label"){node->value in texts(node)}
-        fun row(code:String):SemanticsMatcher{
-            val entity=requireNotNull(records[code])
-            return exactLabel(code+" · "+entity.getString("nameDe")) and hasClickAction()
-        }
-        fun completeRow(code:String,day:String,status:String,lesson:String)=row(code) and SemanticsMatcher("same class/date/attendance/timetable row"){node->
-            val content=texts(node)
-            date(day)+" · "+status in content&&lesson in content
-        }
-        fun shown(match:SemanticsMatcher):SemanticsNodeInteraction{
-            compose.waitUntil(30_000){compose.onAllNodes(match).fetchSemanticsNodes().size==1}
-            val node=compose.onNode(match)
-            if(!node.isDisplayed())node.performScrollTo()
-            return node.assertIsDisplayed()
-        }
-        fun click(match:SemanticsMatcher)=shown(match).assertIsEnabled().performTouchInput{click()}
-        fun action(label:String)=hasText(label,substring=false) and hasClickAction()
-        var currentDatedTeachers=emptyMap<String,String>()
-        fun authority(day:String):Map<String,List<Any?>>{
-            val data=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest("/school/oversight?date="+day)).getJSONObject("data")}
-            assertEquals(day,data.getString("date"))
-            val classes=data.getJSONArray("classes")
-            assertEquals(2,classes.length())
-            if(day==binding.getString("day")){
-                val rows=(0 until classes.length()).map(classes::getJSONObject)
-                val first=rows.single{it.getString("classCode")=="QA_A"};val second=rows.single{it.getString("classCode")=="QA_B"}
-                assertTrue(first.isNull("unmarkedCount"))
-                assertEquals(0,second.getInt("unmarkedCount"))
-                currentDatedTeachers=rows.associate{it.getString("classCode") to it.getString("teacherName")}
-                assertTrue(currentDatedTeachers.values.all{it.isNotBlank()})
+        val day=binding.getString("day");val future=binding.getString("future")
+        val first=binding.getString("first");val second=binding.getString("second")
+        val classroom=binding.getString("classId")
+        withAdmin(fixture){model,nav->
+            fun authority(date:String)=read(model,"/attendance/lesson-day?date="+date)
+            val actual=authority(day)
+            assertEquals(day,actual.getString("schoolDate"))
+            assertTrue(actual.getBoolean("active"))
+            val rows=actual.getJSONArray("lessons").rows()
+            assertEquals(setOf(first,second),rows.map{it.getString("slotId")}.toSet())
+            val approved=rows.single{it.getString("slotId")==first}
+            val open=rows.single{it.getString("slotId")==second}
+            assertEquals(classroom,approved.getString("classId"));assertEquals(classroom,open.getString("classId"))
+            assertEquals("approved",approved.getString("state"));assertEquals("open",open.getString("state"))
+            assertTrue(open.isNull("counts"));assertFalse(open.getBoolean("canMark"));assertFalse(open.getBoolean("canApprove"));assertFalse(open.getBoolean("canCorrect"))
+            assertEquals(0,read(model,"/attendance/lessons/$second/days/$day").getJSONArray("rows").length())
+            openAdmin(nav)
+            compose.onNodeWithText("Klassenübersicht",substring=false).assertDoesNotExist()
+            click(action(label(de.madrasty.app.R.string.attendance_review)))
+            compose.waitUntil(25_000){nav.page is WorkspacePage.AttendanceReview}
+            fun checkDay(){
+                shown(text("Bestätigte / geplante Stunden: 1 / 2"))
+                shown(text(de.madrasty.app.attendance.lessonDetails(approved)))
+                shown(text(de.madrasty.app.attendance.lessonDetails(open)))
+                shown(text("Bestätigt"));shown(text("Erfassung läuft"))
+                compose.onAllNodes(action("Bestätigte Anwesenheit")).assertCountEquals(1)
+                noMutationActions()
             }
-            return (0 until classes.length()).map(classes::getJSONObject).associate{record->
-                record.getString("classId") to listOf(record.getString("yearId"),record.getString("attendanceFollowUp"),
-                    record.getString("lessonSchedule"),record.optInt("lessonCount",-1))
-            }
-        }
-        val a=requireNotNull(records["QA_A"]).getString("classId")
-        val b=requireNotNull(records["QA_B"]).getString("classId")
-        val expectedToday=mapOf(
-            a to listOf(year,"awaiting_approval","scheduled",1),
-            b to listOf(year,"approved","none_scheduled",0))
-        val expectedFuture=mapOf(
-            a to listOf(year,"future","none_scheduled",0),
-            b to listOf(year,"future","none_scheduled",0))
-        val scheduled="Unterrichtsstunden laut Stundenplan: 1"
-        val none="Keine Stunde im Stundenplan für diesen Tag; Anwesenheit separat prüfen."
-        val pending="Freigabe ausstehend (1 Liste)"
-        val approved="Bestätigt"
-        val futureStatus="Zukünftiger Termin"
-        fun currentRows(){
-            shown(completeRow("QA_A",day,pending,scheduled)).assertIsEnabled()
-            shown(completeRow("QA_B",day,approved,none)).assertIsEnabled()
-            compose.onNode(completeRow("QA_A",day,pending,none)).assertDoesNotExist()
-            compose.onNode(completeRow("QA_B",day,approved,scheduled)).assertDoesNotExist()
-            val directory=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest("/school/monitor/classes?yearId=$year")).getJSONArray("data")}
-            val assigned=(0 until directory.length()).map(directory::getJSONObject).associate{it.getString("code") to it.getString("teacherName")}
-            for(code in listOf("QA_A","QA_B")){
-                val same=assigned.getValue(code)==currentDatedTeachers.getValue(code)
-                val primary=(if(same)"Lehrkraft: " else "Zugeordnete Lehrkraft: ")+assigned.getValue(code)
-                shown(row(code) and exactLabel(primary))
-                if(same){
-                    compose.onNode(row(code) and hasText("Lehrkraft am Tag:",substring=true)).assertDoesNotExist()
-                    val singleName=SemanticsMatcher("one displayed teacher identity in row"){node->texts(node).count{it.contains(currentDatedTeachers.getValue(code))}==1}
-                    shown(row(code) and singleName)
-                }else shown(row(code) and exactLabel("Lehrkraft am Tag: "+currentDatedTeachers.getValue(code)))
-            }
-            shown(row("QA_B") and exactLabel("Nicht erfasst (bestätigte Liste): 0"))
-            compose.onNode(row("QA_A") and hasText("Nicht erfasst (bestätigte Liste)",substring=true)).assertDoesNotExist()
-            shown(exactLabel("Freigabe ausstehend: 1 · Nicht geöffnete Listen: 0"))
-        }
-        fun futureRows(){
-            shown(completeRow("QA_A",future,futureStatus,none)).assertIsEnabled()
-            shown(completeRow("QA_B",future,futureStatus,none)).assertIsEnabled()
-            // A stale previous date cannot masquerade as an available schedule.
-            compose.onNode(completeRow("QA_A",day,pending,scheduled)).assertDoesNotExist()
-            compose.onNode(completeRow("QA_B",day,approved,none)).assertDoesNotExist()
-            compose.onNode(row("QA_B") and hasText("Nicht erfasst (bestätigte Liste)",substring=true)).assertDoesNotExist()
-            shown(exactLabel("Freigabe ausstehend: 0 · Nicht geöffnete Listen: 0"))
-        }
-        try{
-            compose.setContent {
-                InterfaceLanguageProvider("de",{}) {
-                    SchoolTheme(darkMode=false) {
-                        Box(Modifier.fillMaxSize()){
-                            model.session?.let{session->key(session.actor){SchoolWorkspace(model,session,nav)}}
-                        }
-                    }
-                }
-            }
-            compose.runOnIdle{model.signIn(email,fixture.getString("password"))}
-            compose.waitUntil(45_000){!model.pending&&model.session!=null}
-            assertNull(model.failure)
-            val actor=requireNotNull(model.session).actor
-            assertEquals(Persona.Admin,actor.persona)
-            assertEquals(expectedToday,authority(day))
-            assertEquals(expectedFuture,authority(future))
-            click(action("Admin") and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab))
-            compose.waitUntil(20_000){nav.tab==SchoolTab.More}
-            click(action("Klassenübersicht"))
-            compose.waitUntil(30_000){nav.page==WorkspacePage.AcademicMonitor}
-            shown(exactLabel(date(binding.getString("startsOn"))+" – "+date(binding.getString("endsExclusive"))) and isSelected()).assertIsSelected()
-            currentRows()
-            shown(completeRow("QA_A",day,pending,scheduled));capture("current-open","admin-de-monitor-lesson-schedule-")
-            shown(completeRow("QA_B",day,approved,none));capture("current-approved","admin-de-monitor-lesson-schedule-")
-            // Select the real future civil day using the platform date picker,
-            // not a mocked route or direct mutation of monitor browse state.
-            val pick=action("Anwesenheitstag (YYYY-MM-DD)")
-            click(pick)
-            val dialog=hasAnyAncestor(isDialog())
-            val localized=context.createConfigurationContext(android.content.res.Configuration(context.resources.configuration).apply{setLocale(locale)})
-            fun material(name:String):String{
-                val res=localized.resources.getIdentifier("m3c_date_picker_"+name,"string",context.packageName)
-                assertTrue(res!=0)
-                return localized.getString(res)
-            }
-            fun formatter(skeleton:String)=android.icu.text.DateFormat.getInstanceForSkeleton(skeleton,locale).apply{
-                timeZone=android.icu.util.TimeZone.getTimeZone("UTC")
-            }
-            fun utc(value:java.time.LocalDate)=java.util.Date(value.atStartOfDay().toInstant(java.time.ZoneOffset.UTC).toEpochMilli())
-            val nextDate=java.time.LocalDate.parse(future)
-            val initialMonth=java.time.YearMonth.from(java.time.LocalDate.parse(day))
-            val targetMonth=java.time.YearMonth.from(nextDate)
-            val monthFormat=formatter("yMMMM")
-            var selectedMonth=initialMonth
-            while(selectedMonth!=targetMonth){
-                val forward=selectedMonth<targetMonth
-                click(hasContentDescription(material(if(forward)"switch_to_next_month" else "switch_to_previous_month"),substring=false) and hasClickAction() and dialog)
-                selectedMonth=if(forward)selectedMonth.plusMonths(1)else selectedMonth.minusMonths(1)
-                compose.waitUntil(20_000){compose.onAllNodes(hasText(monthFormat.format(utc(selectedMonth.atDay(1))),substring=false) and dialog).fetchSemanticsNodes().isNotEmpty()}
-            }
-            val full=formatter("yMMMMEEEEd").format(utc(nextDate))
-            click(hasText(full,substring=false) and hasClickAction() and dialog and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button))
-            click(action("Auswählen") and dialog)
-            compose.waitUntil(20_000){compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty()}
-            futureRows()
-            shown(completeRow("QA_A",future,futureStatus,none));capture("future-a","admin-de-monitor-lesson-schedule-")
-            shown(completeRow("QA_B",future,futureStatus,none));capture("future-b","admin-de-monitor-lesson-schedule-")
-            click(action("Aktualisieren"))
-            futureRows()
-            click(action("Heute"))
-            currentRows()
-            capture("restored","admin-de-monitor-lesson-schedule-")
-            assertEquals(expectedToday,authority(day))
-            assertEquals(expectedFuture,authority(future))
-            compose.runOnIdle{
-                assertEquals(WorkspacePage.AcademicMonitor,nav.page)
-                assertEquals(actor,model.session?.actor)
-            }
-        }finally{
-            if(model.session!=null){
-                compose.runOnIdle{model.signOut(false)}
-                compose.waitUntil(45_000){!model.pending}
-            }
-            instrumentation.runOnMainSync{store.clear()}
+            checkDay()
+            capture("current","admin-de-canonical-lesson-attendance-")
+            click(action("Bestätigte Anwesenheit"))
+            val confirmed=read(model,"/attendance/lessons/$first/days/$day")
+            assertEquals("approved",confirmed.getJSONObject("lesson").getString("state"))
+            assertEquals(approved.getString("sheetId"),confirmed.getJSONObject("lesson").getString("sheetId"))
+            val published=binding.getJSONArray("approvedRows").rows()
+            assertEquals(published.map{it.getString("id")}.toSet(),confirmed.getJSONArray("rows").rows().map{it.getString("id")}.toSet())
+            for(row in published)shown(text(row.getString("displayName")+" · Anwesend"))
+            noMutationActions();capture("approved-roster","admin-de-canonical-lesson-attendance-")
+            click(action("Alle Unterrichtsstunden"));checkDay()
+            capture("returned","admin-de-canonical-lesson-attendance-")
+            // Use the real canonical date picker, not the retired Monitor
+            // browse state or a direct mutation of selected date.
+            chooseDate(day,future)
+            shown(text("Bestätigte / geplante Stunden: 0 / 0"))
+            shown(text("Für diesen Tag sind keine Unterrichtsstunden verfügbar."))
+            compose.onAllNodes(action("Bestätigte Anwesenheit")).assertCountEquals(0)
+            assertEquals(0,authority(future).getJSONArray("lessons").length())
+            capture("future-empty","admin-de-canonical-lesson-attendance-")
+            chooseDate(future,day);checkDay()
+            compose.runOnIdle{nav.open(WorkspacePage.AttendanceReview(date=day,classId=binding.getString("otherClassId")))}
+            shown(text("Bestätigte / geplante Stunden: 0 / 0"))
+            compose.onNode(text(de.madrasty.app.attendance.lessonDetails(approved))).assertDoesNotExist()
+            compose.onAllNodes(action("Bestätigte Anwesenheit")).assertCountEquals(0)
+            capture("other-class-empty","admin-de-canonical-lesson-attendance-")
+            assertEquals(actual.toString(),authority(day).toString())
+            assertEquals(confirmed.toString(),read(model,"/attendance/lessons/$first/days/$day").toString())
         }
     }
 
-    @Test fun uiT0604NativeMonitorKeepsLocalClassSearchAndRestoresSignedRows(){
+    /** New sole Klassen directory and class detail caller proof, not a search retest. */
+    @Test fun nativeCanonicalClassDirectoryExactDetailAndReturn(){
+        val fixture=verifiedFixture();val binding=fixture.getJSONObject("monitorClassClear")
+        val year=binding.getString("yearId");val first=binding.getString("firstClassId")
+        val expected=binding.getJSONArray("expected").rows()
+        withAdmin(fixture){model,nav->
+            openAdmin(nav)
+            compose.onNodeWithText("Klassenübersicht",substring=false).assertDoesNotExist()
+            click(action(label(de.madrasty.app.R.string.enrollments)))
+            compose.waitUntil(25_000){nav.page==WorkspacePage.Enrollment()}
+            for(row in expected)shown(action(row.getString("code")+" · "+row.getString("nameDe")))
+            val selected=expected.single{it.getString("id")==first}
+            val other=expected.single{it.getString("id")!=first}
+            click(action(selected.getString("code")+" · "+selected.getString("nameDe")))
+            shown(text(selected.getString("nameDe")))
+            click(action("Unterricht & Leistungen"))
+            compose.waitUntil(25_000){nav.page==WorkspacePage.ClassMonitor(year,first)}
+            shown(text(selected.getString("code")+" · "+selected.getString("nameDe")))
+            shown(textContains("Nur ansehen"))
+            compose.onNode(text(other.getString("code")+" · "+other.getString("nameDe"))).assertDoesNotExist()
+            capture("exact-class","admin-de-canonical-class-directory-")
+            instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            compose.waitUntil(25_000){nav.page==WorkspacePage.Enrollment()}
+            shown(action("Unterricht & Leistungen"));shown(text(selected.getString("nameDe")))
+            capture("caller-restored","admin-de-canonical-class-directory-")
+            val actual=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest("/school/classes?yearId=$year&limit=100")).getJSONArray("data").rows()}
+            assertEquals(expected.map{it.getString("id")}.toSet(),actual.map{it.getString("id")}.toSet())
+        }
+    }
+
+    private fun verifiedFixture():JSONObject{
         assertEquals("https://127.0.0.1:4301",BuildConfig.API_ORIGIN)
         assertEquals("de.madrasty.app.nativeqa",context.packageName)
         assertEquals("private-file",InstrumentationRegistry.getArguments().getString("fixtureMode"))
-        val fixture=JSONObject(context.filesDir.resolve("native-qa-fixture.json").readText())
-        val email=fixture.getJSONObject("emails").getString("admin")
-        check(email.matches(Regex("qa-[a-f0-9]{32}\\.admin@madrasty\\.invalid")))
-        val binding=fixture.getJSONObject("monitorClassClear")
-        val year=binding.getString("yearId").also{check(it.matches(Regex("[a-f0-9-]{36}")))}
-        val yearLabel=binding.getString("startsOn")+" – "+binding.getString("endsExclusive")
-        val expected=binding.getJSONArray("expected")
-        fun classes(json:org.json.JSONArray):List<List<Any>> = (0 until json.length()).map{index->
-            val row=json.getJSONObject(index)
-            listOf(row.getString("classId"),row.getString("code"),row.getString("nameDe"),row.getInt("studentCount"))
+        return JSONObject(context.filesDir.resolve("native-qa-fixture.json").readText()).also{
+            check(it.getJSONObject("emails").getString("admin").matches(Regex("qa-[a-f0-9]{32}\\.admin@madrasty\\.invalid")))
         }
-        val wanted=classes(expected)
-        assertEquals(setOf("QA_A","QA_B"),wanted.map{it[1]}.toSet())
-        assertEquals(2,wanted.size)
-        val store=ViewModelStore()
-        val nav=SchoolNavigation()
-        lateinit var model:IdentityViewModel
+    }
+    private fun withAdmin(fixture:JSONObject,block:(IdentityViewModel,SchoolNavigation)->Unit){
+        val store=ViewModelStore();val nav=SchoolNavigation();lateinit var model:IdentityViewModel
         instrumentation.runOnMainSync{
             model=ViewModelProvider(store,ViewModelProvider.AndroidViewModelFactory.getInstance(context.applicationContext as Application))[IdentityViewModel::class.java]
         }
-        fun authority()=runBlocking(Dispatchers.Main.immediate){
-            classes(JSONObject(model.schoolRequest("/school/monitor/classes?yearId=$year")).getJSONArray("data"))
-        }
-        fun clean(value:String)=value.replace(Regex("[\u061c\u200e\u200f\u2066-\u2069]"),"")
-        fun label(value:String)=SemanticsMatcher("exact logical confirmed Monitor label"){node->
-            if(SemanticsProperties.Text !in node.config)false else
-                node.config[SemanticsProperties.Text].any{clean(it.text)==value}
-        }
-        fun rowMatcher(code:String):SemanticsMatcher{
-            val entity=wanted.single{it[1]==code}
-            return label(code+" · "+entity[2]) and hasClickAction()
-        }
-        fun row(code:String)=compose.onNode(rowMatcher(code))
-        fun shown(node:SemanticsNodeInteraction){
-            if(!node.isDisplayed())node.performScrollTo()
-            node.assertIsDisplayed()
-        }
-        fun <T> step(name:String,block:()->T):T{
-            try{return block()}catch(error:Throwable){
-                android.util.Log.e("MadrastyNativeQA","Native Monitor class query stage="+name+" failure="+error.javaClass.simpleName)
-                throw error
-            }
-        }
         try{
-            compose.setContent {
-                InterfaceLanguageProvider("de",{}) {
-                    SchoolTheme(darkMode=false) {
-                        Box(Modifier.fillMaxSize()){
-                            model.session?.let{session->key(session.actor){SchoolWorkspace(model,session,nav)}}
-                        }
-                    }
-                }
-            }
-            compose.runOnIdle{model.signIn(email,fixture.getString("password"))}
+            compose.setContent{InterfaceLanguageProvider("de",{}){SchoolTheme(darkMode=false){Box(Modifier.fillMaxSize()){
+                model.session?.let{session->key(session.actor){SchoolWorkspace(model,session,nav)}}
+            }}}}
+            compose.runOnIdle{model.signIn(fixture.getJSONObject("emails").getString("admin"),fixture.getString("password"))}
             compose.waitUntil(45_000){!model.pending&&model.session!=null}
-            val actor=requireNotNull(model.session).actor
-            assertEquals(Persona.Admin,actor.persona)
-            val admin=compose.onNode(hasClickAction() and hasText("Admin",substring=false) and
-                SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab))
-            val title=compose.onNodeWithText("Klassenübersicht",substring=false)
-            val entry=compose.onNode(hasClickAction() and hasText("Klassenübersicht",substring=false))
-            val selectedYear=compose.onNode(label(yearLabel) and isSelected())
-            val field=compose.onNode(hasSetTextAction(),useUnmergedTree=true)
-            val clear=compose.onNodeWithContentDescription("Suche zurücksetzen",useUnmergedTree=true)
-            val empty=compose.onNodeWithText("Keine Treffer für diese Suche",substring=false)
-            fun root(){
-                compose.runOnIdle{
-                    assertEquals(WorkspacePage.AcademicMonitor,nav.page)
-                    assertEquals(SchoolTab.More,nav.tab)
-                    assertEquals(actor,model.session?.actor)
-                }
-                selectedYear.assertIsSelected()
-            }
-            fun matching(result:String,excluded:String){
-                shown(row(result))
-                row(excluded).assertDoesNotExist()
-                empty.assertDoesNotExist()
-                field.assertIsFocused()
-                root()
-            }
-            fun restored(){
-                field.assertIsFocused()
-                clear.assertDoesNotExist()
-                empty.assertDoesNotExist()
-                shown(row("QA_A"))
-                shown(row("QA_B"))
-                field.assertIsFocused()
-                root()
-            }
-            step("signed-monitor"){
-                admin.assertIsDisplayed().performTouchInput{click()}
-                compose.waitUntil(20_000){nav.tab==SchoolTab.More}
-                compose.waitUntil(20_000){entry.isDisplayed()||compose.onAllNodes(hasClickAction() and hasText("Klassenübersicht",substring=false)).fetchSemanticsNodes().size==1}
-                shown(entry)
-                entry.performTouchInput{click()}
-                compose.waitUntil(25_000){nav.page==WorkspacePage.AcademicMonitor&&
-                    compose.onAllNodes(hasSetTextAction(),useUnmergedTree=true).fetchSemanticsNodes().size==1}
-                shown(title)
-                // The input mounts after the year list, before the independent
-                // signed class read resolves. Wait for the real decoded rows,
-                // not just the input, before scrolling to their exact targets.
-                compose.waitUntil(25_000){
-                    listOf("QA_A","QA_B").all{code->
-                        compose.onAllNodes(rowMatcher(code)).fetchSemanticsNodes().size==1
-                    }
-                }
-                shown(row("QA_A"))
-                shown(row("QA_B"))
-                root()
-                shown(field)
-                field.assertHeightIsAtLeast(56.dp)
-                clear.assertDoesNotExist()
-            }
-            step("local-trimmed-match"){
-                field.performTouchInput{click()}
-                field.performTextInput(" qa_a ")
-                matching("QA_A","QA_B")
-                clear.assertIsDisplayed().assertIsEnabled().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
-            }
-            step("local-no-match"){
-                field.performTextReplacement("ZZNoSuchClass")
-                empty.assertIsDisplayed()
-                row("QA_A").assertDoesNotExist()
-                row("QA_B").assertDoesNotExist()
-                field.assertIsFocused()
-                root()
-                capture("no-match")
-            }
-            step("actual-clear"){
-                clear.assertIsDisplayed().performTouchInput{click()}
-                restored()
-                capture("restored")
-            }
-            step("focused-alternate"){
-                field.performTextInput("QA_B")
-                matching("QA_B","QA_A")
-                clear.assertIsDisplayed().performTouchInput{click()}
-                restored()
-                assertEquals(wanted,authority())
-            }
+            assertNull(model.failure);assertEquals(Persona.Admin,model.session?.actor?.persona)
+            val actor=model.session!!.actor;block(model,nav);assertEquals(actor,model.session?.actor)
         }finally{
-            if(model.session!=null){
-                compose.runOnIdle{model.signOut(false)}
-                compose.waitUntil(45_000){!model.pending}
-            }
+            if(model.session!=null){compose.runOnIdle{model.signOut(false)};compose.waitUntil(45_000){!model.pending}}
             instrumentation.runOnMainSync{store.clear()}
         }
+    }
+    private fun read(model:IdentityViewModel,path:String)=runBlocking(Dispatchers.Main.immediate){JSONObject(model.schoolRequest(path)).getJSONObject("data")}
+    private fun org.json.JSONArray.rows()=(0 until length()).map(::getJSONObject)
+    private fun clean(value:String)=value.replace(Regex("[\u061c\u200e\u200f\u2066-\u2069]"),"")
+    private fun text(value:String)=SemanticsMatcher("exact logical signed label"){node->SemanticsProperties.Text in node.config&&node.config[SemanticsProperties.Text].any{clean(it.text)==value}}
+    private fun textContains(value:String)=SemanticsMatcher("signed label contains"){node->SemanticsProperties.Text in node.config&&node.config[SemanticsProperties.Text].any{clean(it.text).contains(value)}}
+    private fun action(value:String)=text(value) and hasClickAction()
+    private fun shown(match:SemanticsMatcher):SemanticsNodeInteraction{
+        compose.waitUntil(30_000){compose.onAllNodes(match).fetchSemanticsNodes().size==1}
+        val node=compose.onNode(match);if(!node.isDisplayed())node.performScrollTo()
+        return node.assertIsDisplayed()
+    }
+    private fun click(match:SemanticsMatcher)=shown(match).assertIsEnabled().performTouchInput{click()}
+    private fun label(id:Int)=context.createConfigurationContext(android.content.res.Configuration(context.resources.configuration).apply{setLocale(java.util.Locale.GERMAN)}).getString(id)
+    private fun openAdmin(nav:SchoolNavigation){
+        click(action("Admin") and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab))
+        compose.waitUntil(20_000){nav.tab==SchoolTab.More}
+    }
+    private fun chooseDate(from:String,target:String){
+        click(action(label(de.madrasty.app.R.string.attendance_date)))
+        val dialog=hasAnyAncestor(isDialog())
+        val locale=java.util.Locale.GERMAN
+        val localized=context.createConfigurationContext(android.content.res.Configuration(context.resources.configuration).apply{setLocale(locale)})
+        fun material(name:String):String{
+            val res=localized.resources.getIdentifier("m3c_date_picker_"+name,"string",context.packageName)
+            assertTrue(res!=0);return localized.getString(res)
+        }
+        fun formatter(skeleton:String)=android.icu.text.DateFormat.getInstanceForSkeleton(skeleton,locale).apply{
+            timeZone=android.icu.util.TimeZone.getTimeZone("UTC")
+        }
+        fun utc(value:java.time.LocalDate)=java.util.Date(value.atStartOfDay().toInstant(java.time.ZoneOffset.UTC).toEpochMilli())
+        val targetDate=java.time.LocalDate.parse(target)
+        val targetMonth=java.time.YearMonth.from(targetDate)
+        val monthFormat=formatter("yMMMM")
+        var month=java.time.YearMonth.from(java.time.LocalDate.parse(from))
+        while(month!=targetMonth){
+            val forward=month<targetMonth
+            click(hasContentDescription(material(if(forward)"switch_to_next_month" else "switch_to_previous_month"),substring=false) and hasClickAction() and dialog)
+            month=if(forward)month.plusMonths(1)else month.minusMonths(1)
+            compose.waitUntil(20_000){compose.onAllNodes(hasText(monthFormat.format(utc(month.atDay(1))),substring=false) and dialog).fetchSemanticsNodes().isNotEmpty()}
+        }
+        val exact=formatter("yMMMMEEEEd").format(utc(targetDate))
+        val now=material("today_description")+", "+exact
+        val labels=hasText(exact,substring=false) or hasText(now,substring=false) or hasContentDescription(exact,substring=false) or hasContentDescription(now,substring=false)
+        click(labels and hasClickAction() and dialog and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Button))
+        click(action("Auswählen") and dialog)
+        compose.waitUntil(20_000){compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty()}
+    }
+    private fun noMutationActions(){
+        for(name in listOf("Anwesenheit öffnen","Anwesenheit bestätigen","Änderungen speichern","Korrigieren","Entschuldigung ansehen"))
+            compose.onAllNodes(action(name)).assertCountEquals(0)
     }
 }

@@ -147,6 +147,13 @@ test("a school administrator sets up classes, staffing, enrollment and a clash-s
     const { payload: roster } = await fixtureApi(school, `/school/classes/${apple.id}/roster?date=${clock.day}`, { token: admin });
     assert.deepEqual(new Set(roster.data.rows.map((entry: { enrollment: { studentId: string } }) => entry.enrollment.studentId)),
       new Set([ids.ahmed, ids.omar]));
+    const { payload: classDirectory }=await fixtureApi(school,`/school/classes?yearId=${year.id}&limit=100`,{token:admin});
+    const listedApple=classDirectory.data.find((entry:{id:string})=>entry.id===apple.id);
+    assert.equal(listedApple.rosterDate,clock.day);
+    assert.equal(listedApple.enrolledCount,2);
+    const { payload: partialRoster }=await fixtureApi(school,`/school/classes/${apple.id}/roster?date=${clock.day}&limit=1`,{token:admin});
+    assert.equal(partialRoster.data.rows.length,1);
+    await fixtureApi(school,`/school/classes?yearId=${year.id}&limit=100`,{token:teacher,status:403});
     const { payload: teacherWeek } = await fixtureApi(school, `/school/timetable?weekOf=${clock.weekOf}`, { token: teacher });
     assert.ok(teacherWeek.data.slots.some((entry: { date: string; classId: string }) => entry.date === clock.day && entry.classId === apple.id));
     const { payload: parentWeek } = await fixtureApi(school, `/school/timetable?weekOf=${clock.weekOf}&childId=${ids.ahmed}`, { token: guardian });

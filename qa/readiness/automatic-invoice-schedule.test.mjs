@@ -20,6 +20,6 @@ test("schedule editing offers native time selection and direct invoice-list entr
  const web=readFileSync("apps/web/src/features/finance/InvoiceDetails.tsx","utf8");
  assert.match(native,/rememberTimePickerState/);
  assert.match(native,/TimePicker\(state/);
- assert.match(invoices,/onClick=automaticBilling/);
+ assert.match(invoices,/if\(!guardian&&automaticBilling!=null\)SchoolButton\(stringResource\(R\.string\.finance_auto\),onClick=\{closeFilters\(\);retainCaller\(\);automaticBilling\(\)\}\)/);
  assert.match(web,/fee-settings#automatic-invoices/);
 });

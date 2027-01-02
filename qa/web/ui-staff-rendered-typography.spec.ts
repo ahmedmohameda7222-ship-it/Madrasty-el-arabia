@@ -113,8 +113,8 @@ test("UI-T12-11 signed Staff form keeps natural compound and Arabic marks while 
         await expect(entry).toHaveCount(1);
         const activate=(l:Locator)=>adapter==="web"?l.click():l.tap();
         await activate(entry);
-        await expect(entry).toHaveAttribute("aria-pressed","true");
-        const aside=page.locator("#school-content aside").filter({has:page.getByRole("button",{name:f.edit,exact:true})});
+        await expect(entry).toHaveCount(0);
+        const aside=page.locator("[data-staff-detail]").filter({has:page.getByRole("button",{name:f.edit,exact:true})});
         const name=aside.locator("strong bdi").filter({hasText:f.displayName});
         const field=aside.locator("p bdi").filter({hasText:email});
         await expect(name).toHaveText(f.displayName);

@@ -21,7 +21,9 @@ test("admin calendar uses the approved visual workflow and can reset a school-wi
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/de/school/more/calendar");
     await expect(page.getByRole("heading", { name: "Schuljahr und Kalender" })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole("button", { name: /Neues Schuljahr/ })).toBeVisible();
+    await page.getByRole("button",{name:"Schuljahr-Optionen",exact:true}).click();
+    await expect(page.getByRole("button",{name:"Neues Schuljahr",exact:true})).toBeVisible();
+    await page.getByRole("dialog",{name:"Schuljahre",exact:true}).getByRole("button",{name:"Schließen",exact:true}).click();
     // The shared back link must not collide with the calendar's eyebrow/header.
     const backLink = page.getByRole("link", { name: /Zurück.*Mehr/ });
     await expect(backLink).toBeVisible();
@@ -33,7 +35,7 @@ test("admin calendar uses the approved visual workflow and can reset a school-wi
 
     // Dark panels should be blue/navy, not the old green-tinted surfaces.
     await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
-    const yearCardBackground = await page.getByText("Ausgewähltes Schuljahr").locator("..")
+    const yearCardBackground = await page.locator('div[class*="yearCard"]')
       .evaluate((element) => getComputedStyle(element).backgroundColor);
     const channels = yearCardBackground.match(/\d+/g)?.slice(0, 3).map(Number);
     expect(channels).toHaveLength(3);

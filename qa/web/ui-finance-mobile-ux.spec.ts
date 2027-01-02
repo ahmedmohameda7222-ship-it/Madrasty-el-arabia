@@ -52,7 +52,7 @@ for (const scenario of scenarios.filter(s=>!selectedScenario||s.actor+"-"+s.loca
             ]);
             expect(response?.status()).toBe(200);
             expect(summary.status(),"real configured guardian report response").toBe(200);
-            const emptyCopy=scenario.locale==="ar"?"لا توجد فواتير مستحقة في الفترة المختارة.":"Keine offenen Rechnungen im gewählten Zeitraum.";
+            const emptyCopy=scenario.locale==="ar"?"لا توجد فواتير مستحقة.":"Keine offenen Rechnungen.";
             await expect(page.locator("[data-parent-open-invoices]").getByText(emptyCopy,{exact:true})).toBeVisible();
             await expect(page.locator('.school-content :is([data-async-state="error"],[data-async-state="forbidden"]):visible')).toHaveCount(0);
             if(browserName==="webkit"&&scenario.locale==="de"&&width===320){
@@ -74,7 +74,8 @@ for (const scenario of scenarios.filter(s=>!selectedScenario||s.actor+"-"+s.loca
           await expect(page.locator(".school-content h1").first()).toBeVisible();
           await expect(page.locator('.school-content [data-async-state="loading"]')).toHaveCount(0);
           expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
-          if(route==="receipts?view=cashbook")await expect(page.locator('.school-content [data-async-state="error"],.school-content [data-async-state="forbidden"]')).toHaveCount(0);
+          if(route==="receipts"||route==="receipts?view=cashbook")await expect(page).toHaveURL(url=>url.pathname.endsWith("/school/more/receipts")&&url.searchParams.get("view")==="cashbook");
+          if(route==="receipts"||route==="receipts?view=cashbook")await expect(page.locator('.school-content [data-async-state="error"],.school-content [data-async-state="forbidden"]')).toHaveCount(0);
           const billingHeading=scenario.locale==="ar"?"الفواتير الشهرية التلقائية":"Automatische Monatsrechnungen";
           const billingTask=page.locator("#automatic-invoices form");
           const billingSwitch=billingTask.getByRole("switch",{name:scenario.locale==="ar"?"إصدار تلقائي":"Automatisch ausstellen",exact:true});
@@ -94,6 +95,7 @@ for (const scenario of scenarios.filter(s=>!selectedScenario||s.actor+"-"+s.loca
           const filterLabel=scenario.locale==="ar"?"تصفية التقرير":"Bericht filtern";
           const filterSheet=page.getByRole("dialog",{name:filterLabel,exact:true});
           if(reportFilter){
+            await page.getByRole("button",{name:scenario.locale==="ar"?"خيارات إضافية":"Weitere Optionen",exact:true}).click();
             await page.getByRole("button",{name:filterLabel,exact:true}).click();
             await expect(filterSheet).toBeVisible();
           }

@@ -109,7 +109,7 @@ test("UI-T05-05 signed Bank keeps real Retry and one timed Copy acknowledgement 
   await expect(row.getByRole("status")).toHaveCount(1);
   await expect(status).toHaveText("Kopiert · "+label);
   expect(await page.evaluate(async expected=>(await navigator.clipboard.readText())===expected,fixture.beneficiary)).toBe(true);
-  const next=main.getByRole("button",{name:"Daten prüfen",exact:true});
+  const next=main.getByRole("button",{name:"Bearbeiten",exact:true});
   await next.scrollIntoViewIfNeeded();
   await next.focus();
   await expect(next).toBeFocused();

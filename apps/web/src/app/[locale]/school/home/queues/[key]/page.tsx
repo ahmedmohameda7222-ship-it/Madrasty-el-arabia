@@ -11,6 +11,6 @@ export default async function WorkQueuePage({params,searchParams}:{
   if(!session)redirect(`/${route.locale}/account/sign-in`);
   if(session.activePersona!=="admin")notFound();
   const key=workQueueKeySchema.safeParse(route.key);
-  if(!key.success)notFound();
+  if(!key.success||key.data==="family_imports")notFound();
   return <WorkQueue locale={route.locale} queue={key.data} asOf={schoolDateSchema.safeParse(query.asOf).data}/>;
 }

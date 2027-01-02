@@ -60,7 +60,7 @@ if(active)test("UI-T11-07 signed existing and first-contact composers preserve m
      }else{
       await page.goto("/"+locale+"/directory");
       const directory=page.locator(".comms-directory");
-      await directory.getByRole("button",{name:locale==="de"?"Alle Personen":"كل الأشخاص",exact:true}).click();
+      await expect(directory.getByRole("button",{name:locale==="de"?"Alle Personen":"كل الأشخاص",exact:true})).toHaveCount(0);
       const row=directory.locator(".comms-person-row").filter({hasText:teacherBefore.displayName!});
       await expect(row).toHaveCount(1);await row.click();
       await expect(page.locator('.comms-directory[data-compose="true"]')).toBeVisible();

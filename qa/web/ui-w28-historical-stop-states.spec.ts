@@ -16,6 +16,7 @@ test("W28 signed historical pending and rejected are distinct, scoped, read-only
    await context.clearCookies();await context.addCookies([{...cookie,name:prefix+"session",value:token,httpOnly:true},{...cookie,name:prefix+"csrf",value:randomUUID().replaceAll("-","").repeat(2)}]);
    await page.goto("/de/school/more/enrollment-stops");
    const q=page.locator('[data-stop-queue-state="ready"]');await expect(q).toBeVisible();
+   if(role==="admin")await page.locator("#stop-status").selectOption("");
    const pending=q.locator(`#stop-row-${a.pending.id}`),rejected=q.locator(`#stop-row-${a.rejected.id}`);
    await expect(pending).toContainText("Entscheidung ausstehend");await expect(rejected).toContainText("Abgelehnt");
    for(const [record,state,label] of [[a.pending,"pending","Entscheidung ausstehend"],[a.rejected,"rejected","Abgelehnt"]] as const){

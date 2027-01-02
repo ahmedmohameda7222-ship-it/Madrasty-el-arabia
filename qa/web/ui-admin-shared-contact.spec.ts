@@ -21,13 +21,13 @@ test("admin school sender is default and private conversation is explicitly sele
   await context.addCookies([{name:prefix+"session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"},{name:prefix+"csrf",value:"a".repeat(64),url:localOrigin,secure:performanceProduction,sameSite:"Lax"}]);
   await page.setViewportSize({width:390,height:844});
   await page.goto("/de/school/messages");
-  await page.getByRole("button",{name:"Erstellen",exact:true}).click();
+  await expect(page.getByRole("link",{name:"Neue Nachricht",exact:true})).toHaveCount(1);
   await page.getByRole("link",{name:"Neue Nachricht",exact:true}).click();
-  // Search may be mode-filtered by the directory, select all before searching.
+  // Admin directory begins with all currently authorized people.
   await expect(page).toHaveURL(url=>url.pathname==="/de/directory",{timeout:30000});
   const search=page.getByRole("searchbox");
   await expect(search).toBeVisible();
-  await page.getByRole("button",{name:"Alle Personen",exact:true}).click();
+  await expect(page.getByRole("button",{name:"Alle Personen",exact:true})).toHaveCount(0);
   await search.fill(parent.displayName);
   const row=page.locator(".comms-person-row").filter({hasText:parent.displayName});
   await expect(row).toBeVisible();
@@ -72,8 +72,10 @@ test(audienceKind==="all_teachers"
   await page.setViewportSize({width:320,height:844});
   await page.emulateMedia({colorScheme:"dark"});
   await page.goto("/de/school/messages");
-  await page.getByRole("button",{name:"Erstellen",exact:true}).click();
-  await page.getByRole("link",{name:"Broadcast",exact:true}).click();
+  await expect(page.getByRole("link",{name:"Broadcast",exact:true})).toHaveCount(0);
+  // Legacy authorized broadcast surface remains reachable by its own route, not Kontakt.
+  await page.goto("/de/school/more/broadcasts");
+  await page.getByRole("button",{name:"Neue Mitteilung",exact:true}).click();
   const audience=page.getByLabel("Zielgruppe",{exact:true});
   await expect(audience).toBeVisible({timeout:30000});
   await audience.selectOption(audienceKind);

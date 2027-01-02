@@ -107,24 +107,14 @@ test("direct chat presents sent and received bubbles and compact actions", async
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
     mkdirSync("qa-artifacts/ui-after",{recursive:true});
     await page.screenshot({path:"qa-artifacts/ui-after/communication-chat-de-390.png",animations:"disabled"});
-    // Archive via the actual UI, then open the authorized archived row and
-    // verify Profile preserves the caller, including the archive context.
+    // Parent archive action is retired; existing historical preferences remain untouched.
     await optionsTrigger.click();
-    const archivedWrite=page.waitForResponse(response=>new URL(response.url()).pathname.endsWith("/threads/"+thread+"/state")&&response.request().method()==="PATCH"&&response.ok());
-    await optionsSheet.getByRole("button",{name:"Für mich archivieren",exact:true}).click();
-    await archivedWrite;
-    await expect(optionsSheet.getByRole("button",{name:"In Unterhaltungen zurückholen",exact:true})).toBeVisible();
+    await expect(optionsSheet.getByRole("button",{name:"Für mich archivieren",exact:true})).toHaveCount(0);
     await optionsSheet.getByRole("button",{name:"Schließen",exact:true}).click();
     await page.locator(".comms-thread-toolbar a.comms-icon-button").click();
-    const archive=page.getByRole("button",{name:"Archiviert",exact:true});
-    await expect(archive).toBeVisible();
-    await archive.click();
-    await expect(archive).toHaveAttribute("aria-pressed","true");
-    await expect(row).toBeVisible({timeout:20000});
-    await row.click();
+    await expect(row).toBeVisible({timeout:20000});await row.click();
     await expect.poll(()=>new URL(page.url()).searchParams.get("thread")).toBe(thread);
     const caller=new URL(page.url()).pathname+new URL(page.url()).search;
-    expect(new URL(page.url()).searchParams.get("archived")).toBe("1");
     await optionsTrigger.click();
     const archivedProfile=optionsSheet.getByRole("link",{name:"Profil",exact:true});
     await expect(archivedProfile).toBeVisible();
@@ -138,7 +128,6 @@ test("direct chat presents sent and received bubbles and compact actions", async
     await expect(page).toHaveURL(new URL(caller,localOrigin).href,{timeout:30000});
     await expect(page.locator(".comms-message[data-own=false]").filter({hasText:"Guten Tag"})).toBeVisible();
     await page.locator(".comms-thread-toolbar a.comms-icon-button").click();
-    await expect(archive).toHaveAttribute("aria-pressed","true");
     await expect(row).toBeVisible({timeout:20000});
   }finally{await school.close();}
 });
@@ -154,18 +143,18 @@ test("guardian contact picker searches the complete authorized directory without
     await page.setViewportSize({width:320,height:844});
     await page.goto("/de/school/messages");
     await page.getByRole("link",{name:/^(Neue Nachricht|Unterhaltung beginnen)$/}).click();
-    await expect(page.getByRole("button",{name:"Meine Kontakte"})).toHaveAttribute("aria-pressed","true");
+    await expect(page.getByRole("button",{name:"Meine Kontakte"})).toHaveCount(0);
     await expect(page.locator(".comms-people-group h2").first()).toHaveText("Lehrkräfte meiner Kinder");
     await expect(page.locator(".comms-person-row").filter({hasText:"Johannes Peter Schneider"})).toHaveCount(0);
-    await page.getByRole("button",{name:"Alle Personen"}).click();
+    await expect(page.getByRole("button",{name:"Alle Personen"})).toHaveCount(0);
     const unrelated="Johannes Peter Schneider";
     const search=page.getByRole("searchbox",{name:"Person suchen"});
-    const deniedSearch=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/directory"&&new URL(r.url()).searchParams.get("query")===unrelated&&new URL(r.url()).searchParams.get("view")==="all"&&r.ok());
+    const deniedSearch=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/directory"&&new URL(r.url()).searchParams.get("query")===unrelated&&new URL(r.url()).searchParams.get("view")==="mine"&&r.ok());
     await search.fill(unrelated);
     expect((await (await deniedSearch).json()).data).toEqual([]);
     await expect(page.locator(".comms-person-row").filter({hasText:unrelated})).toHaveCount(0);
     const allowed="يوسف عبد الرحمن محمود";
-    const allowedSearch=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/directory"&&new URL(r.url()).searchParams.get("query")===allowed&&new URL(r.url()).searchParams.get("view")==="all"&&r.ok());
+    const allowedSearch=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/directory"&&new URL(r.url()).searchParams.get("query")===allowed&&new URL(r.url()).searchParams.get("view")==="mine"&&r.ok());
     await search.fill(allowed);
     expect((await (await allowedSearch).json()).data.map((row:{displayName:string})=>row.displayName)).toEqual([allowed]);
     await expect(page.locator(".comms-person-row").filter({hasText:allowed})).toBeVisible();
@@ -182,7 +171,7 @@ test("guardian contact picker searches the complete authorized directory without
       (window as typeof window & {__qaDirectoryRefresh?:typeof state}).__qaDirectoryRefresh=state;
       window.fetch=async(input,init)=>{
         const url=new URL(typeof input==="string"?input:input instanceof URL?input.href:input.url,location.origin);
-        if(url.pathname==="/api/v1/directory"&&url.searchParams.get("view")==="all"&&url.searchParams.get("query")==="يوسف عبد الرحمن محمود"){
+        if(url.pathname==="/api/v1/directory"&&url.searchParams.get("view")==="mine"&&url.searchParams.get("query")==="يوسف عبد الرحمن محمود"){
           state.started=true;await gate;
         }
         return original.call(window,input,init);
@@ -496,7 +485,7 @@ async function signInForWrite(page:Page,school:FixtureSchool,principal:"admin"|"
   await expect(page).toHaveURL(/\/de\/school\/home(?:\?.*)?$/, {timeout:20000});
 }
 
-test("saved news drafts reopen in management, publish and withdraw without leaking drafts to guardians",async({page})=>{
+test("private attachment staging never appears in feed; canonical news publishes and withdraws exactly once",async({page})=>{
   test.setTimeout(90000);
   const school=schoolFixtures();
   try{
@@ -507,33 +496,27 @@ test("saved news drafts reopen in management, publish and withdraw without leaki
     await signInForWrite(page,school,"admin");
     await page.setViewportSize({width:390,height:844});
     await page.goto("/de/school/messages?section=feed");
-    await page.getByLabel("Veröffentlichen & verwalten").click();
-    await page.getByRole("link",{name:"Neue Neuigkeit"}).click();
+    await page.getByRole("link",{name:"Nachricht"}).click();
     const title="QA draft "+randomUUID().slice(0,8);
     await page.getByLabel("Zielgruppe").selectOption("school");
     await page.getByLabel("Titel",{exact:true}).fill(title);
     await page.getByLabel("Text",{exact:true}).fill("Nur synthetische Testdaten.");
     await page.getByRole("button",{name:"Vorschau",exact:true}).click();
     const saveResponse=page.waitForResponse(r=>r.url().endsWith("/api/v1/news")&&r.request().method()==="POST");
-    await page.getByRole("button",{name:"Speichern",exact:true}).click();
-    expect((await saveResponse).status(),"draft creation must succeed").toBe(201);
-    await expect(page.getByRole("status").filter({hasText:"Änderung gespeichert."})).toBeVisible();
+    await page.getByRole("button",{name:"Anhang hinzufügen (optional)",exact:true}).click();
+    const staged=await saveResponse;expect(staged.status(),"private attachment preparation must succeed").toBe(201);
+    const draft=(await staged.json()).data;
     const feed=async()=> (await fixtureApi(school,"/comms/feed?limit=25&locale=de&filter=news",{token:guardian,persona:"guardian"})).payload.data;
     expect((await feed()).some((item:{title:string})=>item.title===title)).toBe(false);
-    await page.getByRole("button",{name:"Zurück",exact:true}).click();
-    await expect(page.getByRole("button",{name:"Beiträge verwalten"})).toHaveAttribute("aria-pressed","true");
-    const row=page.locator(".group-list > li").filter({hasText:title});
-    await expect(row).toBeVisible();
-    await row.getByRole("link",{name:"Details öffnen"}).click();
-    await page.getByRole("button",{name:"Bearbeiten",exact:true}).click();
-    await expect(page.getByLabel("Titel",{exact:true})).toHaveValue(title);
-    await page.getByRole("button",{name:"Vorschau",exact:true}).click();
-    await page.getByRole("button",{name:"Speichern",exact:true}).click();
     await page.getByRole("button",{name:"Veröffentlichen",exact:true}).click();
     await expect(page.getByRole("status").filter({hasText:"Veröffentlicht."})).toBeVisible();
-    expect((await feed()).some((item:{title:string})=>item.title===title)).toBe(true);
-    page.once("dialog",dialog=>dialog.accept());
+    expect((await feed()).filter((item:{title:string})=>item.title===title)).toHaveLength(1);
+    await page.getByRole("button",{name:"Fertig",exact:true}).click();
+    const row=page.locator("article.comms-feed-card").filter({hasText:title});
+    await row.locator(`a[href*="item=${draft.id}"]`).click();
+    await page.getByRole("button",{name:"Bearbeiten",exact:true}).click();
     await page.getByRole("button",{name:"Zurückziehen",exact:true}).click();
+    await page.getByRole("dialog",{name:"Soll der Beitrag zurückgezogen werden?"}).getByRole("button",{name:"Zurückziehen",exact:true}).click();
     await expect(page.getByRole("status").filter({hasText:"Zurückgezogen."})).toBeVisible();
     expect((await feed()).some((item:{title:string})=>item.title===title)).toBe(false);
   }finally{await school.close();}
@@ -662,7 +645,7 @@ test("first-contact attachment preserves typed text and opens the actual compose
     const guardian=await school.bearer("guardian-other","guardian");
     // The synthetic run is shared across this suite. Select an actually unused person
     // instead of the teacher whom earlier tests have already messaged.
-    const rows=(await fixtureApi(school,"/directory?view=all&limit=100",{token:guardian,persona:"guardian"})).payload.data as {id:string;displayName:string;target:{kind:string}}[];
+    const rows=(await fixtureApi(school,"/directory?view=mine&limit=100",{token:guardian,persona:"guardian"})).payload.data as {id:string;displayName:string;target:{kind:string}}[];
     let target:typeof rows[number]|undefined;
     for(const row of rows.filter(row=>row.target.kind==="person"&&row.displayName)){
       const detail=(await fixtureApi(school,"/directory/"+row.id,{token:guardian,persona:"guardian"})).payload.data;
@@ -676,10 +659,9 @@ test("first-contact attachment preserves typed text and opens the actual compose
     await page.getByRole("link",{name:/^(Neue Nachricht|Unterhaltung beginnen)$/}).click();
     await expect(page.locator(".comms-person-row").first()).toBeVisible({timeout:20000});
     const all=page.getByRole("button",{name:"Alle Personen",exact:true});
-    await all.click();
-    await expect(all).toHaveAttribute("aria-pressed","true");
+    await expect(all).toHaveCount(0);
     const search=page.getByRole("searchbox",{name:"Person suchen"});
-    const searched=page.waitForResponse(r=>{const url=new URL(r.url());return url.pathname==="/api/v1/directory"&&url.searchParams.get("view")==="all"&&url.searchParams.get("query")===target!.displayName&&r.request().method()==="GET";});
+    const searched=page.waitForResponse(r=>{const url=new URL(r.url());return url.pathname==="/api/v1/directory"&&url.searchParams.get("view")==="mine"&&url.searchParams.get("query")===target!.displayName&&r.request().method()==="GET";});
     await search.fill(target.displayName);
     await expect(search).toHaveValue(target.displayName);
     expect((await searched).ok()).toBe(true);
@@ -745,5 +727,61 @@ test("unsent chat text survives leaving and returning to the thread in the same 
     await page.getByRole("link",{name:"Zurück zu den Chats"}).click();
     await page.locator('.comms-thread-row[href*="'+thread+'"]').click();
     await expect(page.locator(".comms-conversation textarea")).toHaveValue(body);
+  }finally{await school.close();}
+});
+
+test("guardian calendar defaults to chronological month events and selects exact days without redundant controls",async({page,context})=>{
+  const school=schoolFixtures();
+  try{
+    await school.seed();
+    const admin=await school.bearer("admin","admin");
+    const {apple,berry}=await setUpCalendar(school,admin);
+    const guardian=await school.bearer("guardian-de","guardian");
+    const month=schoolClock.month;
+    const dayA=`${month}-03`,dayB=`${month}-05`,empty=`${month}-04`;
+    const event=async(title:string,date:string,time:string,classId:string)=>{
+      const created=(await fixtureApi(school,"/events",{token:admin,persona:"admin",method:"POST",key:randomUUID(),body:{audience:{kind:"class",classId},sourceLocale:"de",copy:{de:{title,body:"Treffpunkt: Schulhof. Vollständiger Veranstaltungstext."}},timing:{start:{date,time},end:null,allDay:false}},status:[200,201]})).payload.data;
+      await fixtureApi(school,`/events/${created.id}`,{token:admin,persona:"admin",method:"PATCH",key:randomUUID(),body:{action:"publish",revision:created.revision}});
+      return created.id as string;
+    };
+    const second=await event("QA Später",dayB,"10:00",apple.id);
+    const first=await event("QA Früher",dayA,"09:00",apple.id);
+    const foreign=await event("QA Fremde Klasse",dayA,"11:00",berry.id);
+    await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:guardian,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
+    await page.setViewportSize({width:390,height:844});
+    await page.goto("/de/school/calendar");
+    const grid=page.locator(".school-month-grid"),rows=page.locator("a.calendar-agenda-row");
+    await expect(grid).toHaveAttribute("data-calendar-ready","true");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toContainText("QA Früher");
+    await expect(rows.last()).toContainText("QA Später");
+    await expect(grid.locator(`[data-day-cell="${dayA}"] .school-month-dot`)).toHaveCount(1);
+    await expect(grid.locator(`[data-day-cell="${empty}"] .school-month-dot`)).toHaveCount(0);
+    await expect(page.getByLabel("Tag auswählen",{exact:true})).toBeHidden();
+    await expect(page.locator(".calendar-legend")).toHaveCount(0);
+    await expect(page.getByRole("button",{name:"Neue Veranstaltung",exact:true})).toHaveCount(0);
+    await grid.locator(`[data-day-cell="${dayA}"]`).click();
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText("QA Früher");
+    await rows.first().click();
+    await expect(page.getByRole("heading",{name:"QA Früher",exact:true})).toBeVisible();
+    await expect(page.getByText("Treffpunkt: Schulhof. Vollständiger Veranstaltungstext.",{exact:true})).toBeVisible();
+    await expect(page.locator(".comms-event-detail")).not.toContainText("Europe/Berlin");
+    await expect(page.locator(".comms-event-detail")).not.toContainText("Veröffentlicht");
+    await page.getByRole("link",{name:"Zurück zum Kalender",exact:true}).click();
+    await expect(rows).toHaveCount(1);
+    expect(new URL(page.url()).searchParams.get("day")).toBe(dayA);
+    await grid.locator(`[data-day-cell="${empty}"]`).click();
+    await expect(page.getByText("An diesem Tag gibt es keine Veranstaltungen.",{exact:true})).toBeVisible();
+    await expect(rows).toHaveCount(0);
+    await page.getByRole("button",{name:"Alle Veranstaltungen des Monats",exact:true}).click();
+    await expect(rows).toHaveCount(2);
+    await page.goto(`/de/school/calendar?item=${foreign}&month=${month}`);
+    await expect(page.locator("[data-async-state=forbidden]")).toBeVisible();
+    await expect(page.getByText("QA Fremde Klasse",{exact:true})).toHaveCount(0);
+    await expect(page.locator("[data-event-detail-ready=true]")).toHaveCount(0);
+    await page.goto(`/de/school/calendar?item=${second}&month=${month}`);
+    await expect(page.getByRole("heading",{name:"QA Später",exact:true})).toBeVisible();
+    expect(first).not.toBe(second);
   }finally{await school.close();}
 });

@@ -59,8 +59,10 @@ export async function sendBrevoEmail(jobId:string,envelope:MailEnvelope):Promise
       headers:{"api-key":apiKey,"Content-Type":"application/json",Accept:"application/json"},
       body:JSON.stringify({
         sender:{email:from,name:"Madrasty El Arabia"},subject:envelope.subject,textContent:envelope.text,
-        htmlContent:renderHtml(envelope.text),
-        messageVersions:[{to:[{email:envelope.to}]}],
+        htmlContent:envelope.html??renderHtml(envelope.text),
+        // Only credential messages opt out of individual engagement tracking.
+        // Brevo may still rewrite links for aggregate tracking; verify actual delivery.
+        messageVersions:[{to:[{email:envelope.to,...(envelope.credentialMail?{contactPixelTrackingConsent:false,removeTrackingPixel:true}:{})}]}],
         headers:{idempotencyKey:jobId,"X-Mailin-custom":`delivery_id:${jobId}.${signDelivery(secret,jobId,envelope.to)}`},
       }),
     });

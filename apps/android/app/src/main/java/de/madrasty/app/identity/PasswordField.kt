@@ -1,4 +1,8 @@
 package de.madrasty.app.identity
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
@@ -21,6 +25,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -32,10 +38,33 @@ private val passwordLower = Regex("[a-z]")
 private val passwordDigit = Regex("[0-9]")
 private val passwordSymbol = Regex("""[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]""")
 
-internal fun meetsNewPasswordRequirements(value: String): Boolean =
-    value.length in 6..128 && passwordUpper.containsMatchIn(value) &&
-        passwordLower.containsMatchIn(value) && passwordDigit.containsMatchIn(value) &&
-        passwordSymbol.containsMatchIn(value)
+private const val passwordMinimum=8
+private const val passwordMaximum=128
+private fun newPasswordRules(value:String)=listOf(
+    value.length in passwordMinimum..passwordMaximum,
+    passwordUpper.containsMatchIn(value),passwordLower.containsMatchIn(value),
+    passwordDigit.containsMatchIn(value),passwordSymbol.containsMatchIn(value)
+)
+internal fun meetsNewPasswordRequirements(value: String): Boolean = newPasswordRules(value).all{it}
+
+@Composable
+internal fun PasswordChecklist(password:String,confirmation:String) {
+    val checks=newPasswordRules(password)+ (password.isNotEmpty()&&password==confirmation)
+    val descriptions=listOf(R.string.password_rule_length,R.string.password_rule_upper,R.string.password_rule_lower,
+        R.string.password_rule_digit,R.string.password_rule_symbol,R.string.password_rule_match)
+    val met=stringResource(R.string.password_rule_met)
+    val unmet=stringResource(R.string.password_rule_unmet)
+    Column(Modifier.fillMaxWidth().semantics{liveRegion=LiveRegionMode.Polite},verticalArrangement=Arrangement.spacedBy(3.dp)){
+        descriptions.forEachIndexed{index,label->
+            val good=checks[index]
+            val tint=if(good)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.fillMaxWidth().semantics(mergeDescendants=true){stateDescription=if(good)met else unmet}){
+                Text(if(good)"✓" else "✕",Modifier.width(20.dp).clearAndSetSemantics{},color=tint,style=MaterialTheme.typography.bodyMedium)
+                Text(if(index==0)stringResource(label,passwordMinimum,passwordMaximum)else stringResource(label),color=tint,style=MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
 
 @Composable
 internal fun PasswordField(value:String, onValueChange:(String)->Unit, label:Int, enabled:Boolean=true,

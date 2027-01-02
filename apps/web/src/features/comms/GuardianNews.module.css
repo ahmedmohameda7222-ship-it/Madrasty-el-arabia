@@ -1,0 +1,11 @@
+/* Parent-only counterpart of the approved Home Aktuelles card. */
+.list.list{gap:8px}
+.card{display:grid;gap:4px;padding:12px 14px;min-inline-size:0;background:var(--card);border:1px solid var(--rule);border-radius:14px;overflow-wrap:anywhere}
+.card h2{margin:0;font-size:1rem;line-height:1.45;font-weight:650;color:var(--ink)}
+.card time,.audience{display:block;font-size:var(--supporting-size);line-height:var(--supporting-line);font-weight:400;color:var(--muted)}
+.card p{display:block;margin:4px 0 0;white-space:pre-wrap;overflow:visible;-webkit-line-clamp:unset;font-size:1rem;color:var(--ink);line-height:1.55;font-weight:400}
+.card .action{display:inline-flex;justify-self:start;align-items:center;justify-content:center;min-block-size:48px;min-inline-size:48px;padding:8px 16px;margin-block-start:4px;border-radius:24px;background:var(--selected-container);color:var(--on-selected-container);text-decoration:none;font-size:var(--supporting-size);font-weight:600;white-space:normal;text-align:center;max-inline-size:100%}
+.card .action:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+.attachment{display:grid;gap:4px;justify-items:start;min-inline-size:0}
+.attachment p{font-size:var(--supporting-size);color:var(--muted)}

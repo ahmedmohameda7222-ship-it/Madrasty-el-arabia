@@ -13,14 +13,14 @@ test('exact signed owners only; alternate or duplicate Native rows cannot replac
   assert.equal(sources.length,19);
   assert.equal(new Set(sources.map(source=>source.artifact)).size,19);
   assert.equal(sources.filter(source=>source.kind==='web').length,15);
-  assert.equal(sources.filter(source=>source.owner==='AK-076').length,2);
+  assert.equal(sources.filter(source=>source.owner==='AK-076-owner-retired').length,2);
   assert.ok(!sources.some(source=>source.artifact.includes('security')));
   const row=matrix.find(row=>row.journey===sources[18].method&&row.width===390);
   assert.throws(()=>choiceSources(matrix.filter(item=>item!==row)),/Missing or duplicate/);
   assert.throws(()=>choiceSources([...matrix,row]),/Missing or duplicate/);
 });
 test('Import true reviewed control requires both exact trusted changes and fresh branch candidate',()=>{
-  const candidate='b'.repeat(40),source=sources[0],expected=[{path:'approved',sha256:'c'.repeat(64)}];
+  const candidate='b'.repeat(40),source={owner:'WF-068',profile:'ios'},expected=[{path:'approved',sha256:'c'.repeat(64)}];
   const value={candidate,owner:'WF-068',caseId:'UI-T02-05',fixture:'qa-'+ 'a'.repeat(32),adapter:'ios',locale:'ar',
     first:{labelHit:true,rtl:true,row:{height:48},input:{width:20,height:20},labelPoint:{x:89},glyph:{x:11}},
     second:{glyphHit:true},screenshots:expected,noWrites:true,unchangedSignedReview:true,

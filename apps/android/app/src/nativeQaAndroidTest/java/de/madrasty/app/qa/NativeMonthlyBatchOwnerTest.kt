@@ -120,7 +120,8 @@ class NativeMonthlyBatchOwnerTest {
             val payerBefore=obj(payerPath);assertEquals(binding.getInt("missingRevision"),payerBefore.getInt("revision"));assertEquals(0,payerBefore.getJSONArray("designations").length())
             assertTrue(payerBefore.getJSONArray("choices").rows().any{it.getString("id")==guardianId&&it.getBoolean("activeAccount")})
             phase="open-monthly-period"
-            touch(text(g(R.string.admin_start_invoice)))
+            touch(text(g(R.string.nav_more)) and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab))
+            touch(text(g(R.string.fee_issue)))
             compose.waitUntil(25_000){nav.value.page==WorkspacePage.IssueInvoices()}
             val monthOpen=hasTestTag("finance-month-open") and hasClickAction()
             val format=DateTimeFormatter.ofPattern("LLLL yyyy",Locale.GERMAN)

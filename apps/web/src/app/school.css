@@ -583,44 +583,23 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .school-shell[data-platform="android"] .class-settings-toggle > summary[data-class-disclosure="settings"] {min-block-size:56px;}
 .class-settings-toggle[open] > summary {margin-block-end:12px;}
 
-/* Admin start: scoped styles; the existing notebook artwork and shell are unchanged. */
+/* Admin start and retained task workspace: shared scoped styles. */
 .admin-start { display:grid; gap:20px; min-inline-size:0; max-inline-size:56rem; }
 .admin-start h2 { font-size:1.08rem; margin:0; }
 .admin-start-section { display:grid; gap:10px; min-inline-size:0; }
 .admin-start-date { display:flex; align-items:center; justify-content:space-between; color:var(--muted); font-size:.875rem; gap:8px; }
 .admin-start a:not(.hero-action) { text-decoration:none; }
-.admin-start-hero .role-hero { min-block-size:0; }
-.admin-start-hero .role-hero h2 { font-size:1.1rem; }
-.admin-start-hero .role-hero img { max-inline-size:32%; }
 .admin-start-panel { background:var(--card); border:1px solid var(--rule); border-radius:18px; padding:14px; display:grid; gap:10px; min-inline-size:0; }
-.admin-start-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr)); gap:8px; margin:0; }
-.admin-start-metrics .admin-start-panel { padding:12px 8px; gap:3px; }
-.admin-start-metrics svg,.admin-start-icon svg,.admin-start-actions svg { color:var(--primary); }
-.admin-start-metrics dd { font-size:1.7rem; font-weight:700; line-height:1.15; margin:4px 0 0; }
-.admin-start-metrics dt,.admin-start-muted,.admin-start-row small,.admin-start-split dt { color:var(--muted); font-size:.8rem; overflow-wrap:anywhere; }
-.admin-start-value { font-size:1.4rem; font-weight:700; overflow-wrap:anywhere; }
-.admin-start-attendance { display:flex; flex-wrap:wrap; align-items:center; gap:16px; }
-.admin-start-ring { display:grid; place-items:center; inline-size:max(86px,5.375rem); aspect-ratio:1; border-radius:50%; flex:none; }
-.admin-start-ring > span[aria-hidden] { inline-size:max(68px,4.25rem); aspect-ratio:1; display:grid; place-items:center; background:var(--card); border-radius:50%; font-weight:700; }
-.admin-start-attendance dl { flex:1; margin:0; display:grid; gap:5px; min-inline-size:0; }
-.admin-start-attendance dl div { display:flex; justify-content:space-between; gap:8px; }
-.admin-start-attendance dd,.admin-start-split dd { margin:0; font-weight:700; }
-.admin-start-split { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0; }
-.admin-start-split > div { background:var(--inset); border-radius:12px; padding:10px; overflow-wrap:anywhere; }
+.admin-start-muted,.admin-start-row small { color:var(--muted); font-size:.8rem; overflow-wrap:anywhere; }
 .admin-start-inline { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:44px; font-weight:600; font-size:.92rem; }
-.admin-start-actions { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,6rem),1fr)); gap:8px; }
-.admin-start-actions > :is(a,span) { display:grid; justify-items:center; align-content:start; gap:6px; text-align:center; color:var(--ink); font-size:.8rem; min-width:0; overflow-wrap:anywhere; }
-.admin-start-actions > :is(a,span) > span { background:var(--card); border:1px solid var(--rule); border-radius:16px; display:grid; place-items:center; width:52px; height:52px; }
 .admin-start-list { padding:0; gap:0; overflow:hidden; }
 .admin-start-list > p,.admin-start-zero { padding:12px; }
 .admin-start-row { display:flex; flex-wrap:nowrap; align-items:center; gap:10px; padding:12px; color:var(--ink); min-block-size:52px; min-inline-size:0; }
-.admin-start-row + .admin-start-row,.admin-start-links { border-block-start:1px solid var(--rule); }
-.admin-start-row > span:not(.admin-start-icon) { flex:1; min-width:0; overflow-wrap:anywhere; }
+.admin-start-row + .admin-start-row { border-block-start:1px solid var(--rule); }
+.admin-start-row > span { flex:1; min-width:0; overflow-wrap:anywhere; }
 .admin-start-row strong,.admin-start-row small { display:block; }
 .admin-start-row > svg { flex:none; width:18px; color:var(--muted); }
 .admin-start-row output { font-weight:700; font-variant-numeric:tabular-nums; }
-.admin-start-icon { display:grid; place-items:center; width:38px; height:38px; border-radius:12px; background:var(--inset); flex:none; }
-.admin-start-links { display:flex; justify-content:space-between; gap:12px; padding:12px; font-size:.85rem; }
 .admin-task-workspace { inline-size:100%; max-inline-size:47.5rem; }
 .admin-task-back { justify-self:start; }
 .admin-start-filter { display:grid; gap:8px; min-inline-size:0; }
@@ -639,15 +618,7 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .admin-queue-row:focus-visible { outline:2px solid var(--focus); outline-offset:-3px; }
 @media(min-width: 48rem) { .admin-start { gap:24px; } .admin-start-panel { padding:18px; } .admin-start-list { padding:0; } }
 
-.admin-start-hero .role-hero-summary { font-size:1.32rem; font-weight:700; line-height:1.25; margin-block:8px 10px; }
-.admin-start-hero .role-hero-summary[data-primary-kpi="true"] { font-size:2.25rem; line-height:2.75rem; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; padding-block:.3125rem; }
-.admin-start-hero .role-hero-highlights { list-style:none; padding:0; margin:0 0 12px; font-size:.82rem; line-height:1.45; display:grid; gap:4px; }
-.admin-start-hero .hero-highlight-link { display:flex; align-items:center; min-block-size:44px; color:inherit; text-decoration:underline; text-underline-offset:.2em; overflow-wrap:anywhere; }
-.admin-start-hero .role-hero > div { min-inline-size:0; }
-.admin-start-metrics .admin-start-panel { grid-template-rows:auto auto auto; align-content:start; }
-.admin-start-metrics .admin-start-panel dd { grid-row:2; }
-.admin-start-metrics .admin-start-panel dt { grid-row:3; }
-@media(max-width:22rem){ .admin-start-hero .role-hero img { display:block; max-inline-size:25%; } .role-hero { gap:8px; } .admin-start-actions > :is(a,span) > span { width:44px;height:44px; } }
+@media(max-width:22rem){ .role-hero { gap:8px; } }
 
 /* Communication person picker. Reuse application tokens and motion preferences. */
 .comms-directory { display:grid; gap:12px; min-inline-size:0; max-inline-size:680px; margin-inline:auto; }
@@ -963,6 +934,18 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .comms-notice-controls button[aria-pressed=true]{color:var(--on-selected-container);background:var(--selected-container)}
 .comms-notice-controls button[aria-pressed=false]{color:var(--ink);background:var(--card)}
 .comms-notice-controls>.comms-notice-mark-all{grid-column:1/-1}
+/* Only the Teacher inbox is simplified; Guardian/Admin keep the original controls. */
+.comms-notifications[data-notice-compact=true][data-mode=list] .comms-notice-controls{grid-template-columns:minmax(0,1fr)}
+.comms-notifications[data-notice-compact=true][data-mode=list] .comms-notice-list{gap:12px}
+.comms-notifications[data-notice-compact=true][data-mode=list] .comms-notice-row{grid-template-columns:12px minmax(0,1fr) 16px;min-block-size:64px;padding:10px 12px}
+.comms-notifications[data-notice-compact=true][data-mode=list] .comms-notice-copy{gap:3px;margin-inline:10px 8px}
+.comms-notifications[data-notice-compact=true][data-mode=list] .comms-notice-copy>span{font-weight:500}
+.comms-notifications[data-notice-compact=true][data-mode=list] .comms-notice-copy>strong{font-weight:700}
+.comms-notifications[data-notice-compact=true][data-mode=list] .comms-notice-group>li+li::before{inset-inline-start:34px;inset-inline-end:12px}
+.teacher-notice-dot{display:block;width:8px;height:8px;border-radius:50%;justify-self:center}
+.teacher-notice-dot[data-unread=true]{background:var(--primary)}
+.teacher-notice-unread-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
 .comms-notice-controls button[aria-pressed]:disabled{color:var(--on-disabled);background:var(--disabled-container);opacity:1}
 /* Fit the long German compound title without suppressing 200% reflow. */
 @container notice-list (max-width:400px){.comms-notifications[data-mode=list]:lang(de) > h1{--large-title-size:1.75rem}}
@@ -1027,6 +1010,22 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .family-workspace-heading,.family-profile-header{display:flex;align-items:center;gap:10px;min-inline-size:0}
 .family-workspace-heading h1,.family-profile-header h1,.family-wizard h1{font-size:clamp(1.35rem,5vw,1.85rem);line-height:1.25;margin:0;min-inline-size:0;overflow-wrap:anywhere}
 .family-workspace-heading h1{flex:1}
+.family-workspace[data-admin-directory=true]>.native-action-group{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.family-workspace[data-admin-directory=true]>.native-action-group>.native-button{min-block-size:48px;inline-size:100%}
+.family-directory-options{display:flex;align-items:center;justify-content:center;gap:6px;min-block-size:48px;min-inline-size:48px;padding-inline:12px}
+.family-workspace[data-admin-directory=true] .family-action-menu .family-list-row{justify-content:space-between}
+.family-directory-list[data-compact-directory=true] .family-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.family-directory-list[data-compact-directory=true] .family-search>.plain-button{min-block-size:48px;min-inline-size:48px;padding-inline:10px}
+.family-directory-list[data-compact-directory=true] .family-search .native-search-field{min-inline-size:0}
+.family-directory-list[data-compact-directory=true] .family-filter-panel{grid-template-columns:minmax(0,1fr)}
+.family-directory-class{display:grid;gap:8px;min-inline-size:0}
+.family-directory-class label{display:flex;align-items:center;gap:12px;min-inline-size:0}
+.family-directory-class select{flex:1;min-inline-size:0;max-inline-size:100%}
+.family-directory-class select{min-block-size:48px}
+.family-directory-list[data-compact-directory=true] .family-list-row{inline-size:100%;min-block-size:64px;padding:10px 12px}
+.family-directory-list[data-compact-directory=true] .family-row-label strong{display:block;-webkit-line-clamp:unset;overflow:visible}
+.family-directory-list[data-compact-directory=true] .family-row-label small{font-size:.875rem;line-height:1.35}
+
 .family-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .family-metrics button{display:grid;gap:4px;align-content:start;text-align:start;min-inline-size:0;border:1px solid var(--rule);border-radius:14px;background:var(--card);color:var(--ink);padding:12px;min-block-size:64px}
 .family-metrics strong{font-size:1.55rem;color:var(--primary);line-height:1.2}.family-metrics small{font-size:.82rem;color:var(--muted);overflow-wrap:normal}
@@ -1044,7 +1043,7 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .family-list-row>svg{flex:none;inline-size:18px;block-size:18px;color:var(--muted)}
 .family-group-profile .family-list-row>svg{inline-size:16px;block-size:16px}
 .family-group-profile .family-list li+li::before,.family-person-picker .family-list li+li::before{content:"";display:block;margin-inline-start:12px;border-block-start:1px solid var(--rule)}
-.family-group-profile .family-member-list li+li::before,.family-person-picker .family-list li+li::before{margin-inline-start:clamp(52px,12vw,62px)}
+.family-person-picker .family-list li+li::before{margin-inline-start:clamp(52px,12vw,62px)}
 .family-list-row:not(:disabled):active{background:var(--inset)}
 .family-list-row:disabled{background:var(--disabled-container);color:var(--on-disabled);cursor:default}
 .family-list-row:disabled :is(small,svg){color:var(--on-disabled)}
@@ -1061,20 +1060,28 @@ label.auth-card > select { min-inline-size: 0; inline-size: 100%; max-inline-siz
 .family-detail-card h2{font-size:1.05rem;line-height:1.3;margin:0 0 10px}
 .family-detail-card .group-list{margin:0}
 .family-group-profile{gap:12px}
-.family-group-profile .family-profile-header{row-gap:12px}
-.family-group-profile .family-profile-header>.plain-button{min-inline-size:44px}
-.school-shell[data-platform="android"] .family-group-profile :is(.family-profile-header>.plain-button,.family-add-action,.family-segments button,select),.school-shell[data-platform="android"] .family-workspace:has(>.family-group-profile)>.family-back{min-block-size:48px}
-.family-group-profile .family-add-action{margin-block-start:12px;min-inline-size:44px;white-space:normal}
-.family-group-profile .family-list-row+.family-sub-action{margin-block-start:12px}
-.family-group-attachment{display:grid;gap:12px;min-inline-size:0;overflow-wrap:anywhere}
+.family-group-header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-inline-size:0;padding:4px 0}
+.family-group-header h1{font-size:clamp(1.35rem,5vw,1.85rem);line-height:1.25;margin:0;min-inline-size:0;overflow-wrap:anywhere}
+.family-group-options{position:relative;flex:none}
+.family-group-options>.native-icon-button{min-inline-size:44px;min-block-size:44px}
+.family-group-options-menu{position:absolute;inset-block-start:calc(100% + 4px);inset-inline-end:0;z-index:5;min-inline-size:10rem;max-inline-size:min(75vw,18rem);padding:4px;background:var(--card);border:1px solid var(--rule);border-radius:12px;box-shadow:0 6px 20px #0002}
+.family-group-options-menu>.plain-button{inline-size:100%;min-block-size:44px;text-align:start;white-space:normal}
+.school-shell[data-platform="android"] .family-group-profile :is(.family-group-options>.native-icon-button,.family-group-options-menu>.plain-button,.family-add-action,select),.school-shell[data-platform="android"] .family-workspace:has(>.family-group-profile)>.family-back{min-block-size:48px}
+.family-group-profile .family-member-list{border:0;background:transparent}
+.family-group-profile .family-member-list .family-list-row{padding-inline:0;min-block-size:56px}
+.family-group-profile .family-member-list .family-row-label strong{display:block;-webkit-line-clamp:unset;overflow:visible}
+.family-group-profile .family-member-list .family-row-label small{font-size:.875rem;line-height:1.35}
+.family-group-profile .family-member-list li+li::before{margin-inline-start:0}
+.family-group-profile .family-add-action{margin-block-start:8px;min-inline-size:44px;white-space:normal}
+.family-group-profile .family-add-action svg{flex:none}
 .family-group-fields{margin:0;padding:0;border:0;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-inline-size:0}
 .family-group-cold{display:grid;gap:12px}
 .family-group-cold-header{display:grid;grid-template-columns:80px minmax(0,1fr);align-items:center;gap:12px}
 .family-group-cold-header>span{inline-size:80px;block-size:80px;border-radius:50%;background:var(--inset)}
 .family-group-cold-header i{display:block;inline-size:min(100%,14rem);block-size:1.05rem;border-radius:8px;background:var(--inset)}
 .family-group-cold-header i+i{margin-block-start:8px;inline-size:min(72%,9rem);block-size:.8rem}
-.family-group-profile .family-group-identity{inline-size:80px;block-size:80px}
-.family-group-profile .family-profile-header,.family-guardian-record .family-profile-header{--family-identity-size:80px}
+.family-group-cold-header[data-compact=true]{grid-template-columns:minmax(0,1fr);padding-block:12px}
+.family-guardian-record .family-profile-header{--family-identity-size:80px}
 .family-student-record .family-profile-header{--family-identity-size:48px}
 .family-student-record,.family-guardian-record{display:grid;min-inline-size:0;gap:12px}
 .family-guardian-link{min-inline-size:0;display:grid;gap:12px;padding:12px;overflow-wrap:anywhere}
@@ -1555,3 +1562,68 @@ dialog.native-overlay:not([open]) { display:none; }
  .family-directory-preview dl div{display:grid;gap:2px}
  .family-directory-preview dd{margin:0;font-size:.95rem}
 }
+
+/* Admin Schülerprofil: compact read-only identity and actual record actions. */
+.student-profile-compact .family-profile-header{grid-template-columns:minmax(0,1fr) auto;align-items:start;padding-block:4px;gap:12px}
+.student-profile-compact .family-profile-header>.student-profile-edit{grid-column:2;align-self:start;display:inline-flex;align-items:center;gap:6px;min-block-size:44px}
+.student-profile-compact .family-profile-header p{margin-block:5px;font-size:.875rem;line-height:1.45}
+.student-profile-compact .student-profile-rows{display:grid;grid-template-columns:minmax(0,1fr);gap:0;border:1px solid var(--rule);border-radius:12px;overflow:hidden}
+.student-profile-compact .student-profile-rows>a{display:flex;align-items:center;justify-content:space-between;text-align:start;border:0;border-radius:0;padding:10px 12px;min-block-size:48px}
+.student-profile-compact .student-profile-rows>a+a{border-block-start:1px solid var(--rule)}
+
+.student-profile-compact .family-profile-header>div{display:contents}
+.student-profile-compact .family-profile-header>div>h1{grid-area:1/1;align-self:center}
+.student-profile-compact .family-profile-header>div>div{grid-column:1/-1}
+.student-profile-compact .family-profile-header>.student-profile-edit{grid-row:1}
+.student-profile-compact .family-profile-header{row-gap:2px}
+.student-profile-compact section.auth-form{gap:6px;margin:0;padding:0}
+.student-profile-compact section.auth-form h2{margin:3px 0 2px;font-size:1rem}
+.student-profile-compact .student-profile-family-block{display:grid;gap:6px;min-inline-size:0}
+.student-profile-compact .family-list-row{min-block-size:48px;padding-block:8px}
+@media(max-width:360px){.student-profile-compact .family-profile-header{grid-template-columns:minmax(0,1fr) auto}.student-profile-compact .family-profile-header>.student-profile-edit{grid-column:2;padding-inline:8px}.student-profile-compact .family-profile-header h1{font-size:1.15rem;overflow-wrap:anywhere}}
+
+.student-profile-compact .student-profile-rows>a>svg{flex:none;color:var(--muted)}
+
+/* Admin guardian record mirrors the student read-only compact profile, no pictures. */
+.guardian-profile-compact .family-profile-header{grid-template-columns:minmax(0,1fr) auto;align-items:start;padding-block:4px;gap:4px 12px}
+.guardian-profile-compact .family-profile-header>div{display:contents}
+.guardian-profile-compact .family-profile-header h1{grid-area:1/1;align-self:center;overflow-wrap:anywhere}
+.guardian-profile-compact .guardian-contact-summary{grid-column:1/-1;min-inline-size:0;overflow-wrap:anywhere}
+.guardian-profile-compact .guardian-contact-summary p{margin-block:5px;font-size:.875rem;line-height:1.45}
+.guardian-profile-compact .family-profile-header>.guardian-profile-edit{grid-column:2;grid-row:1;align-self:start;display:inline-flex;align-items:center;gap:6px;min-block-size:44px}
+.guardian-profile-compact section.auth-form{gap:6px;margin:0;padding:0}
+.guardian-profile-compact section.auth-form h2,.guardian-profile-compact section.auth-form h3{margin:3px 0 2px;font-size:1rem}
+.guardian-profile-compact .family-guardian-link{padding:10px 12px;gap:6px}
+.guardian-profile-compact .family-guardian-link>.family-profile-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:6px}
+.guardian-profile-compact .family-guardian-link .family-profile-actions>button{flex:none;min-block-size:44px;block-size:auto;white-space:normal}
+@media(max-width:360px){.guardian-profile-compact .family-profile-header h1{font-size:1.15rem}.guardian-profile-compact .guardian-profile-edit{padding-inline:8px}}
+
+/* Admin class directory: current scope, compact real rows, and explicit task entry. */
+.class-directory-top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-inline-size:0;flex-wrap:wrap}
+.class-directory-top h2,.class-directory-top h3,.class-detail-heading h2{margin:0;min-inline-size:0;overflow-wrap:anywhere}
+.class-directory-top p{margin:4px 0;color:var(--muted);font-size:.875rem;overflow-wrap:anywhere}
+.class-directory-options[hidden]{display:none!important}
+.class-directory-options{border-block-start:1px solid var(--rule);padding-block-start:10px}
+.class-directory-list{padding:0;margin:0;list-style:none}
+.class-directory-row{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:start;width:100%;border:0;background:transparent;color:var(--ink);padding:12px;min-block-size:56px;font:inherit;cursor:pointer}
+.class-directory-row>span{display:grid;gap:4px;min-inline-size:0;overflow-wrap:anywhere}
+.class-directory-row small,.class-detail-heading small{color:var(--muted);font-size:.875rem}
+.class-directory-row svg{flex:none;color:var(--muted)}
+.class-directory-row:focus-visible{outline:2px solid var(--primary);outline-offset:-3px}
+.class-directory-row:disabled{opacity:.6;cursor:not-allowed}
+.class-directory-list>li+li{border-block-start:1px solid var(--rule)}
+.class-detail-heading{display:grid;gap:5px;min-inline-size:0}
+.class-detail-heading>.plain-button{justify-self:start}
+.class-roster-identity>a{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--ink);text-decoration:none;min-block-size:44px}
+.class-roster-actions{align-items:center;gap:6px;flex-wrap:wrap}
+.class-roster-actions>button{min-block-size:44px;block-size:auto;flex:0 1 auto}
+/* Keep class identity and scope together, leaving room for the actual roster. */
+.school-content:has(.class-year-panel){gap:12px}
+.class-year-panel.enrollment-surface{padding:12px;gap:8px}
+.class-year-panel>.class-directory-top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start}
+.class-year-panel>.class-directory-top>button{margin:0;align-self:start;min-block-size:44px}
+.class-year-panel>.auth-form{gap:8px}
+.class-year-panel .class-settings-toggle{margin-block:2px;padding:8px 12px}
+.class-year-panel :is(.class-detail-heading>.plain-button,.auth-form>a.plain-button){min-block-size:44px}
+.class-year-panel .class-detail-heading{gap:4px}
+.class-year-panel .class-detail-heading>small{margin-block:0}

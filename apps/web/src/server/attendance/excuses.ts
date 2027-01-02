@@ -1,4 +1,5 @@
 import "server-only";
+import {assertLegacyAttendanceWrite} from "./lessons";
 import {
   attendanceRowDetail, familyExcuseCommandReceipt, familyExcuseDay, familyExcuseReceipt,
   type actualArrivalInput, type familyExcuseInput,
@@ -40,19 +41,37 @@ async function oneReceipt(tx:Transaction,childId:string,date:string,id:string){
 export function readFamilyExcuses(actor:ActorContext,childId:string,requested?:string){
   return withActor(actor,async(tx)=>{
     const child=await requireChild(actor,tx,childId);
-    const [value]=await tx<{day:string|null}[]>`select coalesce(${requested??null}::date,app.school_today())::text as day`;
-    if(!value?.day)throw new ApiError("unavailable");
-    const schoolDate=value.day;
-    return familyExcuseDay.parse({child,schoolDate,teachingDay:await teachingDay(tx,childId,schoolDate),
+    // Bound the picker to the existing calendar authority and child's effective enrollment.
+    // The existing per-day POST still rechecks teaching eligibility and all sheet/row locks.
+    const [clock]=await tx<{today:string|null}[]>`select app.school_today()::text as today`;
+    if(!clock?.today)throw new ApiError("unavailable");
+    const today=clock.today;
+    const dates=await tx<{date:string}[]>`
+      select distinct d.day::date::text as date
+      from app.enrollment e
+      cross join lateral generate_series(
+        greatest(e.effective_from,${today}::date-366)::timestamp,
+        least(e.effective_until-1,${today}::date+366)::timestamp,
+        interval '1 day'
+      ) d(day)
+      where e.student_id=${childId} and e.voided_at is null
+        and app.family_excuse_day(${childId},d.day::date)
+      order by date`;
+    const lessonDates=dates.map(({date})=>date);
+    // Keep an explicit historical receipt deep link intact; default to the nearest
+    // upcoming teaching day. Past dates require an explicit choice.
+    const schoolDate=requested??lessonDates.find(date=>date>=today)??today;
+    return familyExcuseDay.parse({child,schoolDate,lessonDates,teachingDay:await teachingDay(tx,childId,schoolDate),
       receipts:await receipts(tx,childId,schoolDate)});
   });
 }
 
 export function submitFamilyExcuse(actor:ActorContext,childId:string,key:string|null,input:z.infer<typeof familyExcuseInput>){
   return commitCommand(actor,"attendance.family_excuse.create",key,hashCommand({childId,schoolDate:input.schoolDate,reason:input.reason,...(input.note?{note:input.note}:{}),...(input.documentId?{documentId:input.documentId}:{})}),{
-    authorize:async(tx)=>{await requireChild(actor,tx,childId);},
+    authorize:async(tx)=>{await assertLegacyAttendanceWrite(tx);await requireChild(actor,tx,childId);},
     mutate:async(tx)=>{
       await tx`select app.lock_school_calendar()`;
+      await assertLegacyAttendanceWrite(tx);
       if(!await teachingDay(tx,childId,input.schoolDate))throw new ApiError("closed_day");
       const [created]=await tx<{id:string}[]>`
         select excuse_key as id from app.record_family_excuse_v2(${childId},${input.schoolDate}::date,${input.reason},${input.note??null}::text)`;
@@ -70,8 +89,9 @@ export function withdrawFamilyExcuse(actor:ActorContext,childId:string,id:string
     return row.date;
   }
   return commitCommand(actor,"attendance.family_excuse.withdraw",key,hashCommand({childId,id,revision}),{
-    authorize:async(tx)=>{await ownDate(tx);},
+    authorize:async(tx)=>{await assertLegacyAttendanceWrite(tx);await ownDate(tx);},
     mutate:async(tx)=>{
+      await tx`select app.lock_school_calendar()`;await assertLegacyAttendanceWrite(tx);
       const date=await ownDate(tx);
       const [result]=await tx<{revision:number|null}[]>`
         select app.withdraw_family_excuse(${childId},${id},${revision}) as revision`;
@@ -106,9 +126,10 @@ export function confirmArrival(actor:ActorContext,id:string,key:string|null,inpu
     return data;
   }
   return commitCommand(actor,"attendance.row.confirm_arrival",key,hashCommand({id,...input}),{
-    authorize:async(tx)=>{await markable(tx);},
+    authorize:async(tx)=>{await assertLegacyAttendanceWrite(tx);await markable(tx);},
     mutate:async(tx)=>{
       await tx`select app.lock_school_calendar()`;
+      await assertLegacyAttendanceWrite(tx);
       const current=await markable(tx);
       const [calendar]=await tx<{open:boolean}[]>`
         select app.attendance_open_for_writes(${current.classId},${current.schoolDate}::date) as open`;

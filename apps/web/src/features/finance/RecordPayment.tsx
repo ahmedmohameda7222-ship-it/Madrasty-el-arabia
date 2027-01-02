@@ -1,12 +1,14 @@
 "use client";
 
 import css from "./FinanceWorkspace.module.css";
+import simpleCss from "./SimplePayment.module.css";
+import {Icon} from "@/ui/Icon";
 import {FinanceDateField,financeDate} from "./FinanceDateField";
 
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {useEffect,useLayoutEffect,useRef,useState,type FormEvent} from "react";
-import {invoiceDetail,receiptMutation,receiptDetail,receiptOptions,recordReceiptInput,schoolDateSchema,type Locale} from "@madrasty/contracts";
+import {hasExactReceiptAllocations,invoiceDetail,receiptMutation,receiptDetail,receiptOptions,recordReceiptInput,schoolDateSchema,type Locale} from "@madrasty/contracts";
 import {PaymentRecoveryNotice,usePaymentRecovery,type PaymentRecoveryOwner} from "./PaymentRecovery";
 import {ApiResponseError,requestApi} from "@/api/client";
 import {TimetableRead,timetableError,useTimetableRead} from "@/features/school/timetable/shared";
@@ -42,7 +44,7 @@ export function RecordPayment({locale,invoice,advanced=false,listQuery="",fromLi
   const ar=locale==="ar",text=receiptCopy[locale],options=useTimetableRead("/finance/receipt-options",receiptOptions);
   const router=useRouter(),recovery=usePaymentRecovery();
   const root=`/${locale}/school/more`,listHref=root+"/invoices"+(listQuery?"?"+listQuery:""),invoiceHref=invoice?root+"/invoices?invoice="+invoice+(listQuery?"&"+listQuery:""):listHref;
-  const exitHref=invoice?(fromList?listHref:invoiceHref):advanced?root+"/receipts":listHref;
+  const exitHref=invoice?(fromList?listHref:invoiceHref):listHref;
   const discardLabel=ar?"تجاهل التغييرات غير المحفوظة؟":"Nicht gespeicherte Änderungen verwerfen?";
   const paymentPending=useRef(false),back=useRef<HTMLAnchorElement>(null),discardOrigin=useRef<HTMLElement|null>(null);
   const [blockingExit,setBlockingExit]=useState(false),[exitNotice,setExitNotice]=useState(false);
@@ -212,10 +214,10 @@ function SimpleInvoicePayment({locale,options,initial,paymentCurrent,listHref,in
   }
   if(receipt){
     const balance=receipt.items[0].balanceMinor;
-    return <div className="notice auth-form" role="status">
-      <h2 ref={confirmedReceiptFocus} tabIndex={-1}>{ar?"تم تسجيل السداد":"Zahlung erfasst"}</h2>
-      <p>{balance===0?(ar?"مدفوعة بالكامل":"Bezahlt"):(ar?"مدفوعة جزئيًا":"Teilweise bezahlt")}</p>
-      <p>{ar?"المتبقي":"Offener Betrag"} · <bdi>{financeAmount(balance,currency,locale)}</bdi></p>
+    return <div className={`${simpleCss.receipt} auth-form`} role="status">
+      <div className={simpleCss.confirmed}><Icon name="check"/><h2 ref={confirmedReceiptFocus} tabIndex={-1}>{ar?"تم تسجيل السداد":"Zahlung erfasst"}</h2></div>
+      <p><bdi>{receipt.receiptNumber}</bdi> · {balance===0?(ar?"مدفوعة بالكامل":"Bezahlt"):(ar?"مدفوعة جزئيًا":"Teilweise bezahlt")}</p>
+      <div className={simpleCss.remaining}><span>{ar?"المتبقي بعد هذه الدفعة":"Nach dieser Zahlung offen"}</span><strong><bdi>{financeAmount(balance,currency,locale)}</bdi></strong></div>
       <Link className="primary-button" href={listHref}>{ar?"تم · العودة إلى الفواتير":"Fertig · Zu Rechnungen"}</Link>
       <Link className="plain-button" href={root+"/receipts?receipt="+receipt.id+"&invoice="+initial.id+(listQuery?"&"+listQuery:"")}>{ar?"عرض إيصال السداد":"Zahlungsbeleg ansehen"}</Link>
       <Link className="plain-button" href={invoiceHref}>{ar?"عرض الفاتورة":"Rechnung ansehen"}</Link>
@@ -228,20 +230,26 @@ function SimpleInvoicePayment({locale,options,initial,paymentCurrent,listHref,in
       submitting.current=true;onPending(true);setBusy(true);
       void verifyRecorded(pendingProof.posted,pendingProof.intent).finally(()=>{submitting.current=false;onPending(false);setBusy(false);});
     }}>{ar?"تحقق من الإيصال":"Beleg prüfen"}</NativeButton>}
-    <Link className="plain-button" href={root+"/receipts"}>{ar?"سجل المدفوعات":"Zahlungsverlauf"}</Link>
+    <Link className="plain-button" href={root+"/receipts?view=cashbook"}>{ar?"الخزنة والبنك":"Kasse & Bank"}</Link>
   </div>;
   if(unavailable&&!freezeAttempt)return <p role="status">{ar?"لا يمكن تسجيل سداد لهذه الفاتورة. راجع حالتها أو العملة.":"Für diese Rechnung kann keine Zahlung erfasst werden. Prüfe Status und Währung."}</p>;
-  return <form className="auth-form" noValidate onSubmit={submit}>
-    <p><strong><bdi>{initial.studentName}</bdi></strong> · <bdi>{initial.invoiceNumber}</bdi></p>
-    <div className={css.balance}><small>{ar?"المبلغ المتبقي":"Offener Betrag"}</small><strong><bdi dir="ltr">{financeAmount(initial.balanceMinor,currency,locale)}</bdi></strong></div>
+  return <form className={`auth-form ${simpleCss.form}`} noValidate onSubmit={submit}>
+    <div className={simpleCss.invoice}>
+      <p><strong><bdi>{initial.studentName}</bdi></strong><small><bdi>{initial.invoiceNumber}</bdi></small></p>
+      <div><small>{ar?"المبلغ المتبقي":"Offener Betrag"}</small><strong className={simpleCss.openBalance}><bdi dir="ltr">{financeAmount(initial.balanceMinor,currency,locale)}</bdi></strong></div>
+    </div>
     <label className={css.amountInput}><span className={css.amountLabel}>{ar?"المبلغ المستلم":"Erhaltener Betrag"} <bdi>{currency}</bdi></span><input value={amount} inputMode="decimal" dir="ltr" maxLength={22} disabled={editBlocked} aria-invalid={attempted&&!!amountError} onChange={event=>setAmount(event.target.value)}/></label>
     {attempted&&amountError&&<p role="alert">{amountError}</p>}
-    {options.cashEnabled&&<label>{ar?"طريقة الدفع":"Zahlungsart"}<select value={method} disabled={editBlocked} onChange={event=>setMethod(event.target.value==="cash"?"cash":"bank")}><option value="cash">{text.cash}</option><option value="bank">{text.bank}</option></select></label>}
-    {!options.cashEnabled&&<p>{text.bank}</p>}
+    <fieldset className={simpleCss.methods} disabled={editBlocked}><legend>{ar?"طريقة الدفع":"Zahlungsart"}</legend>
+      <div className={simpleCss.segment}>
+        {options.cashEnabled&&<NativeButton aria-pressed={method==="cash"} variant={method==="cash"?"primary":"secondary"} onClick={()=>setMethod("cash")}>{method==="cash"&&<Icon name="check"/>}{ar?"نقدًا":"Bar"}</NativeButton>}
+        <NativeButton aria-pressed={method==="bank"} variant={method==="bank"?"primary":"secondary"} onClick={()=>setMethod("bank")}>{method==="bank"&&<Icon name="check"/>}{ar?"تحويل بنكي":"Überweisung"}</NativeButton>
+      </div>
+    </fieldset>
     {method==="bank"&&<><label>{ar?"مرجع التحويل البنكي":"Buchungsreferenz"}<input value={reference} dir="auto" maxLength={160} disabled={editBlocked} aria-invalid={attempted&&!!referenceError} onChange={event=>setReference(event.target.value)}/></label>{attempted&&referenceError&&<p role="alert">{referenceError}</p>}</>}
-    <button type="button" className="plain-button" disabled={editBlocked} aria-expanded={showDate} onClick={()=>setShowDate(v=>!v)}>{text.received} · <bdi>{date===options.schoolDate?(ar?"اليوم":"Heute"):financeDate(date,locale)}</bdi></button>
+    <NativeButton className={simpleCss.dateButton} disabled={editBlocked} aria-expanded={showDate} onClick={()=>setShowDate(v=>!v)}>{text.received} · <bdi>{date===options.schoolDate?(ar?"اليوم":"Heute"):financeDate(date,locale)}</bdi><Icon name="chevron"/></NativeButton>
     {showDate&&<FinanceDateField locale={locale} label={text.received} type="date" value={date} min="1900-01-01" max={options.schoolDate} disabled={editBlocked} aria-invalid={attempted&&!!dateError} onChange={event=>setDate(event.target.value)}/>}
-    {received!==null&&<p>{ar?"المتبقي بعد السداد":"Danach offen"} · <bdi dir="ltr">{financeAmount(initial.balanceMinor-received,currency,locale)}</bdi></p>}
+    {received!==null&&<p className={simpleCss.remaining} aria-live="polite"><span>{ar?"المتبقي بعد السداد":"Danach offen"}</span><strong><bdi dir="ltr">{financeAmount(initial.balanceMinor-received,currency,locale)}</bdi></strong></p>}
     {attempted&&dateError&&<p role="alert">{dateError}</p>}
     {error&&<p role="alert" ref={errorFocus} tabIndex={-1}>{error}</p>}
     {(restoreNeeded||outdated)&&!freezeAttempt&&<NativeButton disabled={busy} onClick={()=>{
@@ -250,7 +258,7 @@ function SimpleInvoicePayment({locale,options,initial,paymentCurrent,listHref,in
     }}>{outdated?(ar?"راجعت المبلغ المحدّث":"Aktuellen Betrag übernehmen"):(ar?"تحديث الفاتورة":"Rechnung aktualisieren")}</NativeButton>}
     <NativeActionGroup className={css.formAction} aria-busy={busy}><NativeButton type="submit" variant="primary" busy={busy} busyLabel={ar?"جاري التسجيل…":"Wird gespeichert…"}
       disabled={!paymentCurrent||!freezeAttempt&&(restoreNeeded||outdated)}>{freezeAttempt?(ar?"أعد نفس محاولة التسجيل":"Dieselbe Buchung erneut versuchen"):(ar?"تأكيد السداد":"Zahlung bestätigen")}</NativeButton></NativeActionGroup>
-    {!freezeAttempt&&<details className={css.disclosure}><summary>{ar?"خيارات أخرى":"Weitere Optionen"}</summary><Link ref={alternate} className="plain-button" href={advancedHref} aria-disabled={busy||undefined} onNavigate={event=>{if(onExit(advancedHref,alternate.current))event.preventDefault();}}>{ar?"سداد عدة فواتير أو مبلغ زائد":"Mehrere Rechnungen oder Überzahlung"}</Link></details>}
+    {!freezeAttempt&&<details className={css.disclosure}><summary>{ar?"خيارات أخرى":"Weitere Optionen"}</summary><Link ref={alternate} className="plain-button" href={advancedHref} aria-disabled={busy||undefined} onNavigate={event=>{if(onExit(advancedHref,alternate.current))event.preventDefault();}}>{ar?"سداد عدة فواتير":"Mehrere Rechnungen bezahlen"}</Link></details>}
   </form>;
 }
 
@@ -258,7 +266,7 @@ type AdvancedAllocation={invoice:InvoiceCandidate;amount:string};
 type ReviewedPayment={scope:string;intent:PaymentIntent;rows:AdvancedAllocation[];assigned:number};
 function advancedPaymentPostingMatches(posted:Posting,preview:ReviewedPayment){
   const {intent}=preview,allocations=intent.allocations??[],remainder=intent.amountMinor-preview.assigned;
-  return posted.state===(remainder>0?"needs_matching":"allocated")&&posted.revision===(allocations.length?2:1)&&
+  return allocations.length>0&&remainder===0&&posted.state==="allocated"&&posted.revision===2&&
     posted.remainderMinor===remainder&&posted.items.length===allocations.length&&
     new Set(posted.items.map(item=>item.invoiceId)).size===posted.items.length&&
     new Set(posted.items.map(item=>item.allocationId)).size===posted.items.length&&posted.items.every(item=>{
@@ -315,11 +323,12 @@ function PaymentForm({locale,options,initial,paymentCurrent,onPending,onDirty,re
   const assigned=allocations.reduce((sum,line)=>sum+(line.amountMinor??0),0);
   const received=inputAmountMinor(amount,currency,100000000000000);
   const validDate=schoolDateSchema.safeParse(date).success&&date>="1900-01-01"&&date<=options.schoolDate;
-  const validRows=rows.length<=100&&rows.every(row=>row.invoice.currency===currency&&row.invoice.balanceMinor>0&&row.invoice.state!=="cancelled");
+  const validRows=rows.length>0&&rows.length<=100&&rows.every(row=>row.invoice.currency===currency&&row.invoice.balanceMinor>0&&row.invoice.state!=="cancelled");
   const input=recordReceiptInput.safeParse({externalReceiptRef:method==="cash"?(cashReference.current||"CASH-PREVIEW"):reference,
     method,receivedDate:date,currency,amountMinor:received,...(rows.length?{allocations}:{}),verified});
   const samePayerAnchor=rows[0]?.invoice.id;
-  const canPrepare=paymentCurrent&&validDate&&validRows&&(method!=="cash"||options.cashEnabled)&&input.success&&!reloadNeeded&&!reloading;
+  const exactAllocation=received!==null&&assigned===received&&allocations.every(line=>line.amountMinor!==null);
+  const canPrepare=paymentCurrent&&validDate&&validRows&&exactAllocation&&(method!=="cash"||options.cashEnabled)&&input.success&&hasExactReceiptAllocations(input.data)&&!reloadNeeded&&!reloading;
   function explain(message:string){setError(message);requestAnimationFrame(()=>errorFocus.current?.focus({preventScroll:true}));}
   function prepare(event:FormEvent){
     event.preventDefault();
@@ -346,7 +355,7 @@ function PaymentForm({locale,options,initial,paymentCurrent,onPending,onDirty,re
   }
   async function confirm(){
     const lockedReview=frozenReview??preview;
-    if(!lockedReview||confirming.current||lockedReview.scope!==scope||!paymentCurrent||needsReceiptProof||uncertainPosting)return;
+    if(!lockedReview||!lockedReview.intent.allocations?.length||lockedReview.assigned!==lockedReview.intent.amountMinor||confirming.current||lockedReview.scope!==scope||!paymentCurrent||needsReceiptProof||uncertainPosting)return;
     if(!frozenReview&&(lockedReview.intent.receivedDate>options.schoolDate||lockedReview.intent.method==="cash"&&!options.cashEnabled))return;
     confirming.current=true;onPending(true);setBusy(true);setError("");
     try{
@@ -416,7 +425,7 @@ function PaymentForm({locale,options,initial,paymentCurrent,onPending,onDirty,re
         confirming.current=true;onPending(true);setBusy(true);
         void verifyAdvancedReceipt(needsReceiptProof.posted,needsReceiptProof.review).finally(()=>{confirming.current=false;onPending(false);setBusy(false);});
       }}>{ar?"تحقق من الإيصال":"Beleg prüfen"}</NativeButton>}
-      <Link className="plain-button" href={`/${locale}/school/more/receipts`}>{ar?"سجل المدفوعات":"Zahlungsverlauf"}</Link>
+      <Link className="plain-button" href={`/${locale}/school/more/receipts?view=cashbook`}>{ar?"الخزنة والبنك":"Kasse & Bank"}</Link>
     </div>:preview?<div className="auth-form">
       <h2 ref={reviewFocus} tabIndex={-1}>{text.preview}</h2>
       <p>{text[preview.intent.method]} · <bdi>{financeDate(preview.intent.receivedDate,locale)}</bdi></p>
@@ -426,7 +435,6 @@ function PaymentForm({locale,options,initial,paymentCurrent,onPending,onDirty,re
         const line=preview.intent.allocations?.find(allocation=>allocation.invoiceId===row.invoice.id);
         return line?<p key={row.invoice.id}><bdi>{row.invoice.studentName}</bdi> · <bdi>{row.invoice.invoiceNumber}</bdi> · <bdi dir="ltr">{financeAmount(line.amountMinor,currency,locale)}</bdi></p>:null;
       })}
-      <p>{text.remainder} · <bdi dir="ltr">{financeAmount(preview.intent.amountMinor-preview.assigned,currency,locale)}</bdi></p>
       <NativeActionGroup className={css.formAction} aria-busy={busy}>
         <NativeButton variant="primary" disabled={!paymentCurrent} busy={busy} busyLabel={ar?"جاري التسجيل…":"Wird gespeichert…"} onClick={()=>void confirm()}>
           {frozenReview?(ar?"أعد نفس محاولة التسجيل":"Dieselbe Buchung erneut versuchen"):text.confirm}</NativeButton>
@@ -451,11 +459,10 @@ function PaymentForm({locale,options,initial,paymentCurrent,onPending,onDirty,re
           <label>{text.amount}<input dir="ltr" inputMode="decimal" value={row.amount} aria-invalid={allocations[index].amountMinor===null} onChange={e=>updateRows(rows.map((item,i)=>i===index?{...item,amount:e.target.value}:item))}/></label>
           <NativeButton onClick={()=>{setPicker(false);updateRows(rows.filter((_,i)=>i!==index));}}>{text.remove}</NativeButton>
         </div>)}
-        <NativeButton disabled={rows.length>=100} onClick={()=>{setPayerAnchor(samePayerAnchor);setPicker(payerAnchor!==samePayerAnchor||!picker);}}>{ar?"+ اختيار فاتورة (اختياري)":"+ Rechnung auswählen (optional)"}</NativeButton>
-        {rows.length>0&&<NativeButton disabled={rows.length>=100} onClick={()=>{setPayerAnchor(rows[0].invoice.id);setPicker(!picker||payerAnchor!==rows[0].invoice.id);}}>{ar?"فواتير نفس مسؤول السداد":"Weitere Rechnungen desselben Zahlers"}</NativeButton>}
+        <NativeButton disabled={rows.length>=100} onClick={()=>{setPayerAnchor(samePayerAnchor);setPicker(payerAnchor!==samePayerAnchor||!picker);}}>{ar?"+ اختيار فاتورة":"+ Rechnung auswählen"}</NativeButton>
         {rows.length>0&&<p className={css.secondary}>{text.applied} · <bdi dir="ltr">{financeAmount(assigned,currency,locale)}</bdi></p>}
         {received!==null&&assigned>received&&<p role="alert">{ar?"المبلغ المخصص للفواتير أكبر من المبلغ المستلم. عدّل مبالغ الفواتير أو صحّح المبلغ المستلم.":"Die Rechnungsbeträge übersteigen den erhaltenen Betrag. Bitte die Zuordnung oder den erhaltenen Betrag korrigieren."}</p>}
-        {received!==null&&received>assigned&&<p className={css.secondary}>{text.remainder} · <bdi dir="ltr">{financeAmount(received-assigned,currency,locale)}</bdi></p>}
+        {received!==null&&received>assigned&&<p role="alert">{ar?"يجب توزيع كامل المبلغ المستلم على الفواتير المختارة.":"Der gesamte erhaltene Betrag muss den ausgewählten Rechnungen zugeordnet sein."}</p>}
         <label className={css.checkRow}><input type="checkbox" checked={verified} onChange={event=>setVerified(event.target.checked)}/>{text.verification}</label>
         <NativeActionGroup className={css.formAction}><NativeButton type="submit" variant="primary" disabled={!canPrepare}>{text.preview}</NativeButton></NativeActionGroup>
       </form>

@@ -10,8 +10,8 @@ import {localOrigin,performanceProduction} from "../support/target";
 const adapter=process.env.QA_V3_HOMEWORK_EMPTY_ADAPTER??"android";
 test.use({...browserOptionsFor(adapter),serviceWorkers:"block"});
 const entries=[
- {locale:"de",heading:"Hausaufgaben",empty:"Für dieses Kind sind derzeit keine Hausaufgaben eingetragen.",create:"Hausaufgabe anlegen"},
- {locale:"ar",heading:"الواجبات",empty:"لا توجد واجبات مسجلة لهذا الطفل حاليًا.",create:"إضافة واجب"},
+ {locale:"de",heading:"Hausaufgaben",empty:"Keine offenen Hausaufgaben",create:"Hausaufgabe anlegen"},
+ {locale:"ar",heading:"الواجبات",empty:"لا توجد واجبات مفتوحة",create:"إضافة واجب"},
 ] as const;
 
 test("UI-T09-08 signed Guardian chosen Homework owner has real zero and no create action in both locales",async({page,context,browserName})=>{
@@ -63,7 +63,10 @@ test("UI-T09-08 signed Guardian chosen Homework owner has real zero and no creat
    const visible=owner.locator('[data-async-state="empty"][role="status"]');
    await expect(visible).toHaveText(entry.empty);
    await expect(owner.locator('[role="alert"],[data-async-state="filtered-empty"]')).toHaveCount(0);
-   await expect(owner.locator("button,a,form")).toHaveCount(0);
+   await expect(owner.locator("button,a,form")).toHaveCount(2);
+   const completed=owner.getByRole("button",{name:entry.locale==="ar"?"مكتملة":"Abgeschlossen",exact:true});await completed.click();
+   await expect(visible).toHaveText(entry.locale==="ar"?"لا توجد واجبات مكتملة":"Keine abgeschlossenen Hausaufgaben");
+   await owner.getByRole("button",{name:entry.locale==="ar"?"مفتوحة":"Offen",exact:true}).click();await expect(visible).toHaveText(entry.empty);
    await expect(main.getByRole("button",{name:entry.create,exact:true})).toHaveCount(0);
    await expect(main.getByRole("link",{name:entry.create,exact:true})).toHaveCount(0);
    const path="qa-artifacts/ui-after/homework-authorized-empty-"+adapter+"-"+entry.locale+".png";

@@ -103,7 +103,7 @@ test('push routing resolves in Bash without provider expression growth or wideni
   const laneNames=launch(selectorScript,'',undefined,'V3_WEB_MATRIX_ROUTING_RECOVERY').lanes.include.map(row=>row.lane).sort();
   assert.deepEqual(laneNames,[
     'calendar-desktop-press-feedback',
-    ...['conversation-menu-edge','family-import-mapping-edit','gradebook-numeric'].flatMap(owner=>
+    ...['conversation-menu-edge','family-import-retired','gradebook-numeric'].flatMap(owner=>
       ['android','ios','web'].map(profile=>owner+'-'+profile)),
   ].sort());
 });

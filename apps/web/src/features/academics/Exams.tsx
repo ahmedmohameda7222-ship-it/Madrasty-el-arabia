@@ -6,7 +6,7 @@ import { useCallback,useEffect,useId,useLayoutEffect,useRef,useState,type FormEv
 import { useSearchParams } from "next/navigation";
 import { z } from "zod";
 import {
-  examAnnounce,examAnnouncementReceipt,examChange,examCreate,examEntry,examKind,examRoom,schoolDateSchema,lessonReceipt,
+  examAnnounce,examAnnouncementReceipt,examEntry,examRoom,schoolDateSchema,
   childSummarySchema,curriculumOffering,curriculumSubject,type CurriculumOffering,type ExamEntry,type Locale,
 } from "@madrasty/contracts";
 import { ApiResponseError,requestApi } from "@/api/client";
@@ -20,16 +20,18 @@ import { AsyncRegion,AsyncSurface } from "@/ui/AsyncSurface";
 import { ConfirmedAt } from "@/ui/RecordValues";
 import { useAcademicBack } from "@/ui/Shell";
 import { contextualBack } from "@/ui/contextual-back";
-import { AcademicPageItems,AcademicReadError,AcademicScopeValue,offeringText,scoreInput,useAcademicPage,
+import { AcademicPageItems,AcademicReadError,AcademicScopeValue,offeringText,useAcademicPage,
   loadAcademicGuardianChildren,useAcademicDraftExit,type AcademicDraftExitGate } from "./shared";
 import { ExamMarks } from "./ExamMarks";
 import { examCopy,examPoints } from "./exam-copy";
+import { TeacherExamCreate } from "./TeacherExamCreate";
+import teacherStyles from "./TeacherExams.module.css";
 
 const examRows=examEntry.array(),roomRows=examRoom.array();
 const roomLabel=(locale:Locale,room?:ExamEntry["room"])=>room?`${room.code} · ${locale==="ar"?room.nameAr:room.nameDe}`:locale==="ar"?"القاعة غير محددة":"Raum nicht festgelegt";
 function dateAndTime(date:string,time?:string|null,locale?:Locale){const day=locale?new Intl.DateTimeFormat(locale==="de"?"de-DE":"ar-EG",{dateStyle:"medium",timeZone:"UTC"}).format(new Date(date+"T12:00:00Z")):date;return time?`${day} · ${time}`:day;}
-const parentExamGroups=["upcoming","results","pending"] as const;
-const groupHeading=(locale:Locale,group:typeof parentExamGroups[number])=>locale==="de"?({upcoming:"Anstehende Prüfungen",results:"Prüfungsergebnisse",pending:"Ergebnis ausstehend"})[group]:({upcoming:"الامتحانات القادمة",results:"نتائج الامتحانات",pending:"بانتظار النتيجة"})[group];
+const parentExamGroups=["upcoming","history"] as const;
+const groupHeading=(locale:Locale,group:typeof parentExamGroups[number])=>locale==="de"?({upcoming:"Anstehende Prüfungen",history:"Prüfungsergebnisse"})[group]:({upcoming:"الامتحانات القادمة",history:"نتائج الامتحانات"})[group];
 type ExamGroup=typeof parentExamGroups[number];
 const children=childSummarySchema.array(),offerings=curriculumOffering.array(),subjectOptions=curriculumSubject.array();
 const denied=(problem:unknown)=>problem instanceof ApiResponseError&&[401,403,404].includes(problem.status);
@@ -45,7 +47,7 @@ function scopedExamRows(input:ExamEntry[],offering?:string,guardian=false,group?
   const rows=new Map<string,ExamEntry>();
   for(const item of input){
     if(offering&&item.offeringId!==offering||guardian&&(!item.announcementId||!item.announcedDate||item.canEdit||item.canAnnounce||item.canReview||item.canMark||item.canPublish)||
-      group&&(item.scheduleGroup!==group||Boolean(item.resultId)!==(group==="results")))return undefined;
+      group&&((group==="history"?item.scheduleGroup!=="results"&&item.scheduleGroup!=="pending":item.scheduleGroup!==group)||Boolean(item.resultId)!==(item.scheduleGroup==="results")))return undefined;
     const prior=rows.get(item.id);
     if(prior&&(prior.revision!==item.revision||prior.announcementRevision!==item.announcementRevision||prior.resultRevision!==item.resultRevision))return undefined;
     if(!prior)rows.set(item.id,item);
@@ -68,25 +70,23 @@ function ExamPageFeedback({locale,page,rows,current,children:render}:{locale:Loc
       <AcademicPageItems locale={locale} page={page} moreDisabled={!current}>{()=>render(rows??[])}</AcademicPageItems>}
   </AsyncRegion>;
 }
-function ParentExamGroup({locale,child,group,version,scopeReady,open}:{locale:Locale;child:string;group:ExamGroup;version:number;scopeReady:boolean;open:OpenExam}){
+function ParentExamGroup({locale,child,group,version,scopeReady,open,active}:{locale:Locale;child:string;group:ExamGroup;version:number;scopeReady:boolean;open:OpenExam;active:boolean}){
   const lease=useRef<number|undefined>(undefined);
-  if(scopeReady)lease.current=version;
+  if(scopeReady&&active)lease.current=version;
   const page=useAcademicPage(lease.current!==undefined?`/academics/exams?limit=25&childId=${encodeURIComponent(child)}&group=${group}`:null,examRows,lease.current??version,true,true);
   const raw=page.visible?.items,rows=raw&&scopedExamRows(raw,undefined,true,group);
-  const guardianExamCurrent=scopeReady&&!!rows&&page.visible?.refresh===version&&!page.visible.error&&!page.busy&&page.notice===undefined;
-  return <section className="reference-exam-section"><h2>{groupHeading(locale,group)}</h2><ExamPageFeedback locale={locale} page={page} rows={rows} current={guardianExamCurrent}>{items=>{
-    const groups=group==="upcoming"?[...new Set(items.map(item=>item.announcedDate!))].map(day=>({day,rows:items.filter(item=>item.announcedDate===day)})):[{day:null,rows:items}];
-    return groups.map(({day,rows})=><div key={day??group}>{day&&<h3><time dateTime={day}>{dateAndTime(day,null,locale)}</time></h3>}
-      <ul className="reference-exam-group" role="list">{rows.map(item=><li key={item.id}><button type="button" id={`exam-${group}-row-${item.id}`} className="reference-exam-row"
+  const guardianExamCurrent=scopeReady&&active&&!!rows&&page.visible?.refresh===version&&!page.visible.error&&!page.busy&&page.notice===undefined;
+  return <section hidden={!active} style={!active?{display:"none"}:undefined} className="reference-exam-section"><h2>{groupHeading(locale,group)}</h2>{rows?.length===0&&page.visible?.cursor?<><p role="status">{locale==="de"?"Weitere Einträge werden geprüft.":"جارٍ التحقق من المزيد من السجلات."}</p><NativeButton disabled={!guardianExamCurrent} busy={page.busy} onClick={()=>void page.more()}>{locale==="de"?"Weitere anzeigen":"عرض المزيد"}</NativeButton></>:<ExamPageFeedback locale={locale} page={page} rows={rows} current={guardianExamCurrent}>{items=>{
+    return <div>
+      <ul className="reference-exam-group" role="list">{items.map(item=><li key={item.id}><button type="button" id={`exam-${group}-row-${item.id}`} className="reference-exam-row"
         aria-disabled={!guardianExamCurrent||undefined} onClick={event=>{if(guardianExamCurrent)open(item,event.currentTarget,event.detail===0);}}>
-        <span><strong><bdi>{locale==="ar"?item.subjectNameAr:item.subjectNameDe}</bdi></strong><bdi>{item.title}</bdi>
-          <small>{group==="upcoming"?<>{item.announcedTime&&<><bdi>{item.announcedTime}</bdi> · </>}{examCopy[locale][item.kind]}</>:
-            <><bdi>{dateAndTime(item.resultDate??item.announcedDate!,item.announcedTime,locale)}</bdi> · {examCopy[locale][item.kind]}</>}</small>
-          <small><bdi>{roomLabel(locale,item.announcedRoom)}</bdi></small></span>
+        <span><strong><bdi>{item.title}</bdi></strong><bdi>{locale==="ar"?item.subjectNameAr:item.subjectNameDe}</bdi>
+          <small><bdi>{dateAndTime(item.resultDate??item.announcedDate!,item.announcedTime,locale)}</bdi></small>
+          {item.scheduleGroup==="pending"&&<small>{locale==="de"?"Ergebnis ausstehend":"بانتظار النتيجة"}</small>}</span>
         {item.resultId&&item.resultMaxScore!==null&&<bdi className="reference-exam-score">{examPoints(locale,item.resultScore,item.resultMaxScore)}</bdi>}
         <span className="reference-exam-chevron" aria-hidden="true">›</span>
-      </button></li>)}</ul></div>);
-  }}</ExamPageFeedback></section>;
+      </button></li>)}</ul></div>;
+  }}</ExamPageFeedback>}</section>;
 }
 
 export function Exams({locale}:{locale:Locale}){
@@ -118,10 +118,10 @@ export function Exams({locale}:{locale:Locale}){
   const offline=guardian&&!linked.value?.data&&!!linked.value?.error&&typeof navigator!=="undefined"&&!navigator.onLine&&!denied(linked.value.error);
   return <>
     <h1>{text.heading}</h1>
-    <p>{locale==="ar"?"مواعيد الاختبارات والإعلانات ونتائجها المنشورة":"Prüfungstermine, Ankündigungen und veröffentlichte Ergebnisse"}</p>
+
     {guardian?<>
       {offline?<AsyncSurface locale={locale} state={{kind:"offline",retry:linked.retry}}/>:
-        <TimetableRead locale={locale} result={linked} shape="roster" showRefresh>{(items)=>items.length?
+        <TimetableRead locale={locale} result={linked} shape="roster">{(items)=>items.length?
           <div className="guardian-inline-scope"><GuardianChildMenu locale={locale} choices={items} selected={active} enabled={childrenReady} onSelect={choose}/></div>:
           childrenReady&&!childRefused?<AsyncSurface locale={locale} state={{kind:"empty"}}/>:null}</TimetableRead>}
       {childRefused&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
@@ -133,7 +133,7 @@ export function Exams({locale}:{locale:Locale}){
 
 function StaffExams({locale,revision,initial,gate}:{locale:Locale;revision:number;initial?:string;gate:RefObject<AcademicDraftExitGate|null>}){
   const offeringLabel=locale==="ar"?"المادة والفصل والسنة":"Fach, Klasse und Schuljahr";
-  const [selected,setSelected]=useState("");
+  const [selected,setSelected]=useState(""),[focused,setFocused]=useState(!!initial);
   const prior=useRef<CurriculumOffering|undefined>(undefined);
   const available=useTimetableRead("/academics/offerings",offerings,revision);
   const subjects=useTimetableRead("/academics/subjects?limit=100",subjectOptions,revision);
@@ -150,6 +150,7 @@ function StaffExams({locale,revision,initial,gate}:{locale:Locale;revision:numbe
   };
   const offline=!available.value?.data&&!!available.value?.error&&typeof navigator!=="undefined"&&!navigator.onLine&&!denied(available.value.error);
   return <>
+    <div hidden={focused} style={focused?{display:"none"}:undefined}>
     {offline?<AsyncSurface locale={locale} state={{kind:"offline",retry:available.retry}}/>:
       <TimetableRead locale={locale} result={available} shape="roster" showRefresh>{()=>scoped.length?
         <label className="auth-card academic-course-scope">{offeringLabel}
@@ -163,19 +164,20 @@ function StaffExams({locale,revision,initial,gate}:{locale:Locale;revision:numbe
           </NativeScopeSelect>
           {active&&<AcademicScopeValue>{label(active)}</AcademicScopeValue>}
         </label>:staffScopeReady&&!requested?<AsyncSurface locale={locale} state={{kind:"empty"}}/>:null}
-      </TimetableRead>}
+      </TimetableRead>}</div>
     {staffScopeReady&&!!requested&&!active&&<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>}
-    {(retained||!selected&&initial)&&<ExamList key={retained?.id??"detail"} locale={locale} offering={retained?.id} canPlan={retained?.canPlan}
+    {(retained||!selected&&initial)&&<ExamList key={retained?.id??"detail"} locale={locale} offering={retained?.id} canPlan={retained?.canPlan&&retained?.canPublish} offeringContext={retained?[locale==="ar"?retained.subjectNameAr:retained.subjectNameDe,locale==="ar"?retained.classNameAr:retained.classNameDe,`⁦${retained.yearStart.slice(0,4)}/${retained.yearEnd.slice(0,4)}⁩`].filter(Boolean).join(" · "):undefined} onTaskVisible={setFocused}
       initial={selected?undefined:initial} revision={revision} scopeReady={staffScopeReady&&(!retained||active?.id===retained.id)} gate={gate}/>}
   </>;
 }
 
 type ExamAnchor={opener:string;offset:number;keyboard:boolean};
-function ExamList({locale,revision,initial,child,offering,canPlan,scopeReady,gate}:{
-  locale:Locale;revision:number;initial?:string;child?:string;offering?:string;canPlan?:boolean;scopeReady:boolean;gate:RefObject<AcademicDraftExitGate|null>;
+function ExamList({locale,revision,initial,child,offering,canPlan,offeringContext,scopeReady,gate,onTaskVisible}:{
+  locale:Locale;revision:number;initial?:string;child?:string;offering?:string;canPlan?:boolean;offeringContext?:string;scopeReady:boolean;gate:RefObject<AcademicDraftExitGate|null>;onTaskVisible?:(visible:boolean)=>void;
 }){
   const text=examCopy[locale],teacher=useAccountScope().persona==="teacher";
   const route=useSearchParams();
+  const [guardianView,setGuardianView]=useState<ExamGroup>("upcoming");
   const [id,setId]=useState(initial),[examCreateScope,setExamCreateScope]=useState<string>(),[updated,setUpdated]=useState(0),[notice,setNotice]=useState("");
   const lastDirect=useRef(initial);
   useEffect(()=>{
@@ -211,11 +213,12 @@ function ExamList({locale,revision,initial,child,offering,canPlan,scopeReady,gat
     if(host)host.scrollTop=anchor.offset;
     if(anchor.keyboard){
       const opener=document.getElementById(anchor.opener);
-      (opener instanceof HTMLButtonElement&&!opener.disabled&&opener.getAttribute("aria-disabled")!=="true"?opener:overviewHeading.current)?.focus({preventScroll:true});
+      (opener instanceof HTMLButtonElement&&!opener.disabled&&opener.getAttribute("aria-disabled")!=="true"?opener:child?document.getElementById("parent-exams-"+guardianView):overviewHeading.current)?.focus({preventScroll:true});
     }
     examBrowseAnchor.current=null;
   }
   const preserveExamBrowse=!!id||!!examCreateScope;
+  useLayoutEffect(()=>{onTaskVisible?.(preserveExamBrowse);},[preserveExamBrowse,onTaskVisible]);
   useLayoutEffect(()=>{if(!preserveExamBrowse&&(child||current))restoreExamAnchor();},[preserveExamBrowse,child,current]);
   function leaveExam(origin?:HTMLElement){
     if(id&&examDetailExit.current){examDetailExit.current(origin);return;}
@@ -243,28 +246,40 @@ function ExamList({locale,revision,initial,child,offering,canPlan,scopeReady,gat
     {notice&&<p role="status">{notice}</p>}
     {preserveExamBrowse&&!backInShell&&<NativeButton onClick={event=>leaveExam(event.currentTarget)}>{text.back}</NativeButton>}
     <div hidden={preserveExamBrowse}><div className="auth-form">
-      <h2 ref={overviewHeading} tabIndex={-1}>{locale==="ar"?"قائمة الامتحانات":"Prüfungsübersicht"}</h2>
-      {teacher&&offering&&canPlan&&<NativeButton id="exam-create" variant="primary" className="teacher-academic-create" disabled={!examCreateReady}
-        onClick={event=>{if(examCreateReady){capture(event.currentTarget,event.detail===0);setExamCreateScope(offering);setNotice("");}}}>{text.newExam}</NativeButton>}
-      {child?parentExamGroups.map(group=><ParentExamGroup key={group} locale={locale} child={child} group={group} version={version} scopeReady={scopeReady} open={open}/>):
-        examPath&&<ExamPageFeedback locale={locale} page={page} rows={rows} current={current}>{items=><ul className="group-list">{items.map(item=><li key={item.id}>
-          <button id={`exam-row-${item.id}`} className="group-row" type="button" aria-disabled={!current||undefined} onClick={event=>{if(current)open(item,event.currentTarget,event.detail===0);}}>
-            <bdi>{item.title}</bdi><span>{text[item.kind]}</span><bdi>{dateAndTime(item.date,item.time,locale)}</bdi>
-            <span className="academic-record-state" style={item.announcementId?{color:"var(--success)"}:undefined}><span aria-hidden="true">{item.announcementId?"✓":"○"}</span> {item.announcementId?text.announced:text.draft}</span>
-          </button></li>)}</ul>}</ExamPageFeedback>}
+      {child?<NativeActionGroup><NativeButton id="parent-exams-upcoming" variant={guardianView==="upcoming"?"primary":"secondary"} aria-pressed={guardianView==="upcoming"} onClick={()=>setGuardianView("upcoming")}>{locale==="de"?"Anstehend":"القادمة"}</NativeButton><NativeButton id="parent-exams-history" variant={guardianView==="history"?"primary":"secondary"} aria-pressed={guardianView==="history"} onClick={()=>setGuardianView("history")}>{locale==="de"?"Ergebnisse":"النتائج"}</NativeButton></NativeActionGroup>:
+        <div className={teacherStyles.toolbar}><h2 ref={overviewHeading} tabIndex={-1}>{locale==="ar"?"الامتحانات":"Übersicht"}</h2>
+          {teacher&&offering&&canPlan&&<NativeButton id="exam-create" variant="primary" disabled={!examCreateReady}
+            onClick={event=>{if(examCreateReady){capture(event.currentTarget,event.detail===0);setExamCreateScope(offering);setNotice("");}}}>{locale==="ar"?"+ امتحان":"+ Prüfung"}</NativeButton>}
+        </div>}
+      {child?parentExamGroups.map(group=><ParentExamGroup key={group} locale={locale} child={child} group={group} version={version} scopeReady={scopeReady} open={open} active={guardianView===group}/>):
+        examPath&&<ExamPageFeedback locale={locale} page={page} rows={rows} current={current}>{items=><TeacherExamRows locale={locale} items={items} current={current} more={!!page.visible?.cursor} open={open}/>}</ExamPageFeedback>}
     </div></div>
-    {examCreateScope&&<ExamForm key={examCreateScope} locale={locale} offering={examCreateScope}
+    {examCreateScope&&<TeacherExamCreate key={examCreateScope} locale={locale} offering={examCreateScope} context={offeringContext??""}
       current={examCreateReady&&examCreateScope===offering} gate={gate} reload={()=>setUpdated(n=>n+1)} cancel={()=>setExamCreateScope(undefined)}
-      saved={key=>{selectedFrom.current={id:key,offering:examCreateScope};setExamCreateScope(undefined);setId(key);setNotice(text.saved);setUpdated(n=>n+1);}}/>}
+      saved={key=>{selectedFrom.current={id:key,offering:examCreateScope};setExamCreateScope(undefined);setId(key);setNotice(text.published);setUpdated(n=>n+1);}}/>}
     {id&&<AsyncRegion shape="detail">{detailOffline?<AsyncSurface locale={locale} state={{kind:"offline",retry:detail.retry}}/>:
       <TimetableRead locale={locale} result={detail} showRefresh>{item=><ExamDetails key={item.id} locale={locale} item={item}
         guardian={!!child} version={version} current={examDetailCurrent} exitGate={gate} detailExit={examDetailExit}
         changed={message=>{if(message)setNotice(message);setUpdated(n=>n+1);}}/>}</TimetableRead>}</AsyncRegion>}
   </section>;
 }
+function TeacherExamRows({locale,items,current,more,open}:{locale:Locale;items:ExamEntry[];current:boolean;more:boolean;open:OpenExam}){
+  const text=examCopy[locale];
+  // The staff API only reports the schedule phase per exam; do not infer a class-wide published result count.
+  const groups=[{key:"upcoming",label:locale==="ar"?"القادمة":"Anstehend",rows:items.filter(i=>i.announcementId&&i.scheduleGroup==="upcoming")},
+    {key:"past",label:locale==="ar"?"المواعيد السابقة":"Vergangene Termine",rows:items.filter(i=>i.announcementId&&(i.scheduleGroup==="pending"||i.scheduleGroup==="results"))},
+    {key:"published",label:locale==="ar"?"المواعيد المنشورة":"Veröffentlichte Termine",rows:items.filter(i=>i.announcementId&&!i.scheduleGroup)},
+    {key:"legacy",label:locale==="ar"?"مواعيد لم تُنشر":"Noch nicht veröffentlicht",rows:items.filter(i=>!i.announcementId)}];
+  return <div className={teacherStyles.list}>{more&&<p className={teacherStyles.context}>{locale==="ar"?"توجد امتحانات أخرى. اعرض المزيد أسفل القائمة.":"Weitere Prüfungen verfügbar. Unten weitere anzeigen."}</p>}{groups.filter(g=>g.rows.length).map(g=><section key={g.key} className={teacherStyles.section}>
+    <h3>{g.label}</h3><ul className="group-list">{[...g.rows].sort((a,b)=>{const first=`${a.announcedDate??a.date}T${a.announcedTime??a.time??"23:59"}`,second=`${b.announcedDate??b.date}T${b.announcedTime??b.time??"23:59"}`;return (g.key==="upcoming"?first.localeCompare(second):second.localeCompare(first))||a.id.localeCompare(b.id);}).map(item=><li key={item.id}>
+      <button id={`exam-row-${item.id}`} className={teacherStyles.row} type="button" aria-disabled={!current||undefined} onClick={event=>{if(current)open(item,event.currentTarget,event.detail===0);}}><span><strong><bdi>{item.title}</bdi></strong>
+        <small><bdi>{dateAndTime(item.announcedDate??item.date,item.announcementId?item.announcedTime:item.time,locale)}</bdi> · {text[item.kind]}</small>
+        {item.announcementPending&&item.announcementId&&<small>{locale==="ar"?"تعديل لم يُنشر":"Änderung noch nicht veröffentlicht"}</small>}</span><span className={teacherStyles.marker} aria-hidden="true">{locale==="ar"?"‹":"›"}</span></button>
+      </li>)}</ul></section>)}</div>;
+}
 function examDetailEditCurrent(baseline:ExamEntry,item:ExamEntry,current:boolean,action:"edit"|"announce"){
   return current&&baseline.id===item.id&&baseline.offeringId===item.offeringId&&baseline.revision===item.revision&&
-    (action==="edit"?item.canEdit:item.canAnnounce&&item.announcementId===baseline.announcementId);
+    (action==="edit"?item.canEdit&&item.canAnnounce&&item.announcementId===baseline.announcementId:item.canAnnounce&&item.announcementId===baseline.announcementId);
 }
 type ExamNestedBack=(origin?:HTMLElement)=>void;
 function ExamDetails({locale,item,guardian,version,changed,current,exitGate,detailExit}:{
@@ -300,14 +315,14 @@ function ExamDetails({locale,item,guardian,version,changed,current,exitGate,deta
       <h2 ref={examDetailHeading} tabIndex={-1} dir="auto">{item.title}</h2>
       <p>{!guardian&&<><bdi>{item.classCode}</bdi> · </>}<bdi>{locale==="ar"?item.subjectNameAr:item.subjectNameDe}</bdi> · {text[item.kind]}</p>
       {!current&&<p role="status">{labels.readOnly}</p>}
-      {!guardian&&<>
-        <p>{text.date} · <time dateTime={item.date}><bdi>{dateAndTime(item.date,item.time,locale)}</bdi></time></p>
-        <p><bdi>{roomLabel(locale,item.room)}</bdi></p>
+      {!guardian&&(!publishedExamDate||item.announcementPending)&&<>
+        <p><time dateTime={item.date}><bdi>{dateAndTime(item.date,item.time,locale)}</bdi></time></p>
+        {item.room&&<p><bdi>{roomLabel(locale,item.room)}</bdi></p>}
       </>}
       {publishedExamDate?<div>
         <p>{guardian&&item.scheduleGroup==="upcoming"?groupHeading(locale,"upcoming"):text.announced} · <time dateTime={publishedExamDate}><bdi>{dateAndTime(publishedExamDate,item.announcedTime,locale)}</bdi></time></p>
-        <p><bdi>{roomLabel(locale,item.announcedRoom)}</bdi></p>
-      </div>:!guardian&&<p>{text.draft}</p>}
+        {(!guardian||item.announcedRoom)&&<p><bdi>{roomLabel(locale,item.announcedRoom)}</bdi></p>}
+      </div>:!guardian&&<p>{locale==="ar"?"لم يُنشر الموعد بعد":"Noch nicht veröffentlicht"}</p>}
       {!guardian&&item.announcementPending&&<p>{text.unannounced}</p>}
       {!guardian&&<p>{text.maximum} · <bdi>{new Intl.NumberFormat(locale,{maximumFractionDigits:4}).format(item.maxScore)}</bdi></p>}
     </NativeSurface>
@@ -322,102 +337,25 @@ function ExamDetails({locale,item,guardian,version,changed,current,exitGate,deta
       </>:<p>{text.pending}</p>}
     </NativeSurface>}
     {teacher&&!task&&!roster&&<NativeActionGroup className="header-actions">
-      {item.canEdit&&<NativeButton id="exam-detail-edit" disabled={!current} onClick={event=>{opener.current=event.currentTarget.id;setTask({kind:"edit",baseline:item});}}>{text.edit}</NativeButton>}
-      {item.canAnnounce&&<NativeButton id="exam-detail-announce" disabled={!current} onClick={event=>{opener.current=event.currentTarget.id;setTask({kind:"announce",baseline:item});}}>
-        {item.announcementId?text.reschedule:text.announce}</NativeButton>}
+      {item.canEdit&&item.canAnnounce&&<NativeButton id="exam-detail-edit" disabled={!current} onClick={event=>{opener.current=event.currentTarget.id;setTask({kind:"edit",baseline:item});}}>{item.announcementId?text.edit:locale==="ar"?"نشر الموعد":"Termin veröffentlichen"}</NativeButton>}
+      {item.canAnnounce&&!item.canEdit&&<NativeButton id="exam-detail-announce" disabled={!current} onClick={event=>{opener.current=event.currentTarget.id;setTask({kind:"announce",baseline:item});}}>
+        {item.announcementId?text.reschedule:locale==="ar"?"نشر الموعد":"Termin veröffentlichen"}</NativeButton>}
       {item.canReview&&<NativeButton id="exam-detail-marks" disabled={!current} aria-expanded={roster} onClick={event=>{opener.current=event.currentTarget.id;setRoster(true);}}>{text.marks}</NativeButton>}
     </NativeActionGroup>}
-    {teacher&&task?.kind==="edit"&&<ExamForm locale={locale} offering={task.baseline.offeringId} item={task.baseline}
+    {teacher&&task?.kind==="edit"&&<TeacherExamCreate locale={locale} offering={task.baseline.offeringId} item={task.baseline}
+      context={`${task.baseline.classCode} · ${locale==="ar"?task.baseline.subjectNameAr:task.baseline.subjectNameDe}`}
       current={examDetailEditCurrent(task.baseline,item,current,"edit")} gate={exitGate} reload={()=>changed()}
-      cancel={closeTask} saved={()=>{closeTask();changed(text.saved);}}/>}
+      cancel={closeTask} saved={()=>{closeTask();changed(text.published);}}/>}
     {teacher&&task?.kind==="announce"&&<ScheduleReview locale={locale} item={task.baseline} cancel={closeTask} version={version}
       current={examDetailEditCurrent(task.baseline,item,current,"announce")} gate={exitGate}
       saved={()=>{closeTask();changed(text.published);}} refresh={()=>changed()}/>}
     {teacher&&roster&&<ExamMarks locale={locale} exam={item} version={version} current={current&&item.canReview} gate={exitGate}
       leaveTask={rosterExit} close={closeRoster} changed={changed}/>}
-    {teacher&&!task&&!roster&&<NativeButton disabled={!current} onClick={()=>changed()}>{text.refresh}</NativeButton>}
+    {teacher&&!task&&!roster&&!current&&<NativeButton onClick={()=>changed()}>{text.refresh}</NativeButton>}
   </>;
-}
-function examReceiptMatches(value:z.infer<typeof lessonReceipt>,item?:ExamEntry){
-  return item?value.id===item.id&&value.revision===item.revision+1:value.revision===1;
 }
 function examRoomAllowed(id:string,original:string,rooms:readonly z.infer<typeof examRoom>[]|undefined,current:boolean){
   return !id||id===original||current&&!!rooms?.some(room=>room.id===id);
-}
-function ExamForm({locale,offering,item,cancel,saved,current=true,gate:externalGate,reload=()=>{}}:{
-  locale:Locale;offering:string;item?:ExamEntry;cancel:()=>void;saved:(id:string)=>void;
-  current?:boolean;gate?:RefObject<AcademicDraftExitGate|null>;reload?:()=>void
-}){
-  const text=examCopy[locale],labels=dictionary(locale),{persona,accountId,sessionId}=useAccountScope(),command=useSchoolCommand(persona);
-  const [baseline]=useState(item),[initial]=useState({title:item?.title??"",date:item?.date??"",time:item?.time??"",kind:item?.kind??"written",
-    maxScore:item?String(item.maxScore):"",roomId:item?.roomId??""});
-  const [draft,setDraft]=useState(initial),[busy,setBusy]=useState(false),[error,setError]=useState(""),[fieldError,setFieldError]=useState<string>();
-  const localGate=useRef<AcademicDraftExitGate|null>(null),gate=externalGate??localGate;
-  const examFormFlight=useRef(false),form=useRef<HTMLFormElement>(null),title=useRef<HTMLInputElement>(null),message=useRef<HTMLParagraphElement>(null),messageId=useId();
-  const actor=`${accountId}:${sessionId}:${persona}`,latest=useRef({actor,current});latest.current={actor,current};
-  const dirty=(Object.keys(initial) as (keyof typeof initial)[]).some(name=>initial[name]!==draft[name]);
-  const {requestExit,dialog,asking}=useAcademicDraftExit({locale,gate,active:true,dirty,busy,flight:examFormFlight,pendingNote:()=>setError(labels.pending)});
-  const validDay=schoolDateSchema.safeParse(draft.date).success;
-  const roomPath=validDay?`/academics/exams/rooms?offeringId=${encodeURIComponent(offering)}&date=${draft.date}` as const:null;
-  const rooms=useTimetableRead(roomPath,roomRows,0,undefined,false,!current);
-  const roomCurrent=current&&!rooms.pending&&!rooms.value?.error&&!!rooms.value?.data;
-  const originalRoom=draft.date===initial.date?initial.roomId:"";
-  const roomAllowed=examRoomAllowed(draft.roomId,originalRoom,rooms.value?.data,roomCurrent);
-  useLayoutEffect(()=>{title.current?.focus({preventScroll:true});},[]);
-  function fail(text:string,name?:string){
-    setError(text);setFieldError(name);
-    requestAnimationFrame(()=>{const field=name?form.current?.elements.namedItem(name):undefined;(field instanceof HTMLElement?field:message.current)?.focus();});
-  }
-  async function save(event:FormEvent){
-    event.preventDefault();
-    if(examFormFlight.current||asking||!latest.current.current||persona!=="teacher")return;
-    const input={title:draft.title,date:draft.date,time:draft.time||null,kind:draft.kind,maxScore:scoreInput(draft.maxScore),roomId:draft.roomId||null};
-    const data=baseline?examChange.safeParse({...input,revision:baseline.revision}):examCreate.safeParse({...input,offeringId:offering});
-    if(!data.success){fail(labels["error.validation"],String(data.error.issues[0]?.path[0]??"")||undefined);return;}
-    if(!roomAllowed){fail(labels["error.validation"],"roomId");return;}
-    examFormFlight.current=true;if(gate.current)gate.current.pending=true;
-    setBusy(true);setError("");setFieldError(undefined);
-    try{
-      const result=await command(baseline?`/academics/exams/${baseline.id}`:"/academics/exams",baseline?"PATCH":"POST",data.data,
-        lessonReceipt.refine(receipt=>examReceiptMatches(receipt,baseline)));
-      if(latest.current.actor===actor)saved(result.id);
-    }catch(problem){
-      const name=problem instanceof ApiResponseError?Object.keys(problem.fields??{}).find(key=>key in initial):undefined;
-      fail(timetableError(locale,problem),name);
-      if(denied(problem)||problem instanceof ApiResponseError&&problem.status===409)reload();
-    }finally{examFormFlight.current=false;setBusy(false);}
-  }
-  function attrs(key:keyof typeof initial){return {name:key,disabled:busy,"aria-invalid":fieldError===key||undefined,"aria-describedby":fieldError===key?messageId:undefined};}
-  return <form className="auth-form" onSubmit={save} ref={form} noValidate>
-    <ActiveTask/>
-    <h3>{baseline?text.edit:text.newExam}</h3>
-    <label>{text.title}<input {...attrs("title")} ref={title} required maxLength={200} dir="auto" value={draft.title}
-      onChange={event=>setDraft({...draft,title:event.target.value})}/></label>
-    <label>{text.date}<input {...attrs("date")} type="date" required value={draft.date} onChange={event=>setDraft({...draft,date:event.target.value})}/></label>
-    <label>{text.time}<input {...attrs("time")} type="time" value={draft.time} onChange={event=>setDraft({...draft,time:event.target.value})}/></label>
-    {validDay&&<>
-      <label>{locale==="ar"?"القاعة":"Raum"}<NativeScopeSelect {...attrs("roomId")} value={draft.roomId} onChange={event=>{
-        const roomId=event.target.value;if(examRoomAllowed(roomId,originalRoom,rooms.value?.data,roomCurrent))setDraft({...draft,roomId});
-      }}>
-        <option value="">{roomLabel(locale)}</option>
-        {draft.roomId&&!rooms.value?.data?.some(room=>room.id===draft.roomId)&&<option value={draft.roomId}>{draft.roomId===baseline?.roomId&&baseline.room?roomLabel(locale,baseline.room):locale==="ar"?"القاعة المختارة غير متاحة":"Ausgewählter Raum nicht verfügbar"}</option>}
-        {rooms.value?.data?.map(room=><option key={room.id} value={room.id} disabled={!roomCurrent}>{roomLabel(locale,room)}</option>)}
-      </NativeScopeSelect></label>
-      {current&&<TimetableRead locale={locale} result={rooms} showRefresh>{()=>null}</TimetableRead>}
-    </>}
-    <label>{text.kind}<NativeScopeSelect {...attrs("kind")} value={draft.kind} onChange={event=>setDraft({...draft,kind:examKind.parse(event.target.value)})}>
-      {examKind.options.map(kind=><option value={kind} key={kind}>{text[kind]}</option>)}
-    </NativeScopeSelect></label>
-    <label>{text.maximum}<input {...attrs("maxScore")} inputMode="decimal" required maxLength={24} value={draft.maxScore}
-      onChange={event=>setDraft({...draft,maxScore:event.target.value})}/></label>
-    {!current&&<p role="status">{labels.readOnly}</p>}
-    {error&&<p id={messageId} ref={message} tabIndex={-1} role="alert">{error}</p>}
-    <NativeActionGroup className="header-actions">
-      <NativeButton type="submit" variant="primary" disabled={!current||!roomAllowed} busy={busy} busyLabel={labels.pending}>{text.save}</NativeButton>
-      <NativeButton disabled={busy} onClick={event=>requestExit(cancel,event.currentTarget)}>{text.cancel}</NativeButton>
-    </NativeActionGroup>
-    {dialog}
-  </form>;
 }
 type ScheduleIntent=z.infer<typeof examAnnounce>;
 function matchExamScheduleReceipt(receipt:z.infer<typeof examAnnouncementReceipt>,item:ExamEntry,input:ScheduleIntent){

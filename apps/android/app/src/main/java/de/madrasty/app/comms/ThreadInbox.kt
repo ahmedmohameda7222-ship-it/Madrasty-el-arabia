@@ -122,12 +122,12 @@ private val officeTitles=mapOf("student_affairs" to R.string.conversation_studen
 // SchoolNavigation is recreated for each account/session/persona. Hold only
 // browse metadata in the root, never threaded content across composition owners.
 private data class InboxCursorDepth(val scope:NativeInboxScope,val rows:Int)
-internal data class NativeInboxScope(val filter:String,val term:String) {
-    fun path()="/threads?limit=30&includeEmpty=false&archived=${filter=="archive"}&unread=${filter=="unread"}"+
+internal data class NativeInboxScope(val filter:String,val term:String,val parent:Boolean=false) {
+    fun path()="/threads?limit=30&includeEmpty=false&"+(if(parent)"includeArchived=true" else "archived=${filter=="archive"}")+"&unread=${filter=="unread"}"+
         if(term.isNotEmpty())"&q=${Uri.encode(term)}" else ""
 }
-private fun nativeInboxScope(filter:String,search:String)=NativeInboxScope(
-    filter.takeIf{it=="archive"||it=="unread"}?:"all",search.trim().take(120),
+private fun nativeInboxScope(filter:String,search:String,parent:Boolean=false)=NativeInboxScope(
+    filter.takeIf{(!parent&&it=="archive")||it=="unread"}?:"all",search.trim().take(120),parent,
 )
 private fun inboxRows(values:List<JSONObject>):List<JSONObject> = values.distinctBy{it.getString("id")}
 private fun inboxDepth(previousScope:NativeInboxScope?,previousCount:Int,active:NativeInboxScope)=
@@ -149,6 +149,9 @@ internal class ThreadInboxState {
 internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(String)->Unit,archivedThreads:Int?=null,
     selectedThread:String?=null,onStartConversation:(()->Unit)?=null,compose: @Composable () -> Unit = {}){
     val actor=model.session?.actor?:return
+    val teacher=actor.persona==de.madrasty.app.ui.Persona.Teacher
+    val parent=actor.persona==de.madrasty.app.ui.Persona.Guardian
+    val compactStaff=teacher||actor.persona==de.madrasty.app.ui.Persona.Admin||parent
     val version=threadRefreshVersion(poll=true)
     val coroutine=rememberCoroutineScope()
     val pullRelease=remember(actor){NativePullRelease()}
@@ -156,8 +159,8 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
     val density=LocalDensity.current
     val configuration=androidx.compose.ui.platform.LocalConfiguration.current
     val numbers=remember(configuration.locales[0]){NumberFormat.getIntegerInstance(configuration.locales[0])}
-    var queryTerm by remember(state){mutableStateOf(nativeInboxScope(state.filter,state.search).term)}
-    val currentScope=nativeInboxScope(state.filter,queryTerm)
+    var queryTerm by remember(state){mutableStateOf(nativeInboxScope(state.filter,state.search,parent).term)}
+    val currentScope=nativeInboxScope(state.filter,queryTerm,parent)
     val latestScope by rememberUpdatedState(currentScope)
     val latestActor by rememberUpdatedState(actor)
     val path=currentScope.path()
@@ -193,7 +196,7 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
     }
     LaunchedEffect(state.search){
         delay(250)
-        val next=nativeInboxScope(state.filter,state.search).term
+        val next=nativeInboxScope(state.filter,state.search,parent).term
         if(next!=queryTerm){state.returnRow=null;queryTerm=next;state.list.scrollToItem(0)}
     }
     LaunchedEffect(filtersOpen,windowFocused,returnFilterFocus){
@@ -238,7 +241,7 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
     }
 
     val canAct=!currentRead&&!retainedError&&!morePending&&view is AsyncState.Ready&&
-        nativeInboxScope(state.filter,state.search)==currentScope
+        nativeInboxScope(state.filter,state.search,parent)==currentScope
     val latestCanAct by rememberUpdatedState(canAct)
     val focusAfterReturn=if(selectedThread==null&&canAct)state.returnRow else null
     LaunchedEffect(focusAfterReturn,actionFocus,currentRead,windowFocused,pendingAction,view){
@@ -253,7 +256,7 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
         }
     }
     fun mutate(thread:JSONObject,field:String,next:Boolean){
-        if(!latestCanAct||pendingAction!=null)return
+        if(!latestCanAct||pendingAction!=null||parent&&field=="archived")return
         val id=thread.getString("id")
         pendingAction=id;actionError=null
         coroutine.launch{
@@ -287,10 +290,11 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
         val archive=stringResource(R.string.chat_archive_filter)
         FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
             verticalArrangement=Arrangement.spacedBy(4.dp)){
-            FilterChip(state.filter=="archive",onClick={selectFilter(if(state.filter=="archive")"all" else "archive")},
+            if(!compactStaff)FilterChip(state.filter=="archive",onClick={selectFilter(if(state.filter=="archive")"all" else "archive")},
                 label={Text(archive+(archivedThreads?.let{" · "+numbers.format(it)}?:""),maxLines=2)})
+            if(!parent&&compactStaff&&state.filter=="archive")Text(archive,style=MaterialTheme.typography.titleSmall)
             Row(verticalAlignment=Alignment.CenterVertically){
-                if(!confirmedEmpty||actor.persona==de.madrasty.app.ui.Persona.Admin)compose()
+                if(compactStaff||!confirmedEmpty)compose()
                 Box{
                     SchoolIconButton(onClick={returnFilterFocus=filterFocused;filtersOpen=true},
                         modifier=Modifier.focusRequester(filterFocus).onFocusChanged{filterFocused=it.isFocused}){
@@ -301,6 +305,7 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
                             DropdownMenuItem(text={Text(stringResource(label))},modifier=Modifier.semantics{selected=state.filter==filter},
                                 onClick={selectFilter(filter);filtersOpen=false})
                         }
+                        if(!parent&&compactStaff)DropdownMenuItem(text={Text(archive+(archivedThreads?.let{" · "+numbers.format(it)}?:""))},modifier=Modifier.semantics{selected=state.filter=="archive"},onClick={selectFilter(if(state.filter=="archive")"all" else "archive");filtersOpen=false})
                         DropdownMenuItem(text={Text(stringResource(R.string.retry))},enabled=!currentRead&&!morePending&&pendingAction==null,
                             onClick={requestRefresh(counts=true);filtersOpen=false})
                     }
@@ -325,7 +330,7 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
                             state.search="";queryTerm="";selectFilter("all")
                             coroutine.launch{state.list.scrollToItem(0)}
                         }){Text(stringResource(R.string.chat_clear_inbox_filters))}
-                        if(confirmedEmpty){
+                        if(confirmedEmpty&&!compactStaff){
                             onStartConversation?.let{start->Button(onClick={if(latestCanAct)start()},modifier=if(actor.persona==de.madrasty.app.ui.Persona.Admin)Modifier else Modifier.testTag("contact-compose")){
                                 Text(if(configuration.locales[0].language=="ar")"ابدأ محادثة" else "Unterhaltung beginnen")
                             }}
@@ -334,7 +339,7 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
                         actions=::mutate,allowActions=canAct&&pendingAction==null,pendingThread=pendingAction,errorThread=actionError,
                         selectedThread=selectedThread,returnRow=focusAfterReturn,
                         rememberReturn={if(selectedThread==null)state.returnRow=it},returned={state.returnRow=null},
-                        actionAnchor={actionFocus=it},open=open)
+                        actionAnchor={actionFocus=it},compactTeacher=compactStaff,allowArchive=!parent,open=open)
                     page.nextCursor?.let{cursor->Submit(!currentRead&&!morePending&&pendingAction==null,R.string.staff_more,success=null){
                         if(currentRead||morePending||pendingAction!=null)return@Submit
                         morePending=true
@@ -368,7 +373,7 @@ internal fun ThreadInbox(model:IdentityViewModel,state:ThreadInboxState,open:(St
 internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Modifier=Modifier,
     actions:((JSONObject,String,Boolean)->Unit)?=null,allowActions:Boolean=true,pendingThread:String?=null,errorThread:String?=null,
     selectedThread:String?=null,returnRow:String?=null,rememberReturn:(String)->Unit={},
-    returned:()->Unit={},actionAnchor:(String?)->Unit={},open:(String)->Unit){
+    returned:()->Unit={},actionAnchor:(String?)->Unit={},compactTeacher:Boolean=false,allowArchive:Boolean=true,open:(String)->Unit){
     var actionThread by remember{mutableStateOf<String?>(null)}
     var swipedThread by remember{mutableStateOf<String?>(null)}
     LaunchedEffect(threads,allowActions){
@@ -486,7 +491,7 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
             // targets are siblings: the primary ListItem cannot cover the menu.
             Row(Modifier.fillMaxWidth().graphicsLayer{translationX=if(menu&&swipedThread==threadId)towardStart*96.dp.toPx() else drag}.then(rejectMultiTouch),
                 verticalAlignment=Alignment.CenterVertically){
-            ListItem(modifier=Modifier.weight(1f).heightIn(min=80.dp).focusRequester(rowFocus).onFocusChanged{rowFocused=it.isFocused}
+            ListItem(modifier=Modifier.weight(1f).heightIn(min=if(compactTeacher)64.dp else 80.dp).focusRequester(rowFocus).onFocusChanged{rowFocused=it.isFocused}
                     .then(if(selectedThread==threadId)Modifier.semantics{selected=true}else Modifier)
                     .combinedClickable(onClick={if(rowFocused)rememberReturn(threadId);open(threadId)},onLongClickLabel=actionLabel,
                         onLongClick=if(!hasActions)null else {{if(holdAllowed){swipedThread=null;actionThread=threadId}}}),
@@ -498,11 +503,11 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
                 else androidx.compose.material3.ListItemDefaults.colors(),
                 headlineContent={Text(threadTitle(thread),maxLines=2,overflow=TextOverflow.Ellipsis)},
                 supportingContent={Column(verticalArrangement=Arrangement.spacedBy(2.dp)){
-                    if(thread.optString("kind")=="office"&&thread.string("contactName")!=null)Text(stringResource(R.string.thread_office_context),style=MaterialTheme.typography.labelMedium)
-                    if(thread.string("latestSource")=="system")Text(stringResource(R.string.thread_system_context),style=MaterialTheme.typography.labelMedium)
-                    thread.string("latestPreview")?.let{Text(isolate(it),modifier=Modifier.testTag("thread-row-preview-$threadId"),maxLines=2,overflow=TextOverflow.Ellipsis)}
+                    if(!compactTeacher&&thread.optString("kind")=="office"&&thread.string("contactName")!=null)Text(stringResource(R.string.thread_office_context),style=MaterialTheme.typography.labelMedium)
+                    if(!compactTeacher&&thread.string("latestSource")=="system")Text(stringResource(R.string.thread_system_context),style=MaterialTheme.typography.labelMedium)
+                    thread.string("latestPreview")?.let{Text((if(compactTeacher&&thread.string("latestSource")=="system")stringResource(R.string.thread_system_context)+" · " else "")+isolate(it),modifier=Modifier.testTag("thread-row-preview-$threadId"),maxLines=if(compactTeacher)1 else 2,overflow=TextOverflow.Ellipsis)}
                 }},
-                leadingContent={Box(Modifier.testTag("thread-row-avatar-$threadId")){ThreadAvatar(thread)}},
+                leadingContent=if(compactTeacher)null else {{Box(Modifier.testTag("thread-row-avatar-$threadId")){ThreadAvatar(thread)}}},
                 trailingContent={
                     Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(4.dp)){
                         thread.string("activityAt")?.let{stamp->
@@ -513,10 +518,10 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
                                 Text(isolate(date.format(format.withLocale(locale))),modifier=Modifier.testTag("thread-row-time-$threadId"),style=MaterialTheme.typography.labelMedium)
                             }
                         }
-                        if(thread.optBoolean("pinned")||thread.optBoolean("muted")||thread.optBoolean("archived"))Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                        if(thread.optBoolean("pinned")||thread.optBoolean("muted")||allowArchive&&thread.optBoolean("archived"))Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
                             if(thread.optBoolean("pinned"))Icon(painterResource(R.drawable.ic_comms_pin),contentDescription=stringResource(R.string.chat_pinned),modifier=Modifier.size(16.dp))
                             if(thread.optBoolean("muted"))Icon(painterResource(R.drawable.ic_comms_mute),contentDescription=stringResource(R.string.chat_muted),modifier=Modifier.size(16.dp))
-                            if(thread.optBoolean("archived"))Icon(painterResource(R.drawable.ic_comms_archive),contentDescription=stringResource(R.string.chat_archived),modifier=Modifier.size(16.dp))
+                            if(allowArchive&&thread.optBoolean("archived"))Icon(painterResource(R.drawable.ic_comms_archive),contentDescription=stringResource(R.string.chat_archived),modifier=Modifier.size(16.dp))
                         }
                         val unread=thread.optInt("unread")
                         if(unread>0){
@@ -534,7 +539,7 @@ internal fun ThreadRows(threads:List<JSONObject>,state:LazyListState,modifier:Mo
                                 Triple("pinned",thread.optBoolean("pinned"),stringResource(if(thread.optBoolean("pinned"))R.string.chat_unpin else R.string.chat_pin)),
                                 Triple("muted",thread.optBoolean("muted"),stringResource(if(thread.optBoolean("muted"))R.string.chat_unmute else R.string.chat_mute)),
                                 Triple("archived",thread.optBoolean("archived"),stringResource(if(thread.optBoolean("archived"))R.string.chat_restore else R.string.chat_archive)),
-                            )
+                            ).filter{allowArchive||it.first!="archived"}
                             SchoolIconButton(modifier=Modifier.testTag("thread-row-actions-$threadId")
                                 .focusRequester(rowMenu).onFocusChanged{rowMenuFocused=it.isFocused},
                                 enabled=hasActions,onClick={restoreMenuFocus=rowMenuFocused;swipedThread=null;actionThread=if(menu)null else threadId}){
@@ -618,7 +623,7 @@ internal fun ThreadScreen(model:IdentityViewModel,id:String,drafts:NativeChatDra
         AsyncSurface(shown,SkeletonShape.Detail){value->
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 ThreadBack(::guardedBack)
-                ThreadAvatar(value)
+                // All three approved contact layouts are compact and photo-free.
                 TextButton(enabled=readable,onClick={restoreContactFocus=hadContactFocus;showContact=true},
                     modifier=Modifier.weight(1f).heightIn(min=48.dp).focusRequester(contactFocus).onFocusChanged{hadContactFocus=it.isFocused}){
                     Column{
@@ -636,7 +641,7 @@ internal fun ThreadScreen(model:IdentityViewModel,id:String,drafts:NativeChatDra
             if(actor.persona==de.madrasty.app.ui.Persona.Admin)Text(
                 stringResource(if(value.getString("kind")=="office")R.string.chat_sender_shared_hint else R.string.chat_sender_private_hint),
                 style=MaterialTheme.typography.labelSmall)
-            if(showContact&&readable)ContactProfileDialog(value,actor.persona==de.madrasty.app.ui.Persona.Admin,openReference){showContact=false}
+            if(showContact&&readable)ContactProfileDialog(value,actor.persona==de.madrasty.app.ui.Persona.Admin,openReference,compactTeacher=true){showContact=false}
             Conversation(model,value,Modifier.weight(1f),drafts,optionsOpen=optionsOpen,closeOptions={optionsOpen=false},readable=readable,
                 onDenied={rejected=true;showContact=false;optionsOpen=false}){changed++}
         }
@@ -644,7 +649,7 @@ internal fun ThreadScreen(model:IdentityViewModel,id:String,drafts:NativeChatDra
 }
 
 @Composable
-private fun ContactProfileDialog(thread:JSONObject,staff:Boolean,open:(ReportTarget)->Unit,close:()->Unit){
+private fun ContactProfileDialog(thread:JSONObject,staff:Boolean,open:(ReportTarget)->Unit,compactTeacher:Boolean=false,close:()->Unit){
     val contact=thread.optJSONObject("contact")
     val language=androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language
     val german=language=="de"
@@ -667,7 +672,7 @@ private fun ContactProfileDialog(thread:JSONObject,staff:Boolean,open:(ReportTar
                 TextButton(onClick=close,modifier=Modifier.heightIn(min=48.dp)){Text(closeLabel)}
             }
         }
-        ThreadAvatar(thread)
+        if(!compactTeacher)ThreadAvatar(thread)
         Text(threadTitle(thread),style=MaterialTheme.typography.titleLarge)
         if(contact==null)Text(stringResource(R.string.chat_contact_unavailable)) else {
             Text(contact.getString(if(german)"titleDe" else "titleAr"))

@@ -24,6 +24,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -46,6 +47,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.time.Instant
 import java.time.YearMonth
+import java.time.format.DateTimeFormatter
 import java.util.UUID
 
 internal typealias StopRequestLocalExit=(leave:()->Unit)->Unit
@@ -141,8 +143,9 @@ private fun RequestForm(model:IdentityViewModel,initial:String?,todayMonth:Strin
     val receipt=saved
     if(receipt!=null){
         FinanceDocumentGroup {
-            Text(stringResource(stopStates.getValue(receipt.getString("state"))),Modifier.focusRequester(requestReceiptFocus).focusable()
+            Text(stringResource(R.string.stop_notice_saved),Modifier.focusRequester(requestReceiptFocus).focusable()
                 .semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.titleLarge)
+            StopMonths(receipt.getString("lastAttendanceMonth"),receipt.getString("startMonth"),receipt.getString("endMonthExclusive"))
             TextButton(onClick={open(receipt.getString("id"))}){Text(stringResource(R.string.stop_open_request))}
             TextButton(onClick={saved=null;baseline=student;restorePicker=true}){Text(stringResource(R.string.stop_new_request))}
         }
@@ -188,7 +191,8 @@ private fun RequestForm(model:IdentityViewModel,initial:String?,todayMonth:Strin
                     if(model.session?.actor!=actor)return@launch
                     if(result.optString("studentId")!=chosen||result.optString("lastAttendanceMonth")!=todayMonth
                         ||result.optString("duration")!="one_month"||result.optString("startMonth")!=begins||result.optString("endMonthExclusive")!=ends
-                        ||result.optString("state") !in stopStates||runCatching{UUID.fromString(result.optString("id"))}.isFailure){
+                        ||result.optString("state")!="approved"||result.optBoolean("canDecide",true)||result.optBoolean("canWithdraw",true)
+                        ||runCatching{UUID.fromString(result.optString("id"))}.isFailure){
                         attempts[methodPath]=encoded to idempotency
                         throw IllegalStateException("Invalid stop request receipt")
                     }
@@ -226,13 +230,19 @@ private fun RequestForm(model:IdentityViewModel,initial:String?,todayMonth:Strin
     }
 }
 
-private fun nextStopMonth(month: String): String? =
+internal fun nextStopMonth(month: String): String? =
     if (validBillingMonth(month)) YearMonth.parse(month).plusMonths(1).takeIf { it.year <= 9999 }?.toString() else null
 
 @Composable
+internal fun stopMonthLabel(month:String):String {
+    val locale=LocalConfiguration.current.locales[0]
+    return runCatching { YearMonth.parse(month).format(DateTimeFormatter.ofPattern("LLLL yyyy",locale)) }.getOrDefault(month)
+}
+
+@Composable
 internal fun StopMonths(last: String, start: String, end: String?) {
-    Text(stringResource(R.string.stop_last) + " · " + isolate(last))
-    Text(stringResource(R.string.stop_start) + " · " + isolate(start))
+    Text(stringResource(R.string.stop_last) + " · " + isolate(stopMonthLabel(last)))
+    Text(stringResource(R.string.stop_start) + " · " + isolate(stopMonthLabel(start)))
     if (end == null) Text(stringResource(R.string.stop_indefinite))
-    else Text(stringResource(R.string.stop_end) + " · " + isolate(end))
+    else Text(stringResource(R.string.stop_end) + " · " + isolate(stopMonthLabel(end)))
 }

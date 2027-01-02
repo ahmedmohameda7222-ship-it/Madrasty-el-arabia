@@ -56,7 +56,7 @@ test("W22 exact class audience preview publishes once and receipt opens real sen
   const {admin,family,otherFamily,stranger,teacher,sent,acceptance:a}=await w21w22ContactAudience(school,await setUpCalendar(school,adminToken),false);
   const context=await session(browser,admin.token);
   try{
-   const page=await context.newPage();await page.goto("/de/school/messages");await page.getByRole("button",{name:"Erstellen",exact:true}).click();await page.getByRole("link",{name:"Broadcast",exact:true}).click();
+   const page=await context.newPage();await page.goto("/de/school/messages");await expect(page.getByRole("link",{name:"Broadcast",exact:true})).toHaveCount(0);await page.goto("/de/school/more/broadcasts");await page.getByRole("button",{name:"Neue Mitteilung",exact:true}).click();
    // Whole-tab reflow at the actual rendered 320/390px widths and 100/200%
    // root text scale; measure real glyph boxes, not only the outer button.
    const geometry:unknown[]=[];

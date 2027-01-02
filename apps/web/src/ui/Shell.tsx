@@ -23,13 +23,14 @@ import { chatDrafts } from "@/features/comms/chat-drafts";
 import { countPrivateDrafts, discardAttendanceDrafts } from "@/features/attendance/draft-store";
 import { detachBrowserPush } from "@/features/comms/push-device";
 import type { Locale, Persona, Preferences } from "@madrasty/contracts";
-import { AccountScope, type AccountPartition, type ScopeChoice } from "./AccountScope";
+import { AccountScope, useGuardianSelection, type AccountPartition, type ScopeChoice } from "./AccountScope";
 import { Icon } from "./Icon";
 import { AccountIcon } from "./AccountIcon";
 import { profileReturn, invoiceListReturn } from "./contextual-back";
 import { MoreBackLink } from "./MoreBackLink";
 import { SchoolLink } from "./SchoolLink";
 import { resolveSchoolTab, type Destination } from "./tab-ownership";
+import {parentHomeKinderDestination} from "@/features/school/parent-home-kinder-destination";
 import { ChatThreadCountsContext,useChatThreadCounts } from "@/features/comms/useChatUnreadCount";
 import { NotificationLink } from "@/features/comms/NotificationCenter";
 
@@ -51,7 +52,7 @@ export function useAcademicBack(kind:AcademicNest,active:boolean,back:AcademicBa
   return !!claim;
 }
 
-export function SchoolHeader({ locale, children, brandHref, notificationSettings, contextualBack, profileHref, settingsHref, roleAction, accountTrigger, compactTitle, taskMode = false, partitionHidden = false }: { partitionHidden?:boolean; taskMode?:boolean; compactTitle?:string; roleAction?:(closeAccount:()=>void)=>ReactNode; accountTrigger?:RefObject<HTMLButtonElement|null>; locale: Locale; children?: ReactNode; alternateHref?: string; brandHref?: string; notificationSettings?: ReactNode; contextualBack?: ReactNode; profileHref?:string; settingsHref?:string }) {
+export function SchoolHeader({ locale, children, brandHref, notificationSettings, contextualBack, profileHref, settingsHref, roleAction, accountTrigger, compactTitle, profileLabelOverride, taskMode = false, partitionHidden = false }: { partitionHidden?:boolean; taskMode?:boolean; compactTitle?:string; profileLabelOverride?:string; roleAction?:(closeAccount:()=>void)=>ReactNode; accountTrigger?:RefObject<HTMLButtonElement|null>; locale: Locale; children?: ReactNode; alternateHref?: string; brandHref?: string; notificationSettings?: ReactNode; contextualBack?: ReactNode; profileHref?:string; settingsHref?:string }) {
   const text = dictionary(locale);
   const localAccountTrigger=useRef<HTMLButtonElement>(null);
   const trigger=accountTrigger??localAccountTrigger;
@@ -63,7 +64,7 @@ export function SchoolHeader({ locale, children, brandHref, notificationSettings
   const settingsLabel = locale==="ar"?"إعدادات التطبيق":"App-Einstellungen";
   const pathname=usePathname();
   const settingsCurrent=displayPath(pathname,locale)===`/${locale}/account/preferences`;
-  const accountMenu=Boolean(profileHref && (settingsHref || roleAction));
+  const accountMenu=Boolean(profileHref && (settingsHref || roleAction || profileLabelOverride));
   useLayoutEffect(()=>{setAccountOpen(false);},[pathname,partitionHidden,taskMode,accountMenu]);
   return (
     <header className="school-header" inert={partitionHidden} aria-hidden={partitionHidden||undefined}
@@ -88,7 +89,7 @@ export function SchoolHeader({ locale, children, brandHref, notificationSettings
           <button type="button" className="plain-button" data-sheet-close aria-keyshortcuts="ArrowUp ArrowDown" onClick={closeAccount}>{text.close}</button>
         </div>
         <SchoolLink href={profileHref} className="group-row" onNavigate={closeAccount}>
-          <AccountIcon name="user"/>{profileLabel}
+          <AccountIcon name="user"/>{profileLabelOverride??profileLabel}
         </SchoolLink>
         {settingsHref && <SchoolLink href={settingsHref} className="group-row" aria-current={settingsCurrent?"page":undefined}
           onNavigate={closeAccount}><AccountIcon name="settings"/>{settingsLabel}</SchoolLink>}
@@ -256,6 +257,7 @@ function ScopedShell(props:Parameters<typeof SchoolShell>[0]) {
 
 function WorkspaceShell({ actor, locale, children, theme = "system", selectedScope, scopePicker, secondary, mayManageStudents, personas = NO_PERSONAS }: Parameters<typeof SchoolShell>[0]) {
   const text = dictionary(locale);
+  const guardianSelection=useGuardianSelection();
   const threadCounts=useChatThreadCounts();
   const unreadMessages=threadCounts.unread;
   const routePathname = usePathname();
@@ -406,13 +408,12 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
   const noticeCaller=onNotifications&&!noticeFromPreferences?notificationTabCaller(locale,rawReturn,actor.persona,mayManageStudents):null;
   const noticeBack=onNotifications&&(noticeDetail||noticeFromPreferences||actor.persona==="guardian"||!!noticeCaller);
   const noticeBackHref=noticeDetail?noticeListHref(locale,rawReturn??undefined,undefined,noticeFromPreferences):noticeFromPreferences?noticePreferencesHref(locale,rawReturn??undefined,true):returnTo;
-  const settingsHref=onNotifications?noticePreferencesHref(locale,rawReturn??undefined,noticeFromPreferences):`/${locale}/account/preferences?returnTo=${encodeURIComponent(onProfile||onPreferences?returnTo:profileReturn(locale,pathname+(search?"?"+search:"")))}`;
   const profileHref=`/${locale}/account/profile`+((onProfile||onNotifications||onPreferences)?`?returnTo=${encodeURIComponent(returnTo)}`:`?returnTo=${encodeURIComponent(profileReturn(locale,pathname+(search?"?"+search:"")))}`);
   const guardian=actor.persona==="guardian";
   const parentFinance=guardian&&[root+"/more/invoices",root+"/more/finance-reports"].includes(pathname);
   const parentInvoiceDetail=parentFinance&&pathname===root+"/more/invoices"&&childScope.safeParse(routeParams.get("invoice")).success;
   const parentReceiptDetail=guardian&&pathname===root+"/more/receipts"&&childScope.safeParse(routeParams.get("receipt")).success;
-  const invoiceBack=parentInvoiceDetail?<SchoolLink className="plain-button more-back-link" href={invoiceListReturn(locale,routeParams)} replace><Icon name="back"/>{routeParams.get("returnFinanceOverview")==="1"?(locale==="ar"?"نظرة عامة":"Übersicht"):(locale==="ar"?"الفواتير":"Rechnungen")}</SchoolLink>:null;
+  const invoiceBack=parentInvoiceDetail?<SchoolLink className="plain-button more-back-link" href={invoiceListReturn(locale,routeParams)} replace><Icon name="back"/>{locale==="ar"?"الرسوم والمدفوعات":"Finanzen"}</SchoolLink>:null;
   const preserveDraftLanguage=pathname===`${root}/students`||pathname===`${root}/students/import`||pathname===`${root}/more/calendar`||pathname===`${root}/more/classes`;
   const taskLanguage=preserveDraftLanguage&&screenMode==="task";
   const draftLanguageAction=preserveDraftLanguage&&<div className="draft-language-action"><AppSettingsSheet locale={locale} languageOnly/></div>;
@@ -535,7 +536,7 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
   const profileBack=<SchoolLink className="plain-button more-back-link" href={onNotifications?noticeBackHref:returnTo} replace><Icon name="back"/>{noticeDetail?(locale==="ar"?"العودة إلى الإشعارات":"Zurück zu den Benachrichtigungen"):text.back}</SchoolLink>;
   const childPath = pathname.startsWith(`${root}/children/`) ? pathname.slice(`${root}/children/`.length).split("/")[0] : undefined;
   const returnChild = actor.persona === "guardian" ? childScope.safeParse(routeParams.get("returnChild")).data ?? childScope.safeParse(childPath).data : undefined;
-  const homeReturnHref=guardianHomeReturn(locale,pathname,actor.persona,routeParams)??teacherLessonHomeReturn(locale,pathname,actor.persona,routeParams);
+  const homeReturnHref=guardianHomeReturn(locale,pathname,actor.persona,routeParams)??teacherLessonHomeReturn(locale,pathname,actor.persona,routeParams)??(actor.persona==="admin"&&pathname===root+"/more/attendance-review"?root+"/home":undefined);
   const homeBack=homeReturnHref?<SchoolLink className="plain-button more-back-link" href={homeReturnHref} replace><Icon name="back"/>{locale==="ar"?"العودة إلى الصفحة الرئيسية":"Zurück zu Start"}</SchoolLink>:null;
   const year = childScope.safeParse(routeParams.get("year")).data;
   const classId = childScope.safeParse(routeParams.get("class")).data;
@@ -558,9 +559,10 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
     const rawDay=schoolDateSchema.safeParse(routeParams.get("returnDate")).data;
     if(rawClass)attendanceCallerQuery.set("class",rawClass);
     if(rawDay)attendanceCallerQuery.set("date",rawDay);
+    if(routeParams.get("legacy")==="1")attendanceCallerQuery.set("view","history");
   }
   const attendanceBack=staffHistoryCaller?<SchoolLink className="plain-button more-back-link" href={`${root}/attendance${attendanceCallerQuery.size?`?${attendanceCallerQuery}`:""}`} replace>
-    <Icon name="back"/>{locale==="ar"?"العودة للحضور اليومي":"Zurück zur Tagesanwesenheit"}
+    <Icon name="back"/>{routeParams.get("legacy")==="1"?(locale==="ar"?"العودة إلى سجل الحضور":"Zurück zum Anwesenheitsverlauf"):(locale==="ar"?"العودة للحضور اليومي":"Zurück zur Tagesanwesenheit")}
   </SchoolLink>:null;
   const staffHistoryOwnsBack=actor.persona==="teacher"&&pathname===`${root}/more/attendance/history`&&!!childScope.safeParse(routeParams.get("row")).data;
   const monitorClassOwnsBack=actor.persona==="admin"&&pathname===root+"/more/oversight"&&childScope.safeParse(routeParams.get("class")).success&&!childScope.safeParse(routeParams.get("student")).success;
@@ -894,7 +896,7 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
       }}>{roleName(role)}</button>)}
     </NativeOverlay>
   );
-  const header = <SchoolHeader partitionHidden={hidePrivate} taskMode={screenMode==="task"||screenMode==="thread"||screenMode==="media"} compactTitle={collapsedHeading?.path===pathname&&collapseSelector?collapsedHeading.title:undefined} roleAction={roleAction} accountTrigger={accountTrigger} locale={locale} brandHref={`${root}/home`} profileHref={profileHref} settingsHref={settingsHref} contextualBack={academicBack??(compactBack ? (onProfile||onPreferences||noticeBack)?profileBack:invoiceBack??attendanceBack??homeBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} compact/> : undefined)}>
+  const header = <SchoolHeader partitionHidden={hidePrivate} taskMode={screenMode==="task"||screenMode==="thread"||screenMode==="media"} compactTitle={collapsedHeading?.path===pathname&&collapseSelector?collapsedHeading.title:undefined} roleAction={roleAction} accountTrigger={accountTrigger} locale={locale} brandHref={`${root}/home`} profileHref={profileHref} settingsHref={undefined} profileLabelOverride={locale==="ar"?"الملف الشخصي والإعدادات":"Profil & Einstellungen"} contextualBack={academicBack??(compactBack ? (onProfile||onPreferences||noticeBack)?profileBack:invoiceBack??attendanceBack??homeBack??<MoreBackLink locale={locale} child={returnChild} schoolClass={returnClass} communication={commSection} guardianFallback={guardian&&active==="children"} compact/> : undefined)}>
     {showTabs&&!onNotifications&&<NotificationLink locale={locale} returnTo={profileReturn(locale,pathname+(search?"?"+search:""))}/>}
     {taskLanguage&&draftLanguageAction}
   </SchoolHeader>;
@@ -924,8 +926,12 @@ function WorkspaceShell({ actor, locale, children, theme = "system", selectedSco
             const reselectRoot = selected && pathname === tabRoot;
             const currentHref = search ? routePathname + "?" + search : routePathname;
             const storedHref = tabs.current.get(tab);
+            // Home is the owner of the last selected child. A parked Kinder
+            // route must not override a newly selected child. Kinder still
+            // verifies the requested UUID against the signed linked roster.
+            const parentHomeKinderHref=parentHomeKinderDestination(root,actor.persona,pathname,tab,guardianSelection.ready,guardianSelection.childId);
             return (
-            <SchoolLink key={tab} href={reselectRoot ? currentHref : selected ? tabRoot : storedHref ? displayPath(storedHref, locale) : tabRoot}
+            <SchoolLink key={tab} href={parentHomeKinderHref??(reselectRoot ? currentHref : selected ? tabRoot : storedHref ? displayPath(storedHref, locale) : tabRoot)}
               scroll={false} replace={selected && !reselectRoot} onNavigate={event => {
                 const memory=navigationMemory;
                 if(memory?.partition===partition){

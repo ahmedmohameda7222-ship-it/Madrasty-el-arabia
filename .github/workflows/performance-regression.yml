@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && ((github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows')) || github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/madrasty-final-handover-20270102') && github.event.pull_request.head.sha || github.event_name == 'pull_request' && ((github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows')) || github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -48,7 +48,7 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        phase: ${{ fromJSON(format('["api","perf-admin","perf-teacher","perf-guardian","ui-sign-in-errors.spec.ts","ui-navigation-probe.spec.ts","ui-navigation-pending.spec.ts","ui-work-queues-ready.spec.ts","ui-more-back.spec.ts","ui-admin-oversight.spec.ts","role-signin","role-desktop","role-first-run","role-install","role-switch","role-promoted","attendance-offline.spec.ts"{0}{1}]', (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management' || github.head_ref == 'ci/five-minute-test-shards')) && ',"ui-guardian-learning-polish.spec.ts","ui-parent-teacher-polish.spec.ts","teacher-academic-roster","teacher-academic-picker","teacher-academic-offering","teacher-academic-exam","teacher-academic-editors","ui-teacher-attendance-polish.spec.ts","ui-guardian-children.spec.ts","ui-guardian-native-home.spec.ts","ui-academic-empty.spec.ts"' || '', (github.event_name == 'pull_request' && (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'ci/five-minute-test-shards')))) && ',"ui-notification-reliability.spec.ts"' || '')) }}
+        phase: ${{ fromJSON(format('["api","perf-admin","perf-teacher","perf-guardian","ui-sign-in-errors.spec.ts","ui-navigation-probe.spec.ts","ui-navigation-pending.spec.ts","ui-work-queues-ready.spec.ts","ui-more-back.spec.ts","ui-admin-oversight.spec.ts","role-signin","role-desktop","role-first-run","role-install","role-switch","role-promoted","attendance-offline.spec.ts"{0}{1}]', (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || github.head_ref == 'feat/parent-teacher-native-ui-polish' || github.head_ref == 'feat/production-readiness-native-experience' || (github.head_ref == 'feat/unified-profile-account-management' || github.head_ref == 'codex/madrasty-final-handover-20270102') || github.head_ref == 'ci/five-minute-test-shards')) && ',"ui-guardian-learning-polish.spec.ts","ui-parent-teacher-polish.spec.ts","teacher-academic-roster","teacher-academic-picker","teacher-academic-offering","teacher-academic-exam","teacher-academic-editors","ui-teacher-attendance-polish.spec.ts","ui-guardian-children.spec.ts","ui-guardian-native-home.spec.ts","ui-academic-empty.spec.ts"' || '', (github.event_name == 'pull_request' && (github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'feat/admin-family-finance-contact-workflows' || (github.head_ref == 'ci/five-minute-test-shards' || github.head_ref == 'codex/madrasty-final-handover-20270102'))))) && ',"ui-notification-reliability.spec.ts"' || '')) }}
         exclude:
           - browser: webkit
             phase: attendance-offline.spec.ts
@@ -56,7 +56,7 @@ jobs:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && ((github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows')) || github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/madrasty-final-handover-20270102') && github.event.pull_request.head.sha || github.event_name == 'pull_request' && ((github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows')) || github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -234,11 +234,12 @@ jobs:
       fail-fast: false
       matrix:
         suite: [contracts, school, policy, academics, academics-monitor, academics-excuse, communication, finance, dispatch]
+        include: ${{ fromJSON((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/madrasty-final-handover-20270102') && '[{"suite":"lesson-attendance-signed"},{"suite":"lesson-history-signed"},{"suite":"unterricht-signed"},{"suite":"recovery-email-signed"}]' || '[]') }}
     steps:
       - run: echo "LOCALAPPDATA=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && ((github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows')) || github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/madrasty-final-handover-20270102') && github.event.pull_request.head.sha || github.event_name == 'pull_request' && ((github.head_ref == 'fix/notification-reliability-coverage' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/admin-family-finance-contact-workflows')) || github.head_ref == 'feat/parent-teacher-native-ui-polish' || (github.head_ref == 'feat/production-readiness-native-experience' || github.head_ref == 'feat/unified-profile-account-management')) && github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -273,6 +274,15 @@ jobs:
               ;;
             dispatch)
               pnpm exec tsx --env-file-if-exists=qa/.env.local --test qa/ops/dispatch.test.ts
+              ;;
+            lesson-attendance-signed|lesson-history-signed|unterricht-signed|recovery-email-signed)
+              case "$QA_DOMAIN_SUITE" in
+                lesson-attendance-signed) file=qa/lesson-attendance/signed.test.ts ;;
+                lesson-history-signed) file=qa/lesson-attendance/history-signed.test.ts ;;
+                unterricht-signed) file=qa/unterricht/signed.test.ts ;;
+                recovery-email-signed) file=qa/ops/recovery-email.test.ts ;;
+              esac
+              pnpm exec tsx --env-file-if-exists=qa/.env.local --test --test-concurrency=1 "$file"
               ;;
             *) echo "Invalid domain suite" >&2; exit 1 ;;
           esac
@@ -864,6 +874,8 @@ jobs:
             qa-artifacts/performance/
             qa-artifacts/family/**/*-import-lifecycle.json
             qa-artifacts/family/**/*-import-failed.png
+            qa-artifacts/ui-after/family-import-retired-performance-*.png
+            qa-artifacts/ui-manifests/family-import-retired-performance-*.json
             ${{ runner.temp }}/MadrastyBuild/qa-supabase/playwright/**/error-context.md
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4

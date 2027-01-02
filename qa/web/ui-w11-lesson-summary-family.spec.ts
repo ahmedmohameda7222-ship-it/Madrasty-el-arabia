@@ -12,7 +12,7 @@ test("W11 independent saved parts, exact approved class day, family projection a
   const fixture=await w11LessonSummary(school,await setUpCalendar(school,admin));const a=fixture.acceptance;
   await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:fixture.teacher.token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
   let writes=0;page.on("request",r=>{if(new URL(r.url()).pathname.startsWith("/api/v1/")&&!['GET','HEAD','OPTIONS'].includes(r.method()))writes++;});
-  await page.goto("/de/school/more/academics");
+  await page.goto("/de/school/more/academics?legacy=1");
   await page.getByRole("combobox",{name:"Fach, Klasse und Schuljahr",exact:true}).selectOption(a.offeringId);
   const hub=page.locator("[data-lesson-wrap-up]");await hub.getByRole("button",{name:"Unterricht nachbereiten"}).click();
   const date=hub.getByLabel("Datum der Einträge",{exact:true});await expect(date).toHaveValue(a.day);

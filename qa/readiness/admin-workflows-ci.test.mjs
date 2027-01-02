@@ -59,15 +59,11 @@ test("populated report acceptance uses its own seeded fixture and exact candidat
  const browser=performance.jobs["performance-integration"].steps.find(s=>s.name==="Measure protected APIs and mobile navigation").run;
  assert.ok(!browser.includes("ui-final-parent-academics.spec.ts"));
 });
-test("parent report year control has an explicit accessible name and full touch target",()=>{
- const page=readFileSync("apps/web/src/features/academics/AcademicReport.tsx","utf8");
- const css=readFileSync("apps/web/src/app/native-polish.css","utf8");
- const select=readFileSync("apps/web/src/ui/NativeControls.tsx","utf8");
- const base=readFileSync("apps/web/src/app/school.css","utf8");
- assert.match(page,/<label className="reference-report-row">\{ar\?"السنة الدراسية":"Schuljahr"\}<NativeScopeSelect className="report-year-select"[\s\S]*?<\/NativeScopeSelect><\/label>/);
- assert.match(select,/function NativeScopeSelect[\s\S]*?return <select \{\.\.\.props\}/);
- assert.match(css,/\.report-year-select\s*\{[^}]*min-height:\s*44px/);
- assert.match(base,/\.school-shell\[data-platform="android"\] select\.native-scope-select[^{}]*\{min-block-size:56px\}/);
+test("retired formal report presentation sends Admin to existing authorized oversight",()=>{
+ const route=readFileSync("apps/web/src/app/[locale]/school/more/reports/page.tsx","utf8");
+ assert.match(route,/activePersona==="admin"/);
+ assert.match(route,/\/school\/more\/oversight/);
+ assert.doesNotMatch(route,/<AcademicReport locale=/);
 });
 test("native reference secondary text retains 4.5:1 contrast on all light surfaces",()=>{
  const css=readFileSync("apps/web/src/app/native-polish.css","utf8");

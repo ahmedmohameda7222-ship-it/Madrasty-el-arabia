@@ -21,9 +21,9 @@ const message=(locale:Locale,e:unknown)=>e instanceof ApiResponseError?localized
 type InviteRead={scope:string;rows?:Invitation[];at?:string;forbidden?:boolean;error?:unknown};
 type LocalExit=(origin:HTMLElement|null,commit:()=>void,close?:boolean,local?:{dirty:()=>boolean;clear:()=>void})=>void;
 
-export function GuardianInviteManager({locale,id,correspondenceLocale,linkedAccount,ready,flight,onDirty,requestExit}:{
- locale:Locale;id:string;correspondenceLocale:Locale;linkedAccount:boolean;ready:boolean;flight:RefObject<symbol|null>;
- onDirty:(dirty:boolean)=>void;requestExit:LocalExit;
+export function GuardianInviteManager({locale,id,contactEmail,correspondenceLocale,linkedAccount,ready,flight,onDirty,requestExit,onConfirmed}:{
+ locale:Locale;id:string;contactEmail:string;correspondenceLocale:Locale;linkedAccount:boolean;ready:boolean;flight:RefObject<symbol|null>;
+ onDirty:(dirty:boolean)=>void;requestExit:LocalExit;onConfirmed:()=>void;
 }){
  const w=wording[locale],labels=dictionary(locale),ar=locale==="ar",command=useAdminCommand(),actor=useAccountScope();
  const path=`/school/guardians/${id}/invitations` as const,scope=JSON.stringify([actor.accountId,actor.sessionId,actor.persona,path]);
@@ -31,7 +31,7 @@ export function GuardianInviteManager({locale,id,correspondenceLocale,linkedAcco
  const [reissue,setReissue]=useState<Pick<Invitation,"id"|"revision">>(),[correction,setCorrection]=useState(""),[receipt,setReceipt]=useState(""),[generation,setGeneration]=useState(0);
  const current=result?.scope===scope?result:undefined,latest=current?.rows?.[0];
  const correctTarget=!!latest&&!!reissue&&reissue.id===latest.id&&reissue.revision===latest.revision&&["expired","pending"].includes(latest.validity);
- const canWrite=ready&&!loading&&!current?.forbidden&&!current?.error&&!!current?.rows&&!linkedAccount;
+ const canWrite=ready&&!loading&&!current?.forbidden&&!current?.error&&!!current?.rows&&!linkedAccount&&!!contactEmail;
  const ownFlight=useRef<symbol|null>(null),reissueOpener=useRef<HTMLButtonElement>(null),heading=useRef<HTMLHeadingElement>(null);
  const field=useRef<HTMLInputElement>(null),feedback=useRef<HTMLParagraphElement>(null);
  const retainDirty=useRef(onDirty);
@@ -41,7 +41,7 @@ export function GuardianInviteManager({locale,id,correspondenceLocale,linkedAcco
    const ctrl=new AbortController();
    setResult(previous=>previous?.scope===scope&&!previous.forbidden?{...previous,error:undefined}:undefined);
    requestScopedRead(scope,path,list,actor.persona,ctrl.signal,generation===0)
-     .then(({data})=>{if(!ctrl.signal.aborted)setResult({scope,rows:data,at:new Date().toISOString()});})
+     .then(({data})=>{if(ctrl.signal.aborted)return;if(!data.every(row=>row.recipientId===id&&row.kind==="guardian")){setResult({scope,forbidden:true});setReissue(undefined);setCorrection("");retainDirty.current(false);setReceipt("");return;}setResult({scope,rows:data,at:new Date().toISOString()});})
      .catch(error=>{
        if(ctrl.signal.aborted)return;
        if(error instanceof ApiResponseError&&[401,403,404].includes(error.status)){
@@ -49,7 +49,7 @@ export function GuardianInviteManager({locale,id,correspondenceLocale,linkedAcco
        }else setResult(previous=>previous?.scope===scope?{...previous,error}:{scope,error});
      }).finally(()=>{if(!ctrl.signal.aborted)setLoading(false);});
    return()=>ctrl.abort();
- },[scope,path,actor.persona,generation]);
+ },[scope,path,actor.persona,generation,id]);
  useLayoutEffect(()=>{if(reissue)field.current?.focus({preventScroll:true});},[reissue]);
  useLayoutEffect(()=>{if(!busy&&(problem||receipt))feedback.current?.focus({preventScroll:!problem});},[busy,problem,receipt]);
  const retry=()=>{setLoading(true);setGeneration(value=>value+1);};
@@ -58,22 +58,24 @@ export function GuardianInviteManager({locale,id,correspondenceLocale,linkedAcco
    requestExit(origin,()=>{clearCorrection();(reissueOpener.current??heading.current)?.focus({preventScroll:true});},false,
      {dirty:()=>!!correction.trim(),clear:clearCorrection});
  }
- async function run(write:()=>Promise<unknown>){
+ async function run(write:()=>Promise<Invitation>,expectedEmail:string,previous?:Invitation){
    if(!canWrite||flight.current)return;
    const token=Symbol();flight.current=token;ownFlight.current=token;setBusy(true);setProblem("");setReceipt("");
    try{
-     await write();
+     const confirmed=await write();
      if(flight.current!==token)return;
-     clearCorrection();setReceipt(ar?"تم تسجيل الدعوة.":"Einladung gespeichert.");retry();
+     if(confirmed.recipientId!==id||confirmed.kind!=="guardian"||confirmed.validity!=="pending"||confirmed.email.toLowerCase()!==expectedEmail.toLowerCase()||
+       (previous?confirmed.id===previous.id||confirmed.generation!==previous.generation+1:confirmed.generation!==1))throw new ApiResponseError(409,"conflict","error.conflict");
+     clearCorrection();setReceipt(ar?"تم تسجيل الدعوة.":"Einladung gespeichert.");retry();onConfirmed();
    }catch(error){if(flight.current===token)setProblem(message(locale,error));}
    finally{if(flight.current===token){flight.current=null;ownFlight.current=null;setBusy(false);}}
  }
- const start=()=>{if(!latest)void run(()=>command("/invitations","POST",{recipientId:id,kind:"guardian",locale:correspondenceLocale},invitationSchema));};
+ const start=()=>{if(!latest)void run(()=>command("/invitations","POST",{recipientId:id,kind:"guardian",locale:correspondenceLocale},invitationSchema),contactEmail);};
  const resend=(event:FormEvent<HTMLFormElement>)=>{
    event.preventDefault();
    if(!latest||!correctTarget)return;
    const email=correction.trim();
-   void run(()=>command(`/invitations/${latest.id}/reissue`,"POST",{revision:latest.revision,...(email?{correctedEmail:email}:{})},invitationSchema));
+   void run(()=>command(`/invitations/${latest.id}/reissue`,"POST",{revision:latest.revision,...(email?{correctedEmail:email}:{})},invitationSchema),email||contactEmail,latest);
  };
  const stateText=linkedAccount?w.active:latest?w[latest.validity]:w.notInvited;
  const deliveryText=latest?({

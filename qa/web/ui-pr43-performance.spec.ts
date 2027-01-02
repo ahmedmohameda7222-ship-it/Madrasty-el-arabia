@@ -40,7 +40,7 @@ for(const persona of ["guardian","teacher"] as const){
   });
 }
 
-test("family summary is only requested for directory list and not detail or create",async({page,context})=>{
+test("compact admin directory does not request duplicate family summary in root, detail or create",async({page,context})=>{
   const school=schoolFixtures();
   try{
     const ids=await school.seed();
@@ -55,12 +55,12 @@ test("family summary is only requested for directory list and not detail or crea
     await page.goto("/de/school/students?add=student");
     await expect(page.locator(".family-workspace form").first()).toBeVisible();
     expect(summary).toBe(0);
-    const listResponse=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/school/families/summary");
-    await page.goto("/de/school/students?view=guardians");
+    const listResponse=page.waitForResponse(r=>r.method()==="GET"&&new URL(r.url()).pathname==="/api/v1/school/students");
+    await page.goto("/de/school/students");
     expect((await listResponse).status()).toBe(200);
     await expect(page.locator(".family-directory-list input[type=search]")).toBeVisible();
-    await expect(page.locator(".family-workspace .family-overview, .family-workspace .family-metrics").first()).toBeVisible();
-    expect(summary).toBe(1);
+    await expect(page.locator(".family-workspace .family-overview, .family-workspace .family-metrics")).toHaveCount(0);
+    expect(summary).toBe(0);
   }finally{await school.close();}
 });
 

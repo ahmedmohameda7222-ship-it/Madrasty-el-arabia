@@ -42,6 +42,11 @@ test("UI-T12-13 signed Web Gradebook shows confirmed zero and ungraded pupils wi
     const zero=authority.find(row=>row.studentId===ids.ahmed)!;
     expect(zero).toMatchObject({score:0,revision:original.revision+1,feedback:null});
     expect(authority.find(row=>row.studentId===ids.omar)).toEqual(originalMissing);
+    const family={token:await school.bearer("guardian-ar","guardian"),persona:"guardian" as const};
+    const familyRead=async(child:string)=>(await fixtureApi(school,`/academics/homework/${work.id}?childId=${child}`,family)).payload.data;
+    const familyAuthority=await Promise.all([familyRead(ids.ahmed),familyRead(ids.omar)]);
+    expect(familyAuthority.map(row=>row.score)).toEqual([0,null]);
+    await fixtureApi(school,`/academics/homework/${work.id}?childId=${ids.ahmed}`,{token:await school.bearer("guardian-other","guardian"),persona:"guardian",status:404});
     await mkdir("qa-artifacts/ui-after",{recursive:true});
     await mkdir("qa-artifacts/ui-manifests",{recursive:true});
 
@@ -80,18 +85,20 @@ test("UI-T12-13 signed Web Gradebook shows confirmed zero and ungraded pupils wi
           for(const event of ["animationstart","transitionrun"]){
             document.addEventListener(event,e=>{
               if(e instanceof TransitionEvent&&!/^(transform|translate|scale|top|bottom|opacity|clip-path|content)$/.test(e.propertyName))return;
-              if(e.target instanceof Element&&e.target.closest(".teacher-gradebook-pupil p, .teacher-gradebook-entry input")){
+              if(e.target instanceof Element&&e.target.closest(".teacher-gradebook-pupil p:has(bdi), .teacher-gradebook-entry input")){
                 Reflect.set(window,key,Number(Reflect.get(window,key))+1);
               }
             },true);
           }
         });
-        await page.goto("/"+locale+"/school/more/grading",{waitUntil:"domcontentloaded"});
+        await page.goto(`/${locale}/school/more/homework?work=${work.id}`,{waitUntil:"domcontentloaded"});
         await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",adapter);
         await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","teacher");
-        await page.getByRole("button",{name:new RegExp(title)}).click();
+        const detail=page.locator("[data-homework-detail]");
+        await expect(detail.getByRole("heading",{name:title,exact:true})).toBeVisible();
+        await detail.locator(`a[href="/${locale}/school/more/homework?mode=roster&work=${work.id}"]`).click();
         const owner=page.locator(".teacher-gradebook");
-        await expect(page).toHaveURL(url=>url.pathname==="/"+locale+"/school/more/grading"&&url.searchParams.get("work")===work.id);
+        await expect(page).toHaveURL(url=>url.pathname===`/${locale}/school/more/homework`&&url.searchParams.get("mode")==="roster"&&url.searchParams.get("work")===work.id);
         await expect.poll(()=>providerStatus).toBe(200);
         expect(delivered).toBe(0);
         await expect(owner.getByRole("heading",{name:title,exact:true})).toBeVisible();
@@ -108,8 +115,8 @@ test("UI-T12-13 signed Web Gradebook shows confirmed zero and ungraded pupils wi
         release();
         await expect.poll(()=>delivered).toBe(1);
         await expect(entries).toHaveCount(2);
-        const zeroRow=entries.filter({has:page.getByText(zero.studentNumber,{exact:true})});
-        const emptyRow=entries.filter({has:page.getByText(originalMissing.studentNumber,{exact:true})});
+        const zeroRow=entries.filter({has:page.getByText(zero.officialNumber??zero.studentNumber,{exact:true})});
+        const emptyRow=entries.filter({has:page.getByText(originalMissing.officialNumber??originalMissing.studentNumber,{exact:true})});
         const zeroLabel=zeroRow.locator(".teacher-gradebook-pupil p bdi").last();
         const missingLabel=emptyRow.locator(".teacher-gradebook-pupil p bdi").last();
         const zeroInput=zeroRow.getByRole("textbox",{name:zero.studentName+" · "+labels[locale].score,exact:true});
@@ -125,7 +132,7 @@ test("UI-T12-13 signed Web Gradebook shows confirmed zero and ungraded pupils wi
         await capture("confirmed",owner);
         // Observe the actual score fields and read-only values, not the general loading skeleton.
         const assertStatic=async()=>{
-          const sticks=await owner.locator(".teacher-gradebook-pupil p, .teacher-gradebook-entry input").evaluateAll(nodes=>
+          const sticks=await owner.locator(".teacher-gradebook-pupil p:has(bdi), .teacher-gradebook-entry input").evaluateAll(nodes=>
             nodes.map(node=>({animations:node.getAnimations({subtree:true}).filter(animation=>
               !("transitionProperty" in animation)||/^(transform|translate|scale|top|bottom|opacity|clip-path|content)$/.test(String(animation.transitionProperty))).length,
               name:getComputedStyle(node).animationName})));
@@ -144,6 +151,7 @@ test("UI-T12-13 signed Web Gradebook shows confirmed zero and ungraded pupils wi
         await expect(emptyInput).toHaveValue("7");
         await assertStatic();
         expect(await signed()).toEqual(authority);
+        expect(await Promise.all([familyRead(ids.ahmed),familyRead(ids.omar)])).toEqual(familyAuthority);
         expect(writes).toBe(0);
         expect(started).toBe(1);
         observations.push({locale,providerStatus,delivered,heldHasNoScore:true,pairedScores:[0,null],maxScore:20,

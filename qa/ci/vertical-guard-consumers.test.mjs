@@ -52,7 +52,11 @@ test('all 25 inherited dirty-edit Web callers are mapped to actual owners, never
   for(const [id,note] of actual){
     const row=expected.find(x=>x.file_id===id);
     const source=readFileSync(row.path,'utf8');
-    assert.match(source,new RegExp('import[^\n]*\\b'+note.component+'\\b'));
+    if(note.component==='FamilyImport'){ // Historical inherited route: owner retired the UI, not the backend.
+      assert.match(source,/mayUse\(session,"students.manage"\)/);
+      assert.match(source,/if\(!allowed\)notFound\(\);[\s\S]*redirect\(`\/\$\{locale.data\}\/school\/students`\)/);
+      assert.doesNotMatch(source,/import[^\n]*\bFamilyImport\b/);
+    }else assert.match(source,new RegExp('import[^\n]*\\b'+note.component+'\\b'));
     assert.doesNotMatch(source,/^\s*["']use client["']/);
     assert.ok(note.note.trim().length>30);
   }

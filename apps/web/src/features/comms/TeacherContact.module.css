@@ -1,0 +1,24 @@
+/* Shared approved compact staff contact presentation. Guardian is unchanged. */
+:global(.school-shell) .teacherInbox:global(.inbox-panel) :global(.comms-row-main > .comms-thread-row) {
+  min-block-size:64px;
+  padding:8px 4px;
+  gap:8px;
+}
+.teacherInbox :global(.comms-thread-copy) { gap:3px; }
+.teacherInbox :global(.comms-thread-copy strong) { overflow-wrap:anywhere; }
+:global(.school-shell) .teacherInbox :global(.comms-row-main .comms-thread-copy small) {
+  display:block;
+  -webkit-line-clamp:unset;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+:global(.school-shell) .teacherInbox :global(.comms-thread-info) { padding-block:4px; }
+.teacherInbox :global(.comms-thread-meta) { max-inline-size:80px; gap:3px; }
+.teacherInbox :global(.comms-row-menu) { min-inline-size:44px; min-block-size:44px; }
+.archiveCaption { margin:0; color:var(--muted); font-weight:600; }
+:global(.school-shell) .teacherDirectory:global(.comms-directory) :global(.comms-person-row) { min-block-size:56px; padding:8px 12px; }
+:global(.school-shell) .teacherDirectory:global(.comms-directory) :global(.comms-person-row[data-lines="3"]) { min-block-size:68px; }
+:global(.school-shell) .teacherDirectory:global(.comms-directory) :global(.comms-person-row[data-lines="2"]) { min-block-size:60px; }
+.teacherDirectory :global(.comms-people-group h2) { margin-block:12px 4px; }
+.teacherDirectory :global(.comms-person-name) { overflow-wrap:anywhere; }

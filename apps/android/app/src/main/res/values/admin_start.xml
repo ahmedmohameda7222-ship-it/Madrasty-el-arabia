@@ -30,4 +30,16 @@
     <string name="admin_start_news">أخبار المدرسة</string>
     <string name="admin_start_active_tasks">المهام المفتوحة فقط</string>
     <string name="admin_start_all_tasks">كل المهام</string>
+    <string name="admin_home_outstanding_value">المستحق: %1$s</string>
+    <string name="admin_home_outstanding_unknown">المبالغ المستحقة غير متاحة</string>
+    <string name="admin_home_outstanding">الرسوم الدراسية المستحقة</string>
+    <string name="admin_home_slots_unknown">عدد الحصص غير متاح</string>
+    <string name="admin_home_slot_count">%1$s حصة دراسية</string>
+    <string name="admin_home_open_tasks">المهام المفتوحة</string>
+    <string name="admin_home_pending_lessons">تأكيدات حضور معلقة</string>
+    <string name="admin_home_attendance">الحضور</string>
+    <string name="admin_home_lesson_coverage">الحصص المعتمدة: %1$s / %2$s</string>
+    <string name="admin_home_lesson_marks">علامات حضور الطلاب لكل حصة</string>
+    <string name="admin_home_unavailable">غير متاح</string>
+    <string name="admin_home_collected_month">%1$s · صافي المتحصلات</string>
 </resources>

@@ -87,6 +87,8 @@ function useAction(locale: Locale) {
 }
 const name = (item: SchoolClass, locale: Locale) => `${item.code} · ${locale === "ar" ? item.nameAr : item.nameDe}`;
 const period = (year: SchoolYear) => `${year.startsOn} – ${year.endsExclusive}`;
+const classCount=(item:SchoolClass,locale:Locale)=>item.enrolledCount==null?(locale==="ar"?"العدد غير مؤكد":"Anzahl nicht bestätigt"):`${item.enrolledCount} ${locale==="ar"?"طالب":"Schüler"}`;
+const classTitle=(item:SchoolClass,locale:Locale)=>locale==="ar"?item.nameAr:item.nameDe;
 
 const routeId = z.uuid();
 export type ClassExitStatus="clean"|"dirty"|"pending";
@@ -129,6 +131,7 @@ export function ClassWorkspace({ locale, manageClasses, manageEnrollment, manage
   const [rosterStatus,setRosterStatus]=useState<ClassExitStatus>("clean"),[teacherStatus,setTeacherStatus]=useState<ClassExitStatus>("clean"),[rolloverStatus,setRolloverStatus]=useState<ClassExitStatus>("clean");
   const detachExitGuard=useRef<(()=>void)|null>(null);
   const [rollover, showRollover] = useState(false);
+  const [showOptions,setShowOptions]=useState(false),[addingClass,setAddingClass]=useState(false);
   const rolloverExitState=useRef<(()=>"clean"|"dirty"|"pending")|null>(null);
   const rolloverTrigger=useRef<HTMLButtonElement|null>(null);
   const [confirmRolloverClose,setConfirmRolloverClose]=useState(false);
@@ -197,14 +200,21 @@ export function ClassWorkspace({ locale, manageClasses, manageEnrollment, manage
   useEffect(() => {
     if (!yearId||!years?.some(row=>row.id===yearId)){setClassReading(false);return;}
     const request = new AbortController();setClassReading(true);
-    requestApi(`/school/classes?yearId=${yearId}&limit=100`, classesSchema, { signal: request.signal })
-      .then(({ data }) => {if(!request.signal.aborted){setLoadedClassYear(yearId);setClasses(data);setClassFailure(undefined);}}).catch((error) => {
+    void (async()=>{
+      const data:SchoolClass[]=[];let cursor:string|undefined;const seen=new Set<string>();
+      do{const page=await requestApi(`/school/classes?yearId=${yearId}&limit=100${cursor?`&cursor=${cursor}`:""}`,classesSchema,{signal:request.signal});
+        if(page.data.some(row=>row.yearId!==yearId||seen.has(row.id)))throw new ApiResponseError(409,"conflict","error.conflict");
+        for(const row of page.data){seen.add(row.id);data.push(row);}
+        const next=page.meta?.nextCursor;if(next&&next===cursor)throw new ApiResponseError(409,"conflict","error.conflict");cursor=next;
+      }while(cursor&&!request.signal.aborted);
+      if(!request.signal.aborted){setLoadedClassYear(yearId);setClasses(data);setClassFailure(undefined);}
+    })().catch((error) => {
         if (!request.signal.aborted) setClassFailure({year:yearId,cause:error});
       }).finally(()=>{if(!request.signal.aborted)setClassReading(false);});
     return () => request.abort();
   }, [yearId, reload,!!years?.some(row=>row.id===yearId)]);
   useEffect(()=>{
-    if(!student||yearId||params.has("year")||yearReading||failure||manualYearSelection.current||inspectExit()!=="clean")return;
+    if(yearId||params.has("year")||yearReading||failure||manualYearSelection.current||inspectExit()!=="clean")return;
     const activeYears=years?.filter(row=>row.state==="active");
     if(activeYears?.length===1)choose(activeYears[0].id,classId);
   },[student,yearId,yearReading,failure,years,classId,params]);
@@ -221,62 +231,70 @@ export function ClassWorkspace({ locale, manageClasses, manageEnrollment, manage
   let content: ReactNode = null;
   if (years) content = <>
     <section className="auth-card class-year-panel enrollment-surface">
+      <div className="class-directory-top">
+        <div>{year?<><strong>{text.year}</strong><p><bdi>{period(year)}</bdi> · {year.state==="closed"?(locale==="ar"?"مغلق":"Abgeschlossen"):year.state==="active"?(locale==="ar"?"نشط":"Aktiv"):(locale==="ar"?"مسودة":"Geplant")}</p></>:!yearReading&&<p role="status">{locale==="ar"?"لم يتم تأكيد سنة دراسية نشطة":"Kein aktives Schuljahr bestätigt"}</p>}</div>
+        <NativeButton id="classes-directory-options" aria-expanded={showOptions||!year} onClick={()=>setShowOptions(value=>!value)} disabled={pending}>{locale==="ar"?"الخيارات":"Optionen"}</NativeButton>
+      </div>
+      <div className="class-directory-options auth-form" hidden={!showOptions&&!!year}>
       <label className="auth-form">{text.year}<select id="classes-year" value={year?.id??""} disabled={pending} onChange={(event) => {
         const next=event.currentTarget.value;
-        guardClassChange(()=>{manualYearSelection.current=true;browse?.forget();resumeBrowse.current=undefined;setRosterRestoring(false);setClassReceipt(undefined);setEditingClass(undefined);choose(next);setClasses(undefined);showRollover(false);},event.currentTarget);
+        guardClassChange(()=>{manualYearSelection.current=true;browse?.forget();resumeBrowse.current=undefined;setRosterRestoring(false);setClassReceipt(undefined);setEditingClass(undefined);setAddingClass(false);choose(next);setClasses(undefined);showRollover(false);setShowOptions(false);},event.currentTarget);
       }}>
         <option value="">{text.choose}</option>{years.map((row) => <option value={row.id} key={row.id}>{period(row)}</option>)}
       </select></label>
-      {year && classes===undefined && !problem && <AsyncSurface locale={locale} state={{kind:"initialLoading"}}/>}
-      {year && classes && <div className="auth-form">
+      {year && classes && <>
         <label>{text.classes}<select id="classes-class" value={current?.id??""} disabled={pending} onChange={(event) => {
           const next=event.currentTarget.value;
-          guardClassChange(()=>{browse?.forget();resumeBrowse.current=undefined;setRosterRestoring(false);setClassReceipt(undefined);setEditingClass(undefined);choose(yearId,next);},event.currentTarget,"scope");
+          guardClassChange(()=>{browse?.forget();resumeBrowse.current=undefined;setRosterRestoring(false);setClassReceipt(undefined);setEditingClass(undefined);setAddingClass(false);choose(yearId,next);setShowOptions(false);},event.currentTarget,"scope");
         }}>
           <option value="">{manageClasses && year.state !== "closed" ? text.newClass : text.classes}</option>
           {classes.map((row) => <option value={row.id} key={row.id}>{name(row, locale)}</option>)}
         </select></label>
-        {manageClasses && year.state !== "closed" && <details key={current?.id??"new"} className="class-settings-toggle" open={!current||editingClass===current.id}>
+        </>}
+      {manageEnrollment && year && year.state!=="closed" && <button id="classes-rollover" className="plain-button" disabled={pending} onClick={event=>{
+        if(!rollover){showRollover(true);return;}const exit=rolloverExitState.current?.();if(exit==="pending")return;
+        if(exit==="dirty"){rolloverTrigger.current=event.currentTarget;setConfirmRolloverClose(true);}else showRollover(false);
+      }}>{text.rollover}</button>}
+      </div>
+      {year && classes===undefined && !problem && <AsyncSurface locale={locale} state={{kind:"initialLoading"}}/>}
+      {year&&classes&&<div className="auth-form">
+        {classId&&!current&&<p role="alert">{locale==="ar"?"لم يتم تأكيد الفصل المطلوب":"Gewählte Klasse nicht bestätigt"}</p>}
+        {!current&&!addingClass&&<>
+          <div className="class-directory-top"><h2>{text.classes}</h2>{manageClasses&&year.state!=="closed"&&<NativeButton id="classes-add" variant="primary" disabled={pending} onClick={()=>{setAddingClass(true);setClassReceipt(undefined);}}>+ {locale==="ar"?"فصل":"Klasse"}</NativeButton>}</div>
+          {classes.length===0?<p role="status">{dictionary(locale).empty}</p>:<ul className="class-directory-list group-list">{classes.map(row=><li key={row.id}><button type="button" className="class-directory-row" disabled={pending||!!problem} onClick={event=>guardClassChange(()=>{browse?.forget();resumeBrowse.current=undefined;setRosterRestoring(false);setClassReceipt(undefined);setEditingClass(undefined);setAddingClass(false);setShowOptions(false);choose(yearId,row.id);},event.currentTarget,"scope")}><span><strong><bdi>{classTitle(row,locale)}</bdi></strong><small><bdi dir="ltr">{row.code}</bdi>{manageEnrollment&&<> · {classCount(row,locale)}</>}</small></span><Icon name="chevron"/></button></li>)}</ul>}
+        </>}
+        {current&&<div className="class-detail-heading"><NativeButton disabled={pending} onClick={event=>guardClassChange(()=>{browse?.forget();resumeBrowse.current=undefined;setRosterRestoring(false);setEditingClass(undefined);setClassReceipt(undefined);choose(yearId);setShowOptions(false);},event.currentTarget,"scope")}><Icon name="back"/>{text.classes}</NativeButton><small><bdi dir="ltr">{current.code}</bdi>{manageEnrollment&&<> · {classCount(current,locale)}{current.rosterDate&&<> · <bdi>{current.rosterDate}</bdi></>}</>}</small></div>}
+        {manageClasses && year.state !== "closed" && (current||addingClass)&&<details key={current?.id??"new"} className="class-settings-toggle" open={current?editingClass===current.id:addingClass}>
           <summary id="classes-settings-toggle" data-class-disclosure={current ? "settings" : undefined} aria-disabled={pending||undefined} onClick={event=>{
             if(pending){event.preventDefault();return;}
-            if(!current)return;
+            if(!current){event.preventDefault();guardClassChange(()=>{setAddingClass(false);setClassDirty(false);},event.currentTarget,"class");return;}
             event.preventDefault();
             if(editingClass===current.id)guardClassChange(()=>{setEditingClass(undefined);setClassDirty(false);},event.currentTarget,"class");
             else{setClassReceipt(undefined);setEditingClass(current.id);}
           }}>{current ? (locale === "ar" ? "تعديل بيانات الفصل" : "Klassendaten bearbeiten")
             : (locale === "ar" ? "إنشاء فصل جديد" : "Neue Klasse hinzufügen")}</summary>
-          {(!current||editingClass===current.id)&&<><ActiveTask/><ClassForm key={current?.id ?? "new"} locale={locale} initial={current} yearId={year.id}
+          {(addingClass&&!current||current&&editingClass===current.id)&&<><ActiveTask/><ClassForm key={current?.id ?? "new"} locale={locale} initial={current} yearId={year.id}
             onDraftChange={setClassDirty} onPendingChange={setClassBusy}
             saved={(value) => {
               setClassDirty(false);setClassReceipt(value.id);
-              setEditingClass(undefined);choose(yearId,value.id);
+              setEditingClass(undefined);setAddingClass(false);choose(yearId,value.id);setReload(v=>v+1);
               setClasses((rows) => [value, ...(rows ?? []).filter((row) => row.id !== value.id)]);
               requestAnimationFrame(()=>document.getElementById("classes-settings-toggle")?.focus({preventScroll:true}));
             }} /></>}
         </details>}
         {current&&classReceipt===current.id&&<p id="class-receipt" role="status">{dictionary(locale).saved}</p>}
         {year.state==="closed"&&<p className="notice" role="status">{dictionary(locale).readOnly}</p>}
-        {manageEnrollment && year.state !== "closed" && <button id="classes-rollover" className="plain-button" disabled={pending} onClick={event=>{
-          if(!rollover){showRollover(true);return;}
-          const exit=rolloverExitState.current?.();
-          if(exit==="pending")return;
-          if(exit==="dirty"){
-            rolloverTrigger.current=event.currentTarget;
-            setConfirmRolloverClose(true);
-          }else showRollover(false);
-        }}>{text.rollover}</button>}
-        
-        {current && manageClasses && <Link className="plain-button" href={`/${locale}/school/more/timetable?year=${yearId}&class=${current.id}&returnToClass=1`}>
+        {current && manageClasses && <Link className="plain-button" href={`/${locale}/school/more/timetable?year=${yearId}&class=${current.id}&returnToClass=1${current.rosterDate?`&weekOf=${current.rosterDate}`:""}`}>
           {locale === "ar" ? "افتح جدول الفصل" : "Wochenplan der Klasse öffnen"}
         </Link>}
         {current && canMonitor && <Link className="plain-button" href={`/${locale}/school/more/oversight?year=${yearId}&class=${current.id}`}>
-          {locale==="ar"?"افتح متابعة الفصل":"Klassenübersicht öffnen"}
+          {locale==="ar"?"التدريس والنتائج":"Unterricht & Leistungen"}
         </Link>}
       </div>}
     </section>
     {current && year && manageTeachers && <ClassTeachersPanel key={`${year.id}:${current.id}`} locale={locale} schoolClass={current} year={year} exitState={teacherExitState} onExitStatus={setTeacherStatus}/>}
     {current && classes && manageEnrollment && <Roster key={`${current.id}:${student ?? ""}`} locale={locale} schoolClass={current} classes={classes}
-      editable={year?.state !== "closed"} student={student} exitState={rosterExitState} onExitStatus={setRosterStatus}
+      editable={year?.state !== "closed"} student={student} onEnrollmentChanged={()=>setReload(value=>value+1)} exitState={rosterExitState} onExitStatus={setRosterStatus}
       resumeRoster={resumeRoster} onRestoring={setRosterRestoring} onBrowse={anchor=>{if(!anyDirty&&!pending&&year&&current)browse?.remember({yearId:year.id,classId:current.id,student,roster:anchor});}} />}
     {rollover && year && classes && <><ActiveTask/><Rollover key={year.id} locale={locale} source={year} years={years}
       classes={classes} confirmable={manageClasses} exitState={rolloverExitState} onExitStatus={setRolloverStatus} onConfirmed={() => setReload(value=>value+1)} /></>}
@@ -294,7 +312,7 @@ export function ClassWorkspace({ locale, manageClasses, manageEnrollment, manage
     </NativeOverlay>
   </>;
   return <>
-    <h1 id="classes-heading" tabIndex={-1} data-classes-ready={(ready||!!problem)&&!rosterRestoring?"true":undefined}>{text.title}</h1>
+    <h1 id="classes-heading" tabIndex={-1} data-classes-ready={(ready||!!problem)&&!rosterRestoring?"true":undefined}>{current?classTitle(current,locale):text.title}</h1>
     {denied(problem)?<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>:<>
       {problem!=null&&<ClassReadRetry locale={locale} id="classes-read-retry" problem={problem} busy={retrying} retry={()=>{if(retrying)return;retryFocus.current=true;setRetrying(true);setYearReading(true);setClassReading(!!year);setReload(value=>value+1);}}/>}
       {content?<AsyncSurface locale={locale} state={(yearReading||classReading)&&!problem?{kind:"refreshing",content}:{kind:"ready",content}}/>:!problem&&<AsyncSurface locale={locale} state={{kind:"initialLoading",shape:"roster"}}/>}
@@ -377,12 +395,14 @@ function TransferSeatAvailability({locale,target,date,source}:{locale:Locale;tar
 
 type RosterMove={record:Enrollment;action:"transfer"|"withdraw"};
 
-function Roster({ locale, schoolClass, classes, editable, student,exitState,onExitStatus,resumeRoster,onRestoring,onBrowse }: {
+function Roster({ locale, schoolClass, classes, editable, student,exitState,onExitStatus,resumeRoster,onRestoring,onBrowse,onEnrollmentChanged }: {
   locale: Locale; schoolClass: SchoolClass; classes: SchoolClass[]; editable: boolean; student?: string;
-  exitState:ClassExitState;onExitStatus:(status:ClassExitStatus)=>void;resumeRoster?:ClassRosterAnchor;onRestoring:(restoring:boolean)=>void;onBrowse:(anchor:ClassRosterAnchor|undefined)=>void;
+  exitState:ClassExitState;onExitStatus:(status:ClassExitStatus)=>void;resumeRoster?:ClassRosterAnchor;onRestoring:(restoring:boolean)=>void;onBrowse:(anchor:ClassRosterAnchor|undefined)=>void;onEnrollmentChanged:()=>void;
 }) {
   const text = labels[locale];
-  const [date, setDate] = useState(resumeRoster?.date??"");
+  const [date, setDate] = useState(resumeRoster?.date??schoolClass.rosterDate??"");
+  const [placementOpen,setPlacementOpen]=useState(!!student||resumeRoster?.search!==undefined);
+  const autoRoster=useRef(false);
   const [pageCount,setPageCount]=useState(0);
   const [historyStudent,setHistoryStudent]=useState<string>();
   const [committedSearch,setCommittedSearch]=useState<string>();
@@ -465,13 +485,15 @@ function Roster({ locale, schoolClass, classes, editable, student,exitState,onEx
       if (controller.signal.aborted) return;
       setStudentError(undefined);if(data.state!=="active")return;
       setStudents([data]);
-      setPicked([data.id]);
+      if(data.currentClass===null)setPicked([data.id]);
     }).catch(error => { if (!controller.signal.aborted){setStudentError(error);if(denied(error)){setStudents([]);setPicked([]);}} }).finally(()=>{if(!controller.signal.aborted)setStudentReading(false);});
     return () => controller.abort();
   }, [student,editable,studentReload]);
 
+  useEffect(()=>{if(autoRoster.current||resumeRoster||!schoolClass.rosterDate)return;autoRoster.current=true;setDate(schoolClass.rosterDate);void action.run(()=>load(schoolClass.rosterDate!),{operation:"roster",announceSuccess:false});},[schoolClass.rosterDate]);
   async function load(day: string, nextCursor?: string) {
     const page = await requestApi(`/school/classes/${schoolClass.id}/roster?date=${day}${nextCursor ? `&cursor=${nextCursor}` : ""}`, rosterSchema);
+    if(page.data.schoolClass.id!==schoolClass.id||page.data.schoolClass.yearId!==schoolClass.yearId||page.data.date!==day||page.data.rows.some(row=>row.enrollment.classId!==schoolClass.id||row.enrollment.yearId!==schoolClass.yearId))throw new ApiResponseError(409,"conflict","error.conflict");
     setRoster(nextCursor && roster ? { ...page.data, rows: [...roster.rows, ...page.data.rows] } : page.data);
     setCursor(page.meta?.nextCursor);setPageCount(count=>nextCursor?count+1:1);
     if(!nextCursor){setHistory([]);setHistoryStudent(undefined);}
@@ -492,7 +514,7 @@ function Roster({ locale, schoolClass, classes, editable, student,exitState,onEx
   if(denied(restoreProblem))return <AsyncSurface locale={locale} state={{kind:"forbidden"}}/>;
   if(action.denied||refreshDenied)return <AsyncSurface locale={locale} state={{kind:"forbidden"}}/>;
   return <section className="auth-card enrollment-surface" data-classes-restoring={restoring?"true":undefined}>
-    <h2 id="classes-roster-heading" tabIndex={-1}>{text.roster}</h2>
+    <div className="class-directory-top"><h2 id="classes-roster-heading" tabIndex={-1}>{text.roster}</h2>{editable&&!placementOpen&&<NativeButton id="classes-placement-open" variant="primary" disabled={action.pending||restoring||!!move} onClick={()=>setPlacementOpen(true)}>+ {locale==="ar"?"طالب":"Schüler"}</NativeButton>}</div>
     {(moveDirty||placementDirty||action.pending)&&<ActiveTask/>}
     {restoreProblem!=null&&<ClassReadRetry locale={locale} problem={restoreProblem} id="classes-roster-restore-retry" busy={restoring} disabled={moveDirty||placementDirty||action.pending} retry={()=>{if(!restoring&&!moveDirty&&!placementDirty&&!action.pending){restoreRetryFocus.current=true;setRestoring(true);setRestoreAttempt(v=>v+1);}}}/>}
     {restoring&&!restoreProblem&&<AsyncSurface locale={locale} state={{kind:"initialLoading",shape:"roster"}}/>}
@@ -509,7 +531,7 @@ function Roster({ locale, schoolClass, classes, editable, student,exitState,onEx
       {roster.rows.length === 0 && <p>{dictionary(locale).empty}</p>}
       <ul className="group-list">
         {roster.rows.map(({ displayName, studentNumber, officialNumber, enrollment }) => <li className="class-roster-row" key={enrollment.id}>
-          <div className="class-roster-identity"><strong><bdi>{displayName}</bdi></strong><bdi dir="ltr">{officialNumber??studentNumber}</bdi></div>
+          <div className="class-roster-identity"><Link href={`/${locale}/school/students?student=${enrollment.studentId}`}><strong><bdi>{displayName}</bdi></strong><Icon name="chevron"/></Link><bdi dir="ltr">{officialNumber??studentNumber}</bdi></div>
           <div className="class-roster-actions"><NativeButton id={`classes-history-${enrollment.id}`} disabled={action.pending} busy={action.operation==="history:"+enrollment.id} busyLabel={dictionary(locale).pending} onClick={() => void action.run(async () => {
             setHistory((await requestApi(`/school/students/${enrollment.studentId}/enrollments`, historySchema)).data);setHistoryStudent(enrollment.studentId);
             requestAnimationFrame(()=>historyHeading.current?.focus({preventScroll:true}));
@@ -536,7 +558,7 @@ function Roster({ locale, schoolClass, classes, editable, student,exitState,onEx
         ...(move.action === "transfer" && { toClassId: form.get("class") }),
       }, moveSchema);
       setMove(undefined);setMoveDirty(false);
-      if (roster) await refreshAfterWrite(roster.date);
+      if (roster) await refreshAfterWrite(roster.date);onEnrollmentChanged();
     })}>
       <ActiveTask/>
       <h3>{move.action === "transfer" ? text.move : text.withdraw}</h3>
@@ -566,8 +588,8 @@ function Roster({ locale, schoolClass, classes, editable, student,exitState,onEx
         }}>{locale==="ar"?"تجاهل التغييرات":"Änderungen verwerfen"}</NativeButton>
       </NativeActionGroup>
     </NativeOverlay>
-    {editable && <>
-      <h3>{text.place}</h3>
+    {editable && placementOpen && <>
+      <div className="class-directory-top"><h3>{text.place}</h3><NativeButton disabled={action.pending||placementDirty} onClick={()=>setPlacementOpen(false)}>{dictionary(locale).close}</NativeButton></div>
       {studentReading&&!studentError&&<AsyncSurface locale={locale} state={{kind:"initialLoading",shape:"roster"}}/>}
       {studentError!=null&& (denied(studentError)?<AsyncSurface locale={locale} state={{kind:"forbidden"}}/>:<ClassReadRetry locale={locale} id="classes-student-retry" problem={studentError} busy={studentReading} disabled={placementDirty||action.pending} retry={()=>{if(!studentReading&&!placementDirty&&!action.pending){setStudentReading(true);setStudentReload(v=>v+1);}}}/>)}
       <form className="auth-form" onSubmit={(event) => runSubmit(event, {operation:"search",announceSuccess:false}, async () => {
@@ -585,8 +607,8 @@ function Roster({ locale, schoolClass, classes, editable, student,exitState,onEx
         await command(`/school/classes/${schoolClass.id}/enrollments`, "POST", {
           studentIds: picked, from: form.get("from"), revision: schoolClass.revision,
         }, resultSchema);
-        setPicked([]);setConfirmedFrom(placementFrom);
-        if (roster) await refreshAfterWrite(roster.date);
+        setPicked([]);setConfirmedFrom(placementFrom);setPlacementOpen(false);
+        if (roster) await refreshAfterWrite(roster.date);onEnrollmentChanged();
       })}>
         <p>{text.selected} · {picked.length}</p>
         <label>{text.from}<input id="classes-placement-from" name="from" type="date" dir="ltr" value={placementFrom} onChange={event=>{setPlacementFrom(event.target.value);setPlacementInvalid(false);}} aria-invalid={placementInvalid||undefined} aria-describedby={placementInvalid?"classes-placement-error":undefined} required disabled={action.pending} /><ClassFieldError locale={locale} id="classes-placement-error" show={placementInvalid}/></label>

@@ -56,12 +56,16 @@ export function listFinanceLedger(actor:ActorContext,input:z.infer<typeof financ
     const [scope]=await tx<{allowed:boolean;month:string}[]>`select app.finance_receipt_staff() as allowed,to_char(app.billing_school_month(),'YYYY-MM') as month`;
     if(!scope.allowed)throw new ApiError("forbidden");
     if(input.month>scope.month)throw new ApiError("validation");
+    // Each account includes its own rows and transfers; merge before cursor slicing.
+    const channels=input.channel==="cash_account"?["cash","transfer"]:input.channel==="bank_account"?["bank","transfer"]:[input.channel??null];
     const rows=financeLedgerEntry.array().parse(await tx`select id,movement_date::text as date,kind,channel,currency,
       signed_minor::float8 as "signedMinor",description,recorded_by as "actorId",
       to_char(recorded_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "recordedAt",
       receipt_id as "receiptId",reversal_of as "reversalOf",can_reverse as "canReverse"
-      from app.finance_ledger_page(${input.month+"-01"}::date,${input.channel??null},${input.q||null},${after?.date??null}::date,
-        ${after?.recordedAt??null}::timestamptz,${after?.id??null}::uuid,${input.limit+1})`);
+      from unnest(${tx.array(channels)}::text[]) as scopes(channel_key)
+      cross join lateral app.finance_ledger_page(${input.month+"-01"}::date,scopes.channel_key,${input.q||null},${after?.date??null}::date,
+        ${after?.recordedAt??null}::timestamptz,${after?.id??null}::uuid,${input.limit+1})
+      order by movement_date desc,recorded_at desc,id desc limit ${input.limit+1}`);
     const items=rows.slice(0,input.limit),last=items.at(-1);
     return {items,nextCursor:rows.length>input.limit&&last?Buffer.from(JSON.stringify(ledgerCursor.parse(last))).toString("base64url"):undefined};
   });

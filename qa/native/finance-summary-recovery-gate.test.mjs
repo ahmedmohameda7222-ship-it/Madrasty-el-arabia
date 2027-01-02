@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {createFinanceSummaryRecoveryGate} from "./finance-summary-recovery-gate.mjs";
 
-const call={method:"GET",url:"/api/v1/finance/reports/summary?"};
+const call={method:"GET",url:"/api/v1/finance/reports/summary?period=2027-01"};
 for(const mode of ["cold","stale"]){
   test(mode+" rejects only the selected real summary fetch and accepts one retry",async()=>{
     let armed=false,holds=0;
@@ -10,7 +10,7 @@ for(const mode of ["cold","stale"]){
     await gate.beforeForward(call);
     gate.observeStatus({...call,status:200});
     armed=true;
-    await gate.beforeForward({...call,url:call.url+"period=2026-03"});
+    await gate.beforeForward({...call,url:call.url+"&studentId=other"});
     await gate.beforeForward({...call,url:"/api/v1/auth/session",method:"POST"});
     if(mode==="stale"){
       await gate.beforeForward(call);

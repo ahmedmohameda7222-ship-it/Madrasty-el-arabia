@@ -24,7 +24,7 @@ const iso=(date:string,delta:number)=>{
   return instant.toISOString().slice(0,10);
 };
 
-test("UI-T10-06 signed Admin lesson Close preserves the chosen day, original week and uncorrected row anchor",async({browser,browserName})=>{
+test("UI-T10-06 signed Admin lesson Close preserves the actual compact week and uncorrected row anchor",async({browser,browserName})=>{
   test.setTimeout(155_000);
   expect(browserName).toBe(adapter==="ios"?"webkit":"chromium");
   const school=schoolFixtures(),frames:{path:string;sha256:string}[]=[];
@@ -96,6 +96,7 @@ test("UI-T10-06 signed Admin lesson Close preserves the chosen day, original wee
         await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",adapter);
         await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","admin");
         await expect(page.locator("html")).toHaveAttribute("dir",lang==="de"?"ltr":"rtl");
+        await activate(page.locator("[data-admin-week-range]"));
         const dateField=page.getByLabel(labels.date,{exact:true});
         await expect(dateField).toHaveAttribute("type","date");
         // Use the real native type=date field and the actual production day button.
@@ -107,19 +108,12 @@ test("UI-T10-06 signed Admin lesson Close preserves the chosen day, original wee
         const response=await loaded;expect(response.ok()).toBe(true);
         expect(timetableWeekSchema.parse((await response.json()).data)).toEqual(baseline.week);
         const week=page.getByRole("region",{name:labels.title,exact:true});
-        const strip=week.getByRole("group",{name:labels.days,exact:true});
-        const dateLabel=(value:string)=>page.evaluate(({locale,date})=>new Intl.DateTimeFormat(locale,{
-          weekday:"long",day:"numeric",month:"short",timeZone:"UTC",
-        }).format(new Date(date+"T12:00:00Z")),{locale:labels.locale,date:value});
-        const selected=strip.getByRole("button",{name:await dateLabel(date),exact:true});
-        await activate(selected);
-        await expect(selected).toHaveAttribute("aria-pressed","true");
+        await expect(week.getByRole("group",{name:labels.days,exact:true})).toHaveCount(0);
         const caller=new URL(path,localOrigin);
         caller.searchParams.set("weekOf",date);
-        caller.searchParams.set("weekDay",date);
         await expect(page).toHaveURL(caller.href);
         const article=week.locator(`[data-week-date="${date}"]`), edit=article.getByRole("button",{name:labels.edit,exact:true});
-        await expect(week.locator("[data-week-date]")).toHaveCount(1);
+        await expect(week.locator("[data-week-date]")).toHaveCount(new Set(baseline.week.slots.map(slot=>slot.date)).size);
         await expect(article.getByText(name,{exact:true})).toBeVisible();
         const time=article.locator("time");
         await expect(time.locator("strong")).toHaveText("09:15",{useInnerText:true});
@@ -166,23 +160,17 @@ test("UI-T10-06 signed Admin lesson Close preserves the chosen day, original wee
         await expect(editor.getByLabel(labels.start,{exact:true})).toHaveValue("09:15");
         await activate(editor.getByRole("button",{name:labels.close,exact:true}));
         await expect(editor).toHaveCount(0);
-        await expect(selected).toHaveAttribute("aria-pressed","true");
-        await expect(dateField).toHaveValue(date);
+        await expect(page.locator("[data-admin-week-range]")).toBeVisible();
         await expect(page).toHaveURL(caller.href);
-        await expect(week.locator("[data-week-date]")).toHaveCount(1);
+        await expect(week.locator("[data-week-date]")).toHaveCount(new Set(baseline.week.slots.map(slot=>slot.date)).size);
         await expect(edit).toBeInViewport(); // no focus, scrollIntoView, or reload permitted after return
         const after=await measure();
         for(const key of ["rowTop","dayTop","scrollY","mainScrollTop"] as const)expect(Math.abs(after[key]-before[key]),key).toBeLessThanOrEqual(1);
         expect(after.timePx).toBeGreaterThanOrEqual(76);
         expect(after.textWithinRow&&after.timeWithinColumn).toBe(true);
         await picture("closed");
-        const emptyButton=strip.getByRole("button",{name:await dateLabel(empty!),exact:true});
-        await activate(emptyButton);
-        await expect(emptyButton).toHaveAttribute("aria-pressed","true");
-        const emptyDay=week.locator(`[data-week-date="${empty!}"]`);
-        await expect(emptyDay.locator("p")).toHaveText(labels.empty);
-        await expect(emptyDay.locator("time")).toHaveCount(0);
-        await picture("empty");
+        await expect(week.locator(`[data-week-date="${empty!}"]`)).toHaveCount(0);
+        await picture("no-empty-day");
         expect(writes).toEqual([]);
         expect(await read()).toEqual(baseline);
         observations.push({locale:lang,selectedDay:date,selectedWeek:baseline.week.weekOf,emptyTeachingDay:empty,before,after,revision:baseline.slot.revision,writes:0});

@@ -127,7 +127,7 @@ class NativeGuardianPersistentNavigationTest {
             assertTrue("Expected one painted Material indicator: $fills",
                 fills.getValue(selected)>160&&fills.filterKeys{it!=selected}.values.all{it<24})
         }
-        val anchor=hasClickAction() and hasText("Veranstaltungskalender",substring=false)
+        val anchor=hasClickAction() and hasText("Schulnachrichten",substring=false)
         val viewport=SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasAnyDescendant(anchor)
         fun offset()=resolve(viewport).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
 

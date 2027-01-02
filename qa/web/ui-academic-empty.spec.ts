@@ -5,7 +5,7 @@ import { fixtureApi } from "../support/api";
 import { localOrigin, performanceProduction } from "../support/target";
 
 for (const scenario of [
-  { actor:"guardian-de", persona:"guardian", locale:"de", path:"homework", expected:"Für dieses Kind sind derzeit keine Hausaufgaben eingetragen." },
+  { actor:"guardian-de", persona:"guardian", locale:"de", path:"homework", expected:"Keine offenen Hausaufgaben" },
   { actor:"guardian-ar", persona:"guardian", locale:"ar", path:"exams", expected:"لا توجد سجلات بعد" },
   { actor:"teacher-other", persona:"teacher", locale:"de", path:"evaluations", expected:"Für Sie sind derzeit keine Klassen zur Beurteilung verfügbar." },
 ] as const) {
@@ -42,8 +42,14 @@ for (const scenario of [
       const message=page.locator(".school-content [data-async-state='empty']").filter({hasText:scenario.expected}).first();
       await expect(message).toBeVisible({timeout:30_000});
       if(scenario.path==="exams"){
-        for(const label of ["الامتحانات القادمة","نتائج الامتحانات","بانتظار النتيجة"])await expect(page.getByRole("heading",{name:label,exact:true})).toBeVisible();
-        await expect(page.locator(".school-content [data-async-state='empty']").filter({hasText:scenario.expected})).toHaveCount(3);
+        await expect(page.getByRole("heading",{name:"الامتحانات القادمة",exact:true})).toBeVisible();
+        await expect(page.getByRole("heading",{name:"نتائج الامتحانات",exact:true})).toHaveCount(0);
+        await page.getByRole("button",{name:"النتائج",exact:true}).click();
+        await expect(page.getByRole("heading",{name:"نتائج الامتحانات",exact:true})).toBeVisible();
+        await expect(page.getByRole("heading",{name:"الامتحانات القادمة",exact:true})).toHaveCount(0);
+        await expect(page.locator(".reference-exam-section:visible [data-async-state='empty']").filter({hasText:scenario.expected})).toHaveCount(1);
+        await page.getByRole("button",{name:"القادمة",exact:true}).click();
+
       }
       await expect(message).toHaveAttribute("role","status");
       await expect(message.locator("a,button")).toHaveCount(0);

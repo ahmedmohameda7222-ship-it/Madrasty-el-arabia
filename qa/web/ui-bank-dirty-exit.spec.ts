@@ -39,7 +39,7 @@ test(adapter==="ios"?"UI-T04-04 Bank beneficiary keeps its draft on the supporte
     const bankLink=page.getByRole("link",{name:"Zahlungskonto",exact:true})
       .and(page.locator('a[href="/de/school/more/bank"]'));
     const feeEditorAction=page.getByRole("button",{name:"Monatsbeitrag bearbeiten",exact:true});
-    const heading=page.getByRole("heading",{name:"Zahlungskonto",exact:true,level:1});
+    const heading=page.getByRole("heading",{name:"Bankverbindung & Zahlungsarten",exact:true,level:1});
     const beneficiary=page.getByRole("textbox",{name:"Name des Zahlungsempfängers",exact:true});
     const proposal=page.locator("form").filter({has:beneficiary});
     const dialog=page.getByRole("dialog",{name:"Nicht gespeicherte Änderungen verwerfen?",exact:true});
@@ -51,6 +51,8 @@ test(adapter==="ios"?"UI-T04-04 Bank beneficiary keeps its draft on the supporte
       await bankLink.click();
       await expect(page).toHaveURL(/\/de\/school\/more\/bank$/,{timeout:15_000});
       await expect(heading).toBeVisible();
+      await expect(beneficiary).toHaveCount(0);
+      await page.getByRole("button",{name:"Bearbeiten",exact:true}).click();
       await expect(beneficiary).toBeVisible();
       await expect(shell).toHaveAttribute("data-screen-mode","task");
     }

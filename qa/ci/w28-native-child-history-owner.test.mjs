@@ -9,7 +9,8 @@ test("Guardian keeps direct new pause form and can explicitly open only its rout
  assert.match(queue,/if\(student!=null\)SchoolButton\(stringResource\(R.string.stop_view_requests\)/);
  assert.match(queue,/requestExit\?\.invoke\(::showHistory\)\?:showHistory\(\)/);
  assert.match(queue,/fun showHistory\(\)\{\s*requestOpen=false;browse.visited=true;restoreOpener=true/);
- assert.match(queue,/StopFinanceRows\(model,"\/enrollment-stops\?limit=25",student,/);
+ assert.match(queue,/StopNoticeRows\(model,"\/enrollment-stops\?limit=25",student,/);
+ assert.match(queue,/StopFinanceRows\(model,endpoint,student,/);
  assert.match(queue,/student\?\.let\{"&studentId=\$\{Uri.encode\(it\)\}"\}/);
 });
 test("request history and normal back share the dirty and in-flight exit owner; cancel never commits either target",()=>{

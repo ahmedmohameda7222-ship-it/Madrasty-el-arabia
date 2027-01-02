@@ -21,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalConfiguration
+import de.madrasty.app.ui.formatSchoolDate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -75,6 +77,9 @@ internal class NativeStopBrowse(initialStatus:String="") {
     var visited=false
     var ready=false
     var state by mutableStateOf(initialStatus)
+    var upcomingNotices by mutableStateOf(true)
+    var pausePeriod by mutableStateOf("next")
+    var noticeMonth:String?=null
     var depth=0
     var offset=0
     var rowId:String?=null
@@ -137,16 +142,13 @@ internal fun StopQueue(model: IdentityViewModel,id:String?,student:String?,staff
             }else{
                 if(!staff)SchoolButton(stringResource(R.string.stop_new_request),{requestOpen=true},modifier=Modifier.focusRequester(opener),
                     variant=SchoolButtonVariant.Primary)
-                StopFinanceRows(model,"/enrollment-stops?limit=25",student,refresh+model.attendanceNetworkRevision,
-                    browse,rowScroll,rowsHeading,stopStates,open,close,title={pupilFinanceLabel(it)}){row->
-                    val start=stringResource(R.string.stop_start)+" "+isolate(row.getString("startMonth"))
-                    val end=row.string("endMonthExclusive")?.let{stringResource(R.string.stop_end)+" "+isolate(it)}?:stringResource(R.string.stop_indefinite)
-                    start+" · "+end
-                }
+                val listVersion=refresh+model.attendanceNetworkRevision
+                if(staff)StaffStopNotices(model,student,listVersion,browse,rowScroll,rowsHeading,open,close)
+                else StopNoticeRows(model,"/enrollment-stops?limit=25",student,listVersion,browse,rowScroll,rowsHeading,open,close)
             }
         }else{
             val version=refresh+model.attendanceNetworkRevision
-            val (detailLoadedVersion,detail)=NativeStopDetailRead(model,id,version)
+            val (detailLoadedVersion,detail)=NativeStopDetailRead(model,id,version,expectedStudent=student.takeIf{staff})
             if(detail !is AsyncState.Forbidden)notice?.let{
                 Text(stringResource(it),Modifier.focusRequester(stopReceiptFocus).focusable().semantics{liveRegion=LiveRegionMode.Polite})
             }
@@ -154,8 +156,8 @@ internal fun StopQueue(model: IdentityViewModel,id:String?,student:String?,staff
             AsyncSurface(detail,SkeletonShape.Detail){item->
                 Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.TopCenter){
                     Column(Modifier.widthIn(max=760.dp).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(16.dp)){
-                        StopDetail(item)
-                        key(actor,id){
+                        if(staff)AdminPauseDetail(item) else StopDetail(item)
+                        if(!staff||item.optString("state")=="pending"&&item.optBoolean("canDecide"))key(actor,id){
                             NativeStopDecision(model,item,detailReady,onRefresh={refresh++},
                                 updated={message->notice=message;refresh++},reportBusy={decisionBusy=it},registerExit={decisionExit=it},
                                 registerDecisionExternalExit=registerStopRequestExit)
@@ -164,6 +166,64 @@ internal fun StopQueue(model: IdentityViewModel,id:String?,student:String?,staff
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun StaffStopNotices(model:IdentityViewModel,student:String?,version:Int,browse:NativeStopBrowse,scroll:ScrollState,
+    heading:FocusRequester,open:(String)->Unit,close:()->Unit){
+    val actor=model.session?.actor
+    var retry by remember(actor){mutableIntStateOf(0)}
+    var optionState by remember(actor,version,retry,browse.pausePeriod){mutableStateOf<AsyncState<JSONObject>>(AsyncState.InitialLoading())}
+    val scope=rememberCoroutineScope()
+    val reload={retry++;Unit}
+    fun resetRows(){browse.depth=0;browse.offset=0;browse.rowId=null;browse.ready=false;scope.launch{scroll.scrollTo(0)}}
+    val de=LocalConfiguration.current.locales[0].language=="de"
+    fun select(period:String){
+        if(period==browse.pausePeriod)return
+        browse.pausePeriod=period;browse.upcomingNotices=period=="next";resetRows()
+    }
+    FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        FilterChip(browse.pausePeriod=="current",{select("current")},label={Text(if(de)"Dieser Monat" else "هذا الشهر")})
+        FilterChip(browse.pausePeriod=="next",{select("next")},label={Text(if(de)"Nächster Monat" else "الشهر القادم")})
+        FilterChip(browse.pausePeriod=="history",{select("history")},label={Text(if(de)"Verlauf" else "السجل")})
+    }
+    if(browse.pausePeriod=="history"){
+        StopNoticeRows(model,"/enrollment-stops?limit=25",student,version,browse,scroll,heading,open,close,fixedStatus="",adminPause=true)
+        return
+    }
+    LaunchedEffect(actor,version,retry,browse.pausePeriod){
+        if(actor==null){optionState=AsyncState.Forbidden(close);return@LaunchedEffect}
+        optionState=AsyncState.InitialLoading()
+        try{
+            val options=model.financeObject("/enrollment-stops/options")
+            if(model.session?.actor!=actor)return@LaunchedEffect
+            val month=if(browse.pausePeriod=="current")options.getString("schoolMonth") else nextStopMonth(options.getString("schoolMonth"))?:error("Invalid school month")
+            if(browse.noticeMonth!=null&&browse.noticeMonth!=month)resetRows()
+            browse.noticeMonth=month;optionState=AsyncState.Ready(options)
+        }catch(cancelled:CancellationException){throw cancelled}
+        catch(error:Exception){
+            if(model.session?.actor!=actor)return@LaunchedEffect
+            optionState=when{
+                error is HttpFailure&&error.status in listOf(401,403,404)->AsyncState.Forbidden(close)
+                !model.hasValidatedNetwork()->AsyncState.Offline(reload)
+                else->AsyncState.Error(reload)
+            }
+        }
+    }
+    AsyncSurface(optionState,SkeletonShape.Queue){options->
+        val month=if(browse.pausePeriod=="current")options.getString("schoolMonth") else nextStopMonth(options.getString("schoolMonth"))?:return@AsyncSurface
+        StopNoticeRows(model,"/enrollment-stops?limit=25&pauseMonth=${Uri.encode(month)}",student,version,browse,scroll,heading,open,close,fixedStatus="approved",adminPause=true,pauseMonth=month)
+    }
+}
+
+@Composable
+private fun StopNoticeRows(model:IdentityViewModel,endpoint:String,student:String?,version:Int,browse:NativeStopBrowse,scroll:ScrollState,
+    heading:FocusRequester,open:(String)->Unit,close:()->Unit,fixedStatus:String?=null,adminPause:Boolean=false,pauseMonth:String?=null){
+    StopFinanceRows(model,endpoint,student,version,browse,scroll,heading,stopStates,open,close,title={pupilFinanceLabel(it)},fixedStatus=fixedStatus,adminPause=adminPause,pauseMonth=pauseMonth){row->
+        val start=stringResource(R.string.stop_start)+" "+isolate(stopMonthLabel(row.getString("startMonth")))
+        val end=row.string("endMonthExclusive")?.let{stringResource(R.string.stop_end)+" "+isolate(stopMonthLabel(it))}?:stringResource(R.string.stop_indefinite)
+        start+" · "+end
     }
 }
 
@@ -176,9 +236,9 @@ private suspend fun IdentityViewModel.stopPage(path:String):WirePage<List<JSONOb
 @Composable
 internal fun StopFinanceRows(model:IdentityViewModel,endpoint:String,student:String?,version:Int,browse:NativeStopBrowse,
     scroll:ScrollState,heading:FocusRequester,states:Map<String,Int>,open:(String)->Unit,close:()->Unit,
-    title:@Composable (JSONObject)->String,details:@Composable (JSONObject)->String){
+    title:@Composable (JSONObject)->String,fixedStatus:String?=null,adminPause:Boolean=false,pauseMonth:String?=null,details:@Composable (JSONObject)->String){
     val actor=model.session?.actor
-    val selected=browse.state
+    val selected=fixedStatus?:browse.state
     val filter=(student?.let{"&studentId=${Uri.encode(it)}"}.orEmpty())+(selected.takeIf{it.isNotEmpty()}?.let{"&status=${Uri.encode(it)}"}.orEmpty())
     val path=endpoint+filter
     val activeQuery by rememberUpdatedState(path)
@@ -228,7 +288,7 @@ internal fun StopFinanceRows(model:IdentityViewModel,endpoint:String,student:Str
             }
         }
     }
-    if(state !is AsyncState.Forbidden)FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+    if(fixedStatus==null&&state !is AsyncState.Forbidden)FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
         FilterChip(selected.isEmpty(),{select("")},label={Text(stringResource(R.string.fee_all_states))})
         for((status,label) in states)FilterChip(selected==status,{select(status)},label={Text(stringResource(label))})
     }
@@ -247,10 +307,16 @@ internal fun StopFinanceRows(model:IdentityViewModel,endpoint:String,student:Str
             }
         }
         if(page.data.isEmpty()){
-            Text(stringResource(if(selected.isEmpty()&&student==null)R.string.empty else R.string.filtered_empty))
-            if(selected.isNotEmpty())TextButton(onClick={select("")}){Text(stringResource(R.string.fee_all_states))}
-        }else PolishGroup {
-            page.data.forEachIndexed{index,row->
+            if(adminPause){
+                pauseMonth?.let{Text(stopMonthLabel(it),style=MaterialTheme.typography.titleMedium)}
+                Text(if(LocalConfiguration.current.locales[0].language=="de")"Keine erfassten Teilnahmepausen" else "لا توجد فترات توقف مسجّلة")
+            }else Text(stringResource(if(fixedStatus!=null)R.string.stop_no_upcoming_notices else if(selected.isEmpty()&&student==null)R.string.empty else R.string.filtered_empty))
+            if(fixedStatus==null&&selected.isNotEmpty())TextButton(onClick={select("")}){Text(stringResource(R.string.fee_all_states))}
+        }else {
+            val groups=if(adminPause)page.data.distinctBy{it.getString("id")}.groupBy{pauseMonth?:it.getString("startMonth")}.toSortedMap(reverseOrder()).values.toList() else listOf(page.data)
+            groups.forEach{group->PolishGroup {
+            if(adminPause)Text(stopMonthLabel(pauseMonth?:group.first().getString("startMonth")),Modifier.padding(start=16.dp,end=16.dp,top=10.dp).semantics{heading()},style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            group.forEachIndexed{index,row->
                 val rowId=row.getString("id")
                 key(rowId){
                     val returnFocus=remember{FocusRequester()}
@@ -261,12 +327,13 @@ internal fun StopFinanceRows(model:IdentityViewModel,endpoint:String,student:Str
                     }
                     if(index>0)HorizontalDivider(Modifier.padding(horizontal=16.dp))
                     val label=states.getValue(row.getString("state"))
-                    PolishRow(title=title(row),subtitle=stringResource(label)+" · "+details(row),
+                    PolishRow(title=if(adminPause)row.getString("studentName") else title(row),subtitle=if(adminPause)listOfNotNull(adminPauseStatus(row),adminPauseResume(row)).joinToString(" · ") else stringResource(label)+" · "+details(row),
                         modifier=Modifier.focusRequester(returnFocus),enabled=ready,
                         trailing={Icon(painterResource(R.drawable.ic_chevron_end),null,Modifier.size(16.dp))},
                         onClick={browse.offset=scroll.value;browse.rowId=rowId;open(rowId)})
                 }
             }
+            }}
         }
         page.nextCursor?.let{cursor->
             SchoolButton(stringResource(R.string.staff_more),modifier=Modifier.fillMaxWidth(),enabled=ready,busy=paging,reserveBusy=true,onClick={
@@ -298,7 +365,7 @@ internal fun StopFinanceRows(model:IdentityViewModel,endpoint:String,student:Str
 }
 
 @Composable
-internal fun NativeStopDetailRead(model:IdentityViewModel,id:String,version:Int,endpoint:String="/enrollment-stops"):Pair<Int?,AsyncState<JSONObject>> {
+internal fun NativeStopDetailRead(model:IdentityViewModel,id:String,version:Int,endpoint:String="/enrollment-stops",expectedStudent:String?=null):Pair<Int?,AsyncState<JSONObject>> {
     val actor=model.session?.actor
     var state by remember(actor,id){mutableStateOf<AsyncState<JSONObject>>(AsyncState.InitialLoading())}
     var readVersion by remember(actor,id){mutableStateOf<Int?>(null)}
@@ -313,7 +380,7 @@ internal fun NativeStopDetailRead(model:IdentityViewModel,id:String,version:Int,
         try{
             val item=model.financeObject("$endpoint/${Uri.encode(id)}")
             if(model.session?.actor!=actor)return@LaunchedEffect
-            if(item.optString("id")!=id)throw HttpFailure(404,null)
+            if(item.optString("id")!=id||expectedStudent!=null&&item.optString("studentId")!=expectedStudent)throw HttpFailure(404,null)
             readVersion=version;confirmedAt=Instant.now().toString();state=AsyncState.Ready(item)
         }catch(cancelled:CancellationException){throw cancelled}
         catch(error:Exception){
@@ -331,6 +398,33 @@ internal fun NativeStopDetailRead(model:IdentityViewModel,id:String,version:Int,
 }
 
 @Composable
+private fun adminPauseStatus(item:JSONObject):String {
+    val de=LocalConfiguration.current.locales[0].language=="de"
+    if(item.optString("state")=="pending")return if(item.optBoolean("canDecide"))if(de)"Älterer Antrag · Klärung erforderlich" else "طلب سابق يحتاج إلى قرار" else if(de)"Älterer Antrag" else "طلب سابق"
+    return stringResource(stopStates.getValue(item.getString("state")))
+}
+
+@Composable
+private fun adminPauseResume(item:JSONObject):String? {
+    if(item.optString("state")!="approved")return null
+    val locale=LocalConfiguration.current.locales[0];val de=locale.language=="de"
+    val end=item.string("endMonthExclusive")?:return if(de)"Unbefristet" else "لأجل غير محدد"
+    val exact=item.optString("duration")=="one_month"&&nextStopMonth(item.getString("startMonth"))==end
+    return if(exact)stringResource(R.string.stop_end)+" "+isolate(formatSchoolDate(end+"-01",locale)) else (if(de)"Erfasster Wiederaufnahmemonat" else "شهر الاستئناف المسجّل")+" "+isolate(stopMonthLabel(end))
+}
+
+@Composable
+private fun AdminPauseDetail(item:JSONObject){
+    FinanceDocumentGroup {
+        Text(pupilFinanceLabel(item),style=MaterialTheme.typography.titleLarge,modifier=Modifier.semantics{heading()})
+        Text(adminPauseStatus(item),style=MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.stop_start)+" · "+isolate(stopMonthLabel(item.getString("startMonth"))))
+        adminPauseResume(item)?.let{Text(it)}
+        if(item.optString("state")!="approved")Text(stringResource(R.string.stop_reason)+" · "+isolate(item.getString("reason")),style=MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
 private fun StopDetail(item:JSONObject){
     FinanceDocumentGroup {
         Text(pupilFinanceLabel(item),style=MaterialTheme.typography.titleLarge,modifier=Modifier.semantics{heading()})
@@ -344,7 +438,7 @@ private fun StopDetail(item:JSONObject){
 
 private data class StopDecisionSelection(val operation:String,val revision:Int)
 private data class DeferredStopDecisionExit(val proceed:()->Unit,val cancel:()->Unit)
-private fun canChoose(item:JSONObject,operation:String):Boolean=when(operation){
+private fun canChoose(item:JSONObject,operation:String):Boolean=item.optString("state")=="pending"&&when(operation){
     "withdraw"->item.getBoolean("canWithdraw")
     "approve","reject"->item.getBoolean("canDecide")
     else->false
@@ -411,9 +505,9 @@ private fun NativeStopDecision(model:IdentityViewModel,item:JSONObject,detailRea
         if(selection==null&&restoreOrigin&&windowFocused&&detailReady){
             withFrameNanos{}
             val opener=when(origin){
-                "withdraw"->withdrawFocus.takeIf{item.getBoolean("canWithdraw")}
-                "approve"->approveFocus.takeIf{item.getBoolean("canDecide")}
-                "reject"->rejectFocus.takeIf{item.getBoolean("canDecide")}
+                "withdraw"->withdrawFocus.takeIf{canChoose(item,"withdraw")}
+                "approve"->approveFocus.takeIf{canChoose(item,"approve")}
+                "reject"->rejectFocus.takeIf{canChoose(item,"reject")}
                 else->null
             }
             if(opener?.requestFocus()==true||decisionControlFocus.requestFocus())restoreOrigin=false
@@ -440,11 +534,11 @@ private fun NativeStopDecision(model:IdentityViewModel,item:JSONObject,detailRea
     }
     if(problem!=null)Text(stringResource(problem),Modifier.focusRequester(decisionIssue).focusable().semantics{liveRegion=LiveRegionMode.Polite},color=MaterialTheme.colorScheme.error)
     if(selected==null){
-        if(item.getBoolean("canWithdraw")||item.getBoolean("canDecide"))Column(
+        if(canChoose(item,"withdraw")||canChoose(item,"approve"))Column(
             Modifier.focusRequester(decisionControlFocus).focusable().fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(12.dp)){
-            if(item.getBoolean("canWithdraw"))SchoolButton(stringResource(R.string.stop_withdraw),{begin("withdraw")},
+            if(canChoose(item,"withdraw"))SchoolButton(stringResource(R.string.stop_withdraw),{begin("withdraw")},
                 modifier=Modifier.focusRequester(withdrawFocus),enabled=canStart)
-            if(item.getBoolean("canDecide")){
+            if(canChoose(item,"approve")){
                 SchoolButton(stringResource(R.string.stop_approve),{begin("approve")},modifier=Modifier.focusRequester(approveFocus),
                     variant=SchoolButtonVariant.Primary,enabled=canStart)
                 SchoolButton(stringResource(R.string.stop_reject),{begin("reject")},modifier=Modifier.focusRequester(rejectFocus),enabled=canStart)

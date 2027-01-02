@@ -21,6 +21,14 @@ import {InvoicePicker,receiptCopy,type InvoiceCandidate} from "./receipt-ui";
 
 export function ReceiptDetails({locale,id,staff,returnHref}:{locale:Locale;id:string;staff:boolean;returnHref?:string}){
   const text=receiptCopy[locale],root=`/${locale}/school/more`;
+  function allocatedInvoiceHref(invoice:string){
+    if(staff||!returnHref)return `${root}/invoices?invoice=${invoice}`;
+    const source=new URL(returnHref,"https://school.invalid"),context=source.searchParams;
+    const params=new URLSearchParams({invoice});
+    if(source.pathname===`${root}/finance-reports`)params.set("returnFinanceOverview","1");
+    for(const key of ["student","period","returnChild","returnFamily","returnFinanceOverview","view","from"]){const value=context.get(key);if(value)params.set(key,value);}
+    return `${root}/invoices?${params}`;
+  }
   const [version,setVersion]=useState(0),[notice,setNotice]=useState("");
   const [receiptEditor,setReceiptEditor]=useState<"correction"|"refund">();
   const editorOrigin=useRef<string|undefined>(undefined),receiptHeading=useRef<HTMLHeadingElement>(null);
@@ -40,7 +48,7 @@ export function ReceiptDetails({locale,id,staff,returnHref}:{locale:Locale;id:st
   const details=useTimetableRead(`/finance/receipts/${id}`,receiptDetail,version);
   return <section ref={receiptSurface} className={`${css.workspace} auth-form`} data-finance-audience={staff ? undefined : "guardian"}>
     <h1 ref={receiptHeading} tabIndex={-1}>{text.title}</h1>
-    <Link className="plain-button" href={returnHref??`${root}/${staff?"receipts":"invoices"}`}>{text.back}</Link>
+    <Link className="plain-button" href={returnHref??`${root}/${staff?"receipts?view=cashbook":"invoices"}`}>{text.back}</Link>
     {notice&&<p role="status">{notice}</p>}
     <AsyncRegion shape="detail"><TimetableRead locale={locale} result={details} showRefresh>{item=>{
       if(item.id!==id||item.scope!==(staff?"staff":"payer"))return <AsyncSurface locale={locale} state={{kind:"error",retry:details.retry}}/>;
@@ -56,7 +64,7 @@ export function ReceiptDetails({locale,id,staff,returnHref}:{locale:Locale;id:st
         {item.scope==="staff"&&<>
           <p>{text[item.state]} · <bdi>{item.externalReceiptRef}</bdi></p>
           <p>{text.active} · {money(item.activeMinor)}</p>
-          <p>{text.remainder} · {money(item.remainderMinor)}</p>
+          {item.remainderMinor>0&&<p>{text.remainder} · {money(item.remainderMinor)}</p>}
           {item.suggestedInvoiceId&&<Link href={`${root}/invoices?invoice=${item.suggestedInvoiceId}`}>{text.forInvoice}</Link>}
         </>}
         <p>{text.applied} · {money(item.appliedMinor)}</p>
@@ -64,7 +72,7 @@ export function ReceiptDetails({locale,id,staff,returnHref}:{locale:Locale;id:st
         <h3>{text.allocations}</h3>
         <ul className="group-list">{item.allocations.map((allocation)=><li key={allocation.id} className="timetable-day">
           <p><bdi>{allocation.studentName}</bdi> · <bdi>{allocation.studentNumber}</bdi> · <bdi>{financeDate(allocation.period,locale,"month")}</bdi></p>
-          <p><Link href={`${root}/invoices?invoice=${allocation.invoiceId}`}><bdi>{allocation.invoiceNumber}</bdi></Link> · {money(allocation.amountMinor)}</p>
+          <p><Link href={allocatedInvoiceHref(allocation.invoiceId)}><bdi>{allocation.invoiceNumber}</bdi></Link> · {money(allocation.amountMinor)}</p>
           <ConfirmedAt locale={locale} value={allocation.postedAt}/>
           {allocation.reversedAt&&<p>{text.correction} <bdi>{new Date(allocation.reversedAt).toLocaleDateString(locale==="ar"?"ar":"de-DE")}</bdi></p>}
           {allocation.reason&&<p><bdi>{allocation.reason}</bdi></p>}

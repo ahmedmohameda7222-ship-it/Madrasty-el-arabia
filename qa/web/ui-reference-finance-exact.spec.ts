@@ -158,42 +158,34 @@ test("approved finance arithmetic uses actual issued invoices and applied receip
           for(const id of expected)await expect(page.locator('[data-invoice-id="'+id+'"]')).toBeVisible();
           await expect(page.locator(".school-nav [aria-current=page]")).toHaveText("Kinder");
         };
-        await select("Geltungsbereich",open.studentName);
-        await expect(page).toHaveURL(url=>url.searchParams.get("student")===ids.omar&&url.searchParams.get("returnChild")===ids.ahmed);
+        await page.getByText("Filter (optional)",{exact:true}).click();
+        await expect(page.getByRole("button",{name:/^Geltungsbereich/})).toHaveCount(0);
+        await assertRows([partial.id]);
+        await page.getByRole("group",{name:"Rechnungen",exact:true}).getByRole("button",{name:"Verlauf",exact:true}).click();
+        await assertRows([]);
+        await expect(page.getByText("Keine bezahlten oder stornierten Rechnungen.",{exact:true})).toBeVisible();
+        await page.getByRole("group",{name:"Rechnungen",exact:true}).getByRole("button",{name:"Offen",exact:true}).click();
+        await assertRows([partial.id]);
+        await page.goto("/de/school/children?child="+ids.omar);
+        await page.locator("#child-action-finance-reports").click();
+        await expect(page).toHaveURL(url=>url.pathname.endsWith("/finance-reports")&&url.searchParams.get("student")===ids.omar&&url.searchParams.get("returnChild")===ids.omar);
         await assertRows([open.id]);
         await page.screenshot({path:info.outputPath("finance-second-child-de-"+colorScheme+"-393.png"),animations:"disabled"});
-        await page.getByRole("navigation",{name:"Finanzen",exact:true}).getByRole("link",{name:"Rechnungen",exact:true}).click();
-        await expect(page).toHaveURL(url=>url.pathname.endsWith("/invoices")&&url.searchParams.get("student")===ids.omar&&url.searchParams.get("returnChild")===ids.ahmed);
-        await assertRows([open.id]);
-        await select("Geltungsbereich",partial.studentName);
-        await assertRows([partial.id]);
-        await select("Geltungsbereich","Alle meine Kinder");
+        // Account-wide payer view remains available, independently of the child-bound route.
+        await page.goto("/de/school/more/finance-reports");
         await assertRows([partial.id,open.id]);
+        const revealFilters=async()=>{const summary=page.getByText("Filter (optional)",{exact:true});if(!(await summary.locator("..").evaluate(el=>(el as HTMLDetailsElement).open)))await summary.click();};
+        const selectOptional=async(label:string,option:string)=>{await revealFilters();await select(label,option);};
+        await selectOptional("Geltungsbereich",partial.studentName);await assertRows([partial.id]);
+        await selectOptional("Geltungsbereich","Alle meine Kinder");await assertRows([partial.id,open.id]);
         const label=(period:string)=>new Intl.DateTimeFormat("de-DE",{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(period+"-01T00:00:00Z"));
-        await select("Monat",label(clock.month));
-        await assertRows([partial.id]);
+        await selectOptional("Monat",label(clock.month));await assertRows([partial.id]);
         await expect(page).toHaveURL(url=>url.searchParams.get("period")===clock.month);
-        await select("Monat",label(clock.nextMonth));
-        await assertRows([open.id]);
-        await select("Monat","Alle Monate");
-        await assertRows([partial.id,open.id]);
-        await select("Status","Teilweise bezahlt");
-        await assertRows([partial.id]);
-        await select("Status","Unbezahlt");
-        await assertRows([open.id]);
-        await select("Status","Offen");
-        await assertRows([partial.id,open.id]);
-        for(const state of ["Bezahlt","Storniert"]){
-          await select("Status",state);
-          await assertRows([]);
-          // Issued invoices exist; Paid/Cancelled filters produce the
-          // filtered empty state, not the never-issued introductory state.
-          const empty=page.locator('[role="status"][data-async-state="filtered-empty"]');
-          await expect(empty).toBeVisible();
-          await expect(empty).toHaveText("Keine Treffer für diese Suche");
-        }
-        await select("Status","Alle");
-        await assertRows([partial.id,open.id]);
+        await selectOptional("Monat",label(clock.nextMonth));await assertRows([open.id]);
+        await selectOptional("Monat","Alle Monate");await assertRows([partial.id,open.id]);
+        await page.getByRole("group",{name:"Rechnungen",exact:true}).getByRole("button",{name:"Verlauf",exact:true}).click();
+        await assertRows([]);await expect(page.getByText("Keine bezahlten oder stornierten Rechnungen.",{exact:true})).toBeVisible();
+        await page.getByRole("group",{name:"Rechnungen",exact:true}).getByRole("button",{name:"Offen",exact:true}).click();await assertRows([partial.id,open.id]);
         await page.screenshot({path:info.outputPath("finance-all-invoices-de-"+colorScheme+"-393.png"),animations:"disabled"});
 
       }finally{await ctx.close();}

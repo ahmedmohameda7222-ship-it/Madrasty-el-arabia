@@ -20,6 +20,7 @@ import { AsyncRegion,AsyncSurface } from "@/ui/AsyncSurface";
 import { ConfirmedAt } from "@/ui/RecordValues";
 import { useAcademicBack } from "@/ui/Shell";
 import { Icon } from "@/ui/Icon";
+import {TeacherPeriodEvaluations} from "./TeacherPeriodEvaluations";
 
 const copy={
   ar:{title:"التقييمات الدورية",newEvaluation:"إضافة تقييم",edit:"تعديل المسودة",pupil:"الطالب",subject:"المادة",
@@ -62,16 +63,17 @@ function evaluationListPath(child?:string,offering?:string):`/${string}`|null{
 }
 export function Evaluations({locale}:{locale:Locale}){
   const gate=useRef<AcademicDraftExitGate|null>(null);
+  const guardian=useAccountScope().persona==="guardian",heading=useRef<HTMLHeadingElement>(null);
   return <>
-    <h1>{copy[locale].title}</h1>
-    <p>{locale==="ar"?"متابعة الطالب خلال فترة: المشاركة والفهم والتحضير، منفصلة عن درجات الاختبارات.":"Beurteilung eines Zeitraums: Mitarbeit, Verständnis und Vorbereitung, getrennt von Prüfungsnoten."}</p>
-    <AssessmentScope locale={locale} gate={gate} allow={offering=>offering.canGrade||offering.canPublish}
+    <h1 ref={heading} tabIndex={guardian?-1:undefined}>{guardian?(locale==="ar"?"التقييمات":"Beurteilungen"):copy[locale].title}</h1>
+
+    <AssessmentScope compactGuardian={guardian} locale={locale} gate={gate} allow={offering=>offering.canGrade||offering.canPublish}
       staffEmptyMessage={locale==="ar"?"لا توجد فصول متاحة لإعداد التقييمات حاليًا.":"Für Sie sind derzeit keine Klassen zur Beurteilung verfügbar."}>
-      {scope=><EvaluationList key={scope.child??scope.offering?.id??"record"} locale={locale} scope={scope} gate={gate}/>}
+      {scope=>guardian?<EvaluationList key={scope.child??"record"} locale={locale} scope={scope} gate={gate} guardianHeading={heading}/>:<TeacherPeriodEvaluations key={scope.offering?.id??"teacher"} locale={locale} scope={scope} gate={gate}/>}
     </AssessmentScope>
   </>;
 }
-function EvaluationList({locale,scope,gate}:{locale:Locale;scope:AssessmentContext;gate:RefObject<AcademicDraftExitGate|null>}){
+function EvaluationList({locale,scope,gate,guardianHeading}:{locale:Locale;scope:AssessmentContext;gate:RefObject<AcademicDraftExitGate|null>;guardianHeading:RefObject<HTMLHeadingElement|null>}){
   const text=copy[locale],labels=dictionary(locale),{child,offering,version,scopeReady,initial}=scope;
   const teacher=useAccountScope().persona==="teacher";
   const [selected,setSelected]=useState(initial),[newDraft,setNewDraft]=useState<string>(),[revise,setRevise]=useState(0),[message,setMessage]=useState("");
@@ -112,7 +114,7 @@ function EvaluationList({locale,scope,gate}:{locale:Locale;scope:AssessmentConte
     if(host)host.scrollTop=anchor.offset;
     if(anchor.keyboard){
       const node=document.getElementById(anchor.opener);
-      (node instanceof HTMLButtonElement&&!node.disabled&&node.getAttribute("aria-disabled")!=="true"?node:overview.current)?.focus({preventScroll:true});
+      (node instanceof HTMLButtonElement&&!node.disabled&&node.getAttribute("aria-disabled")!=="true"?node:(child?guardianHeading.current:overview.current))?.focus({preventScroll:true});
     }
     evaluationBrowseAnchor.current=null;
   }
@@ -136,11 +138,11 @@ function EvaluationList({locale,scope,gate}:{locale:Locale;scope:AssessmentConte
   }
   const pageOffline=!raw&&!!list.visible?.error&&typeof navigator!=="undefined"&&!navigator.onLine&&!denied(list.visible.error);
   const detailOffline=!detail.value?.data&&!!detail.value?.error&&typeof navigator!=="undefined"&&!navigator.onLine&&!denied(detail.value.error);
-  return <section className={teacher?"auth-card auth-form teacher-academic-work":selected?"auth-card auth-form guardian-academic-detail":"auth-card auth-form guardian-academic-list"}>
+  return <section className={teacher?"auth-card auth-form teacher-academic-work":selected?"auth-card auth-form guardian-academic-detail guardian-evaluation-detail":"auth-card auth-form guardian-academic-list guardian-evaluation-list"}>
     {message&&<p role="status">{message}</p>}
     {nested&&!backInShell&&<NativeButton onClick={event=>leave(event.currentTarget)}>{text.back}</NativeButton>}
     <div hidden={nested}><div className="auth-form">
-      <h2 ref={overview} tabIndex={-1}>{locale==="ar"?"قائمة التقييمات":"Beurteilungsübersicht"}</h2>
+      {!child&&<h2 ref={overview} tabIndex={-1}>{locale==="ar"?"قائمة التقييمات":"Beurteilungsübersicht"}</h2>}
       {teacher&&offering?.canGrade&&<NativeButton id="evaluation-create" variant="primary" className="teacher-academic-create" disabled={!evaluationCreateReady}
         onClick={event=>{if(evaluationCreateReady){capture(event.currentTarget,event.detail===0);setNewDraft(offering.id);setMessage("");}}}>{text.newEvaluation}</NativeButton>}
       {path&&<AsyncRegion shape="roster">
@@ -154,11 +156,11 @@ function EvaluationList({locale,scope,gate}:{locale:Locale;scope:AssessmentConte
           <AcademicPageItems locale={locale} page={list} moreDisabled={!evaluationBrowseCurrent} emptyMessage={child
             ?(locale==="ar"?"لا توجد تقييمات منشورة لهذا الطفل حاليًا.":"Für dieses Kind sind noch keine Beurteilungen veröffentlicht.")
             :(locale==="ar"?"لم يتم تسجيل تقييمات لهذا الفصل حتى الآن.":"Für diese Klasse sind noch keine Beurteilungen erfasst.")}>{()=>child?
-            <div className="reference-assessment">{groupAcademicRows(rows??[],row=>row.periodStart+"|"+row.periodEnd).map(([period,group])=>
-              <section className="reference-assessment-section" key={period}><h3><bdi>{guardianAcademicPeriod(locale,group[0].periodStart,group[0].periodEnd)}</bdi></h3>
+            <div className="reference-assessment guardian-evaluation-periods">{groupAcademicRows(rows??[],row=>row.periodStart+"|"+row.periodEnd).sort((a,b)=>{const [aStart,aEnd]=a[0].split("|"),[bStart,bEnd]=b[0].split("|");return bEnd!.localeCompare(aEnd!)||bStart!.localeCompare(aStart!);}).map(([period,group])=>
+              <section className="reference-assessment-section" key={period}><h2><bdi>{guardianAcademicPeriod(locale,group[0].periodStart,group[0].periodEnd)}</bdi></h2>
                 <ul className="reference-assessment-group" role="list">{group.map(row=><li key={row.id}><button id={`evaluation-row-${row.id}`} className="reference-assessment-row"
                   type="button" aria-disabled={!evaluationBrowseCurrent||undefined} onClick={event=>open(row,event.currentTarget,event.detail===0)}>
-                  <span><bdi>{locale==="ar"?row.subjectNameAr:row.subjectNameDe}</bdi><small><bdi>{row.title}</bdi></small></span><Icon name="chevron"/>
+                  <span><bdi>{locale==="ar"?row.subjectNameAr:row.subjectNameDe}</bdi><small><bdi>{row.title}</bdi></small><span className="guardian-evaluation-scores">{dimensions.map(key=><span key={key}><small>{text[key]}</small> <strong>{guardianScore(locale,row[key])}</strong></span>)}</span></span><Icon name="chevron"/>
                 </button></li>)}</ul></section>)}</div>:
             <ul className="group-list">{(rows??[]).map(row=><li key={row.id}><button id={`evaluation-row-${row.id}`} className="group-row" type="button"
               aria-disabled={!evaluationBrowseCurrent||undefined} onClick={event=>open(row,event.currentTarget,event.detail===0)}>
@@ -294,11 +296,15 @@ function DraftForm({locale,offering,item,cancel,saved,current,version=0,gate:ext
     {dialog}
   </form>;
 }
-function Values({locale,value}:{locale:Locale;value:Fields}){
+function guardianScore(locale:Locale,score:number|null){
+  const number=new Intl.NumberFormat(locale);
+  return score===null?(locale==="ar"?"لم يُقيّم":"Nicht bewertet"):<bdi>{number.format(score)} / {number.format(5)}</bdi>;
+}
+function Values({locale,value,guardian=false}:{locale:Locale;value:Fields;guardian?:boolean}){
   const text=copy[locale],number=new Intl.NumberFormat(locale);
   return <>
-    <dl>{dimensions.map((key)=><div key={key}><dt>{text[key]}</dt>
-      <dd>{value[key]===null?text.unfilled:<bdi>{number.format(value[key])} / {number.format(5)}</bdi>}</dd></div>)}</dl>
+    <dl className={guardian?"guardian-evaluation-values":undefined}>{dimensions.map((key)=><div key={key}><dt>{text[key]}</dt>
+      <dd>{guardian?guardianScore(locale,value[key]):value[key]===null?text.unfilled:<bdi>{number.format(value[key])} / {number.format(5)}</bdi>}</dd></div>)}</dl>
     {(["strengths","improvements"] as const).map((key)=>value[key]&&<div key={key}><h3>{text[key]}</h3>
       <p dir="auto" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{value[key]}</p>
     </div>)}
@@ -385,7 +391,7 @@ function EvaluationDetails({locale,value,changed,current,gate,detailExit,detailR
       <p>{value.publishedAt?<>{text.published} · <time dateTime={value.publishedAt}><bdi>{evaluationPublishedTime(locale,value.publishedAt)}</bdi></time></>:text.draft}</p>
       {teacher&&value.publishedRevision&&value.publishedRevision!==value.revision&&<p>{text.unpublished}</p>}
       {!live&&<p role="status">{labels.readOnly}</p>}
-      <Values locale={locale} value={value}/>
+      <Values locale={locale} value={value} guardian={!teacher}/>
     </NativeSurface>
     {teacher&&!active&&<NativeActionGroup className="header-actions">
       {value.canEdit&&<NativeButton id="evaluation-detail-draft" disabled={!live} onClick={event=>begin("draft",event.currentTarget)}>{text.edit}</NativeButton>}

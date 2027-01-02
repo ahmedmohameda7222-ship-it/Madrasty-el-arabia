@@ -71,8 +71,9 @@ for(const locale of ["de","ar"] as const)test(`W12 ${locale} two-child excuse su
       await page.goto(onlineRoute(child),{waitUntil:"domcontentloaded"});
       await expect(page.getByRole("heading",{name,exact:true})).toBeVisible({timeout:25_000});
       await reason.fill(value);
+      await page.locator(".guardian-excuse-editor details summary").click();
       await note.fill(noteValue);
-      await expect(page.getByText(text.draft,{exact:true})).toBeVisible();
+      await expect(page.getByText(text.draft,{exact:true})).toHaveCount(0);
       // Confirm the actual encrypted vault has committed the correct child slot
       // before cutting the whole document's connection, not just memory state.
       await expect.poll(()=>page.evaluate(async({child,day})=>{

@@ -103,16 +103,11 @@ class NativeStaffAssignmentDayTest {
    compose.runOnIdle{nav.open(WorkspacePage.Assignments())}
    staffState("missing")
    val missing=shown(row)
-   missing.assertTextContains("Keine Zuordnung am",substring=true)
-   missing.assertTextContains(de.madrasty.app.ui.formatSchoolDate(day,java.util.Locale.GERMAN),substring=true)
-   capture("missing")
    tap(missing)
+   shown(hasText("Keine Zuordnung am",substring=true)).assertTextContains(de.madrasty.app.ui.formatSchoolDate(day,java.util.Locale.GERMAN),substring=true)
+   capture("missing")
    tap(action("Zuordnung vervollständigen"))
-   val mode=exact(hasText("Klasseneinsätze",substring=false) and hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
-   mode.assertIsSelected()
-   val profiles=shown(hasText("Mitarbeitende",substring=false) and hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
-   val tabA=profiles.fetchSemanticsNode().boundsInRoot;val tabB=mode.fetchSemanticsNode().boundsInRoot
-   assertTrue(tabA.width>0f&&tabB.width>0f&&kotlin.math.abs(tabA.top-tabB.top)<2f&&kotlin.math.abs(tabA.width-tabB.width)<2f)
+   shown(hasText("Klasseneinsätze",substring=false))
    shown(hasTestTag("staff-assignment-context-name") and hasText(isolate(name),substring=false))
    val years=read("/school/years").getJSONArray("data")
    val active=(0 until years.length()).map(years::getJSONObject).single{it.getString("state")=="active"}
@@ -133,11 +128,9 @@ class NativeStaffAssignmentDayTest {
    // Actual signed synthetic API mutation, not a fabricated fixture response.
    runBlocking(Dispatchers.Main.immediate){model.schoolRequest("/school/assignments/"+primary.getString("id")+"/substitutes",body,"POST",java.util.UUID.randomUUID().toString())}
    staffState("assigned")
-   tap(action("Mitarbeitende"))
-   val assigned=shown(row)
-   assigned.assertTextContains(isolate(name),substring=false)
-   compose.onAllNodes(row and hasText("Keine Zuordnung am",substring=true)).assertCountEquals(0)
-   tap(assigned)
+   tap(action("Zurück"))
+   shown(hasText(isolate(name),substring=false))
+   compose.onAllNodesWithText("Keine Zuordnung am",substring=true).assertCountEquals(0)
    compose.onNodeWithText("Zuordnung vervollständigen",substring=false).assertDoesNotExist()
    capture("assigned")
    signOut();signIn("substitute",Persona.Teacher)

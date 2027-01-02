@@ -27,6 +27,7 @@ try{
     if(spec.headed===true)args.push('--headed');
     const executable=spec.headed===true?'xvfb-run':'pnpm';
     const commandArgs=spec.headed===true?['-a','pnpm',...args]:args;
+    for(const path of spec.requiredPngs??[])rmSync(path,{force:true});
     const child=spawnSync(executable,commandArgs,{stdio:lane.artifacts?'inherit':'ignore',env:{...process.env,...spec.env,QA_SCREENSHOTS_ONLY:'1',QA_WEB_RESULT_FILE:resultFile}});
     if(child.error)throw new Error(`V3 web runner could not start for approved lane ${id}`);
     let summary;

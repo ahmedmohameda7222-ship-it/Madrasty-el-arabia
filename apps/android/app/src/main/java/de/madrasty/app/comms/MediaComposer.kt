@@ -114,6 +114,7 @@ internal fun expireChatCameraFiles(context:Context){
 internal fun MediaComposer(
     model:IdentityViewModel,thread:String,locked:Boolean,consumed:String?,onReady:(String?)->Unit,onBusy:(Boolean)->Unit,
     initialMenuOpen:Boolean=false,
+    initialVoice:Boolean=false,
     onSendReady:((String)->Unit)?=null,
     rowContent:@Composable RowScope.((()->Unit)?)->Unit={},
 ){
@@ -124,6 +125,7 @@ internal fun MediaComposer(
     val stopping=remember(thread){AtomicBoolean()}
     val pauseFlag=remember(thread){AtomicBoolean()}
     val sendAfterRecording=remember(thread){AtomicBoolean()}
+    var finishingRecording by remember(thread){mutableStateOf(false)}
     var paused by remember(thread){mutableStateOf(false)}
     var pausedPreview by remember(thread){mutableStateOf<ByteArray?>(null)}
     val sendReady by rememberUpdatedState(onSendReady)
@@ -193,7 +195,7 @@ internal fun MediaComposer(
     }
     fun startVoice(){
         if(recording||draft!=null||capturing||locked)return
-        stopping.set(false);pauseFlag.set(false);sendAfterRecording.set(false);paused=false;pausedPreview=null;elapsed=0;recording=true;error=null
+        finishingRecording=false;stopping.set(false);pauseFlag.set(false);sendAfterRecording.set(false);paused=false;pausedPreview=null;elapsed=0;recording=true;error=null
         resources.recording=scope.launch{
             try{
                 val bytes=captureChatVoice(stopping,pauseFlag,preview={snapshot->withContext(Dispatchers.Main){pausedPreview=if(paused)snapshot else null}}){value->withContext(Dispatchers.Main){elapsed=value}}
@@ -203,7 +205,7 @@ internal fun MediaComposer(
             }catch(cancelled:CancellationException){throw cancelled}
             catch(_:SecurityException){error=R.string.chat_media_permission}
             catch(_:Exception){error=R.string.chat_media_unsupported}
-            finally{recording=false;paused=false;pausedPreview=null;pauseFlag.set(false)}
+            finally{recording=false;finishingRecording=false;paused=false;pausedPreview=null;pauseFlag.set(false)}
         }
     }
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
@@ -220,6 +222,7 @@ internal fun MediaComposer(
             catch(_:Exception){permissionPending=false;error=R.string.chat_media_permission}
         }
     }
+    LaunchedEffect(thread,initialVoice){if(initialVoice)requestVoice()}
     val gallery=rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()){uri->if(uri!=null)photo(uri)}
     val camera=rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()){saved->
         val file=resources.camera
@@ -260,23 +263,21 @@ internal fun MediaComposer(
             }}
         }
         if(draft==null&&!recording)IconButton(onClick=::openCamera,enabled=!locked&&!capturing&&!permissionPending,modifier=Modifier.size(48.dp)){Icon(painterResource(R.drawable.ic_comms_camera),contentDescription=stringResource(R.string.chat_media_camera))}
-        rowContent(if(!locked&&!capturing&&!recording&&!permissionPending&&draft==null&&!uploading) ::requestVoice else null)
+        if(draft==null||ready!=null)rowContent(if(!locked&&!capturing&&!recording&&!permissionPending&&draft==null&&!uploading) ::requestVoice else null)
     }
     if(recording){
         val snapshot=pausedPreview
-        if(paused&&snapshot!=null)VoicePreview(snapshot)
+        if(paused&&snapshot!=null)VoicePreview(snapshot,iconOnly=true)
         else Text(stringResource(R.string.chat_media_recording)+" · "+isolate("%d:%02d".format(elapsed/60,elapsed%60)))
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.End),verticalAlignment=Alignment.CenterVertically){
-            IconButton(onClick={resources.recording?.cancel()},modifier=Modifier.size(48.dp)){
+            IconButton(enabled=!finishingRecording,onClick={resources.recording?.cancel()},modifier=Modifier.size(48.dp)){
                 Icon(painterResource(R.drawable.ic_comms_delete),contentDescription=stringResource(R.string.chat_media_cancel_recording),tint=MaterialTheme.colorScheme.error)
             }
-            IconButton(enabled=!stopping.get(),onClick={paused=!paused;pausedPreview=null;pauseFlag.set(paused)},modifier=Modifier.size(48.dp)){
-                Icon(painterResource(if(paused)R.drawable.ic_comms_mic else R.drawable.ic_comms_pause),
+            IconButton(enabled=!finishingRecording,onClick={paused=!paused;pausedPreview=null;pauseFlag.set(paused)},modifier=Modifier.size(48.dp)){
+                Icon(painterResource(if(paused)R.drawable.ic_comms_play else R.drawable.ic_comms_pause),
                     contentDescription=if(paused)if(context.resources.configuration.locales[0].language=="de")"Fortsetzen" else "استئناف" else if(context.resources.configuration.locales[0].language=="de")"Pause" else "إيقاف مؤقت")
             }
-            TextButton(enabled=!stopping.get(),onClick={sendAfterRecording.set(false);stopping.set(true);pausedPreview=null},
-                modifier=Modifier.heightIn(min=48.dp)){Text(stringResource(R.string.chat_media_stop),maxLines=2)}
-            IconButton(onClick={sendAfterRecording.set(true);stopping.set(true);pausedPreview=null},modifier=Modifier.size(48.dp)){
+            IconButton(enabled=!finishingRecording,onClick={finishingRecording=true;sendAfterRecording.set(true);stopping.set(true);pausedPreview=null},modifier=Modifier.size(48.dp)){
                 Icon(painterResource(R.drawable.ic_comms_send),contentDescription=stringResource(R.string.chat_send))
             }
         }
@@ -284,10 +285,10 @@ internal fun MediaComposer(
     val entry=draft
     if(entry!=null){
         ChatMediaPreview(entry.kind,entry.bytes)
-        if(ready!=null)Text(stringResource(R.string.chat_media_ready))
         FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)){
             if(ready==null)TextButton(enabled=!locked&&!uploading,onClick={submit(entry)}){Text(stringResource(if(error==R.string.chat_media_upload_error){if(entry.mayHaveUploaded)R.string.chat_media_retry_check else R.string.retry} else R.string.chat_send))}
-            TextButton(enabled=!locked,onClick={
+            if(ready==null)TextButton(enabled=!locked,onClick={
+                if(ready!=null)return@TextButton
                 uploadAttempt++
                 resources.sending?.cancel()
                 draft=null;ready=null;progress=null;uploading=false;error=null;onReady(null)
@@ -400,7 +401,7 @@ internal interface NativeVoicePlaybackObservation {
 internal val LocalNativeVoicePlaybackObservation=staticCompositionLocalOf<NativeVoicePlaybackObservation?>{null}
 
 @Composable
-private fun VoicePreview(bytes:ByteArray){
+private fun VoicePreview(bytes:ByteArray,iconOnly:Boolean=false){
     val observation=if(BuildConfig.DEBUG)LocalNativeVoicePlaybackObservation.current else null
     val player=remember(bytes){VoicePlayer()}
     var waveform by remember(bytes){mutableStateOf<VoiceWaveform?>(null)}
@@ -474,7 +475,7 @@ private fun VoicePreview(bytes:ByteArray){
         }
         Text(isolate(voiceTime(positionMs/1000.0)+" / "+voiceTime(wave.duration)),style=MaterialTheme.typography.labelSmall)
     }
-    TextButton(onClick={
+    val togglePlayback:()->Unit={
         if(playing){
             player.stop();playing=false;seeking=false;positionMs=0
             observation?.stopped(SystemClock.elapsedRealtime())
@@ -512,6 +513,10 @@ private fun VoicePreview(bytes:ByteArray){
                 playing=true
             }catch(_:Exception){player.stop();playing=false;failed=true}
         }
-    }){Text(stringResource(if(playing)R.string.chat_media_stop_playback else R.string.chat_media_play))}
+    }
+    val playbackLabel=stringResource(if(playing)R.string.chat_media_stop_playback else R.string.chat_media_play)
+    if(iconOnly)IconButton(onClick=togglePlayback,modifier=Modifier.size(48.dp)){
+        Icon(painterResource(if(playing)R.drawable.ic_comms_pause else R.drawable.ic_comms_play),contentDescription=playbackLabel)
+    }else TextButton(onClick=togglePlayback){Text(playbackLabel)}
     if(failed)Text(stringResource(R.string.chat_media_read_error))
 }

@@ -102,15 +102,16 @@ private fun nativeGradebookClass(offerings:List<JSONObject>,requested:String?):N
     val picked=rooms.find{it.getString("classId")==requested}
     return NativeGradebookClass(rooms,picked,requested!=null&&picked==null)
 }
-private fun nativeGradebookInboxPath(classId:String?,current:Boolean,refused:Boolean):String?{
+private fun nativeGradebookInboxPath(classId:String?,current:Boolean,refused:Boolean,correctionsOnly:Boolean=false):String?{
     if(!current||refused)return null
-    return if(classId!=null)"/academics/grading?limit=25&classId=${Uri.encode(classId)}" else "/academics/grading?limit=25"
+    return "/academics/grading?limit=25"+(classId?.let{"&classId="+Uri.encode(it)}?:"")+(if(correctionsOnly)"&correctionsOnly=1" else "")
 }
-private fun nativeGradebookInboxRows(raw:List<JSONObject>,classId:String?):List<JSONObject>{
+private fun nativeGradebookInboxRows(raw:List<JSONObject>,classId:String?,correctionsOnly:Boolean=false):List<JSONObject>{
     val rows=linkedMapOf<String,JSONObject>()
     for(row in raw){
         val id=row.optString("homeworkId")
         val previous=rows[id]
+        if(correctionsOnly&&(row.optJSONObject("workspaceCounts")?.optInt("toGrade",0)?:0)<=0)throw HttpFailure(404,"not_found")
         val issue=row.optString("issuedOn");val due=row.optString("dueOn")
         // The server grants historical inbox rows at the assignment issue date, not today's course filter date.
         if(!examUuid.matches(id)||classId!=null&&row.optString("classId")!=classId||!timetableDate(issue)||!timetableDate(due)||issue>due||
@@ -126,7 +127,7 @@ private fun nativeGradebookRecordMatches(record:JSONObject,id:String,classId:Str
         (selection==null||selection.id==id&&selection.classId==record.optString("classId")&&selection.offeringId==record.optString("offeringId"))
 
 @Composable
-fun GradebookScreen(model:IdentityViewModel,initial:String?,openHomework:(String)->Unit,close:()->Unit){
+fun GradebookScreen(model:IdentityViewModel,initial:String?,openHomework:(String)->Unit,close:()->Unit,homeworkWorkspace:Boolean=false,correctionsOnly:Boolean=false){
     val language=if(LocalConfiguration.current.locales[0].language=="de")"de" else "ar"
     val actor=model.session?.actor
     val teacher=actor?.persona==Persona.Teacher
@@ -154,7 +155,8 @@ fun GradebookScreen(model:IdentityViewModel,initial:String?,openHomework:(String
     val back:()->Unit={
         val nested=exit.leaveEditor
         if(nested!=null)nested() else requestExit{
-            if(selected!=null){selected=null;gradebookSelection=null;gradebookReturn=gradebookOrigin;gradebookOrigin=null;version++}
+            if(selected!=null&&homeworkWorkspace&&!correctionsOnly&&initial!=null)close()
+            else if(selected!=null){selected=null;gradebookSelection=null;gradebookReturn=gradebookOrigin;gradebookOrigin=null;version++}
             else close()
         }
     }
@@ -179,9 +181,9 @@ fun GradebookScreen(model:IdentityViewModel,initial:String?,openHomework:(String
         if(gradebookScopeCurrent&&!refused)lease=GradebookPickerLease(classId,version)
     }
     val confirmed=lease?.takeIf{it.classId==classId&&!refused}
-    val inboxPath=nativeGradebookInboxPath(classId,confirmed!=null,refused)
+    val inboxPath=if(homeworkWorkspace&&!correctionsOnly&&initial!=null)null else nativeGradebookInboxPath(classId,confirmed!=null,refused,correctionsOnly)
     val history=teachingPager(model,inboxPath.orEmpty(),classId.orEmpty(),confirmed?.version?:version,inboxPath!=null&&gradebookScopeCurrent,
-        identity={it.getString("homeworkId")},mergePages={first,next->nativeGradebookInboxRows(first+next,classId)},validate={nativeGradebookInboxRows(it,classId)})
+        identity={it.getString("homeworkId")},mergePages={first,next->nativeGradebookInboxRows(first+next,classId,correctionsOnly)},validate={nativeGradebookInboxRows(it,classId,correctionsOnly)})
     val gradebookBrowseCurrent=gradebookScopeCurrent&&!refused&&confirmed?.version==version&&history.current&&!history.morePending&&!history.moreError
     val id=selected
     val fontScale=LocalDensity.current.fontScale
@@ -190,14 +192,14 @@ fun GradebookScreen(model:IdentityViewModel,initial:String?,openHomework:(String
         val space=when{maxWidth>=840.dp->32.dp;maxWidth>=600.dp->24.dp;else->16.dp}
         Column(Modifier.widthIn(max=820.dp).fillMaxSize().safeDrawingPadding().imePadding().padding(space),
             verticalArrangement=Arrangement.spacedBy(8.dp)){
-            val title=if(id==null)R.string.gradebook_title else R.string.gradebook_sheet
+            val title=if(id==null&&homeworkWorkspace)R.string.homework_title else if(id==null)R.string.gradebook_title else R.string.gradebook_sheet
             PolishDetailHeader(title,back,backEnabled=exit.pending.isEmpty())
-            if(teacher&&id==null)Text(stringResource(R.string.academic_grades_context),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            if(teacher&&id==null&&!homeworkWorkspace)Text(stringResource(R.string.academic_grades_context),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
             if(!teacher)AsyncSurface<Nothing>(AsyncState.Forbidden()){}
             else if(id==null){
                 Column(Modifier.weight(1f).verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     GradingInbox(language,version,classId,catalog,gradebookScope,gradebookScopeCurrent,refused,inboxPath!=null,history,gradebookBrowseCurrent,
-                        wide,scroll,gradebookReturn,{gradebookReturn=null},changeClass={next->
+                        wide,scroll,gradebookReturn,{gradebookReturn=null},correctionsOnly=correctionsOnly,changeClass={next->
                             if(gradebookScopeCurrent&&next!=classId&&(next==null||gradebookScope.rooms.any{it.getString("classId")==next})){
                                 classId=next;gradebookOrigin=null;gradebookReturn=null
                             }
@@ -227,7 +229,7 @@ fun GradebookScreen(model:IdentityViewModel,initial:String?,openHomework:(String
                     refused||!examUuid.matches(id)->AsyncSurface<Nothing>(AsyncState.Forbidden()){}
                     attempted==null->AsyncSurface(catalog,SkeletonShape.Roster){}
                     else->AsyncSurface(record,SkeletonShape.Roster){item->
-                        key(id){GradeRoster(model,item.item,language,version,Modifier.weight(1f),exit,gradebookItemCurrent,::requestExit){requestExit{openHomework(id)}}}
+                        key(id){GradeRoster(model,item.item,language,version,Modifier.weight(1f),exit,gradebookItemCurrent,::requestExit,correctionsOnly=correctionsOnly){requestExit{openHomework(id)}}}
                     }
                 }
             }
@@ -238,7 +240,7 @@ fun GradebookScreen(model:IdentityViewModel,initial:String?,openHomework:(String
 @Composable
 private fun GradingInbox(language:String,version:Int,classId:String?,catalog:AsyncState<VersionedAcademicScope>,scope:NativeGradebookClass,
     ready:Boolean,refused:Boolean,started:Boolean,history:TeachingPageState,current:Boolean,wide:Boolean,scroll:ScrollState,
-    returning:NativeGradebookOrigin?,restored:()->Unit,changeClass:(String?)->Unit,open:(JSONObject,NativeGradebookOrigin)->Unit){
+    returning:NativeGradebookOrigin?,restored:()->Unit,correctionsOnly:Boolean=false,changeClass:(String?)->Unit,open:(JSONObject,NativeGradebookOrigin)->Unit){
     val overview=remember{FocusRequester()}
     val rows=(history.state as? AsyncState.WithContent)?.content?.data.orEmpty()
     LaunchedEffect(classId){if(returning==null&&scroll.value>0)scroll.scrollTo(0)}
@@ -264,7 +266,7 @@ private fun GradingInbox(language:String,version:Int,classId:String?,catalog:Asy
     if(!started)return
     if(rows.isNotEmpty()&&!current)Text(stringResource(R.string.read_only),Modifier.semantics{liveRegion=LiveRegionMode.Polite})
     AsyncSurface(history.state,SkeletonShape.Queue){page->
-        if(page.data.isEmpty()&&current)AsyncSurface<Nothing>(AsyncState.Empty()){}
+        if(page.data.isEmpty()&&current){if(correctionsOnly)Text(if(language=="ar")"لا توجد واجبات للتصحيح" else "Keine Hausaufgaben zur Korrektur")else AsyncSurface<Nothing>(AsyncState.Empty()){} }
         if(page.data.isNotEmpty())PolishGroup{
             page.data.forEachIndexed{index,row->
                 val id=row.getString("homeworkId")
@@ -273,10 +275,11 @@ private fun GradingInbox(language:String,version:Int,classId:String?,catalog:Asy
                     val name=row.getString(if(language=="ar")"subjectNameAr" else "subjectNameDe")
                     val progress=gradedCountText(language,row.getInt("graded"),row.getInt("total"))
                     val due=reportDate(row.getString("dueOn"),language)
+                    val workspaceCounts=row.optJSONObject("workspaceCounts")?.let{(if(language=="ar")"تم التسليم" else "Abgegeben")+": "+it.getInt("submitted")+" · "+(if(language=="ar")"تم التقييم" else "Bewertet")+": "+it.getInt("graded")}
                     val counts=row.optJSONObject("submissionCounts")?.let{stringResource(R.string.gradebook_submission_to_grade)+" · "+it.getInt("toGrade")+" · "+stringResource(R.string.gradebook_submission_missing)+" · "+it.getInt("notReceived")+" · "+stringResource(R.string.homework_submission_unknown)+" · "+it.getInt("unknown")}
                     val access=if(!row.optBoolean("canEdit"))stringResource(R.string.read_only)else null
                     PolishRow(title=isolate(row.getString("title")),
-                        subtitle=listOfNotNull(isolate(row.getString("classCode"))+" · "+isolate(name),isolate(due),progress.takeIf{!wide},counts,access).joinToString(" · "),
+                        subtitle=listOfNotNull(isolate(row.getString("classCode"))+" · "+isolate(name),isolate(due),progress.takeIf{!wide},workspaceCounts,counts,access).joinToString(" · "),
                         trailing=if(wide){ {GradedCount(language,row.getInt("graded"),row.getInt("total"))} }else null,
                         enabled=current,modifier=gradebookRowFocus(id,classId,returning,current,scroll,restored),onClick={
                             if(current)open(row,NativeGradebookOrigin(id,classId,scroll.value))
@@ -364,6 +367,7 @@ private fun GradeRoster(
     exit: GradeExitState,
     current:Boolean,
     requestExit:(()->Unit)->Unit,
+    correctionsOnly:Boolean=false,
     openHomework: () -> Unit,
 ) {
     val id=homework.getString("id")
@@ -390,7 +394,7 @@ private fun GradeRoster(
     var problems by remember{mutableStateOf(emptyMap<String,Int>())}
     var count by remember{mutableStateOf<Pair<Int,Int>?>(null)}
     var advanceStudent by remember(actor,id){mutableStateOf<String?>(null)}
-    var nativeGradeFilter by remember(actor,id){mutableStateOf("all")}
+    var nativeGradeFilter by remember(actor,id){mutableStateOf(if(correctionsOnly)"received" else "all")}
     val bulkScope=rememberCoroutineScope()
     val bulkFocus=LocalFocusManager.current
     val bulkKeyboard=LocalSoftwareKeyboardController.current

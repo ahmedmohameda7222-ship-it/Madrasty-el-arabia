@@ -17,6 +17,6 @@ export const cashbookMonth=z.object({month:billingMonth,currency:z.string().rege
 export type CashbookMonth=z.infer<typeof cashbookMonth>;
 
 export const financeLedgerChannel=z.enum(["cash","bank","transfer"]);
-export const financeLedgerQuery=pageQuerySchema.extend({month:billingMonth,channel:financeLedgerChannel.optional(),q:z.string().trim().max(100).optional()});
+export const financeLedgerQuery=pageQuerySchema.extend({month:billingMonth,channel:z.enum([...financeLedgerChannel.options,"cash_account","bank_account"]).optional(),q:z.string().trim().max(100).optional()});
 export const financeLedgerEntry=cashbookEntry.extend({channel:financeLedgerChannel,currency:z.string().regex(/^[A-Z]{3}$/)});
 export type FinanceLedgerEntry=z.infer<typeof financeLedgerEntry>;

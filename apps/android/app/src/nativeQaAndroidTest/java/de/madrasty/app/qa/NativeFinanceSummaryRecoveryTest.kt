@@ -98,7 +98,8 @@ class NativeFinanceSummaryRecoveryTest {
             assertEquals(0,baseline.getJSONArray("receiptIds").length())
             // Tight pre-arm read: independent real source of the expected
             // amount for the actual unfiltered, same-actor Finance Summary.
-            val summary=read("/finance/reports/summary")
+            val month=read("/finance/overview").getString("schoolMonth")
+            val summary=read("/finance/reports/summary?period=$month")
             assertEquals("staff",summary.getString("scope"))
             val totals=summary.getJSONArray("totals")
             val currency=baseline.getString("currency")
@@ -106,10 +107,9 @@ class NativeFinanceSummaryRecoveryTest {
             assertTrue(total.getLong("outstandingMinor")>=baseline.getLong("balanceMinor"))
             // Match the exact production balance card, which isolates an
             // already bidi-safe formatted amount.
-            val amount=hasText(isolate(financeMoney(total.getLong("outstandingMinor"),currency)),substring=false) and
-                hasAnySibling(hasText("Offene Summe",substring=false))
+            val amount=hasTestTag("finance-overview-metric-outstandingMinor") and hasText(isolate(de.madrasty.app.ui.formatMoney(total.getLong("outstandingMinor"),currency,java.util.Locale.GERMAN)),substring=false)
             val confirmed=hasText("Zuletzt bestätigt",substring=true)
-            val filter=clickable("Filter")
+            val options=clickable("Weitere Optionen")
             val retry=clickable("Erneut versuchen")
             val error=hasText("Daten konnten nicht geladen werden",substring=false)
             val summaryTitle=clickable("Finanzübersicht")
@@ -129,7 +129,7 @@ class NativeFinanceSummaryRecoveryTest {
                 }
             }
             fun ready(){
-                exact(filter).assertExists()
+                exact(options).assertExists()
                 compose.waitUntil(20_000){compose.onAllNodes(amount).fetchSemanticsNodes().isNotEmpty()}
                 compose.onAllNodes(amount).onFirst().performScrollTo().assertIsDisplayed()
                 compose.onAllNodes(error).assertCountEquals(0)
@@ -138,8 +138,8 @@ class NativeFinanceSummaryRecoveryTest {
             if(mode=="stale"){
                 ready()
                 capture(mode,"ready")
-                tap(exact(filter))
-                tap(exact(clickable("Bericht anzeigen"))) // No filter changes: same query/actor.
+                tap(exact(options))
+                tap(exact(clickable("Aktualisieren"))) // Same confirmed month and actor.
             }
             compose.waitUntil(20_000){marker("held").isFile}
             if(mode=="stale")compose.onAllNodes(amount).onFirst().assertExists()

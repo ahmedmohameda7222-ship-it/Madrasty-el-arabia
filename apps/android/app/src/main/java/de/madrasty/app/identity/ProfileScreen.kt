@@ -186,12 +186,22 @@ internal data class ProfileSecurityReturn(val action:String,val anchorKey:String
 
 @Composable
 internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit,
-    securityReturn:ProfileSecurityReturn?=null,clearSecurityReturn:()->Unit={},openSecurity:(ProfileSecurityReturn)->Unit) {
+    securityReturn:ProfileSecurityReturn?=null,clearSecurityReturn:()->Unit={},roleAction:(()->Unit)?=null,openSecurity:(ProfileSecurityReturn)->Unit) {
     val session=model.session ?: return
     var reload by remember { mutableStateOf(0) }
     var state by remember(session.actor) { mutableStateOf<AsyncState<JSONObject>>(AsyncState.InitialLoading()) }
     var confirmedAt by remember(session.actor) { mutableStateOf("") }
     var refreshing by remember(session.actor) { mutableStateOf(false) }
+    val teacher=session.actor.persona==Persona.Teacher
+    val admin=session.actor.persona==Persona.Admin
+    val parent=session.actor.persona==Persona.Guardian
+    val compactStaff=teacher||admin
+    val compactProfile=compactStaff||parent
+    var adminRole by remember(session.actor){mutableStateOf<Boolean?>(null)}
+    var teacherSettingsBlocked by remember(session.actor){mutableStateOf(false)}
+    var teacherSettingsWorking by remember(session.actor){mutableStateOf(false)}
+    var adminPreferenceDirty by remember(session.actor){mutableStateOf(false)}
+    var settingsExit by remember(session.actor){mutableStateOf<(() -> Unit)?>(null)}
     var editing by remember { mutableStateOf(false) }
     if(editing) ActiveTask()
     var dirty by remember { mutableStateOf(false) }
@@ -235,8 +245,10 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit,
         }
     }
     val back:()->Unit={
-        if(editing) requestEditExit(null)
+        if(teacherSettingsWorking) Unit
+        else if(editing) requestEditExit(null)
         else if(childId!=null){childId=null;browseFocus=rootReturnChild?.let{"child:$it"}?:"profile-heading";rootReturnChild=null}
+        else if((admin||parent)&&adminPreferenceDirty)settingsExit=close
         else close()
     }
     BackHandler(onBack=back)
@@ -260,8 +272,14 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit,
             is AsyncState.Forbidden -> { browseFocus=null;rootReturnChild=null;clearSecurityReturn();confirmedAt="";dirty=false;editing=false;discard=false;childId=null;classState=AsyncState.InitialLoading();classConfirmedAt="";teaching=AsyncState.InitialLoading();teachingConfirmedAt="";snackbar.currentSnackbarData?.dismiss();saveReceipt=0;next }
             else -> next
         }
-        if(state is AsyncState.Forbidden)return@LaunchedEffect
-        if(session.actor.persona==Persona.Guardian){
+        if(state is AsyncState.Forbidden){adminRole=null;return@LaunchedEffect}
+        if(admin){
+            // Display only an explicit boolean from the existing signed endpoint;
+            // old/malformed responses are unknown, not ordinary Admin. No grant changes.
+            val role=loadAccountSurface(retryRead){JSONObject(model.schoolRequest("/auth/capabilities")).optJSONObject("meta")?.opt("mayManageStaffAccess") as? Boolean}
+            adminRole=(role as? AsyncState.Ready)?.content
+        }
+        if(session.actor.persona==Persona.Guardian&&!parent){
             val previousClasses=(classState as? AsyncState.WithContent)?.content
             classState=if(previousClasses!=null)AsyncState.Refreshing(previousClasses,classConfirmedAt) else AsyncState.InitialLoading()
             classState=profileRegionRead(previousClasses,classConfirmedAt,retryRead,{classConfirmedAt=it}) {
@@ -278,15 +296,26 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit,
         }
         } finally { refreshing=false }
     }
+    val teacherScroll=rememberScrollState()
     val rootList=rememberLazyListState()
     val childList=key(childId){rememberLazyListState()}
     val scroll=key(editing,childId){rememberScrollState()}
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(16.dp),
         verticalArrangement=Arrangement.spacedBy(16.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-        PolishDetailHeader(R.string.profile_title,{if(editing)requestEditExit(ProfileDiscardOrigin.Header) else back()},
-            backEnabled=!saving,backModifier=Modifier.focusRequester(headerBackFocus))
+        PolishDetailHeader(if(compactProfile)R.string.teacher_profile_title else R.string.profile_title,{if(editing)requestEditExit(ProfileDiscardOrigin.Header) else back()},
+            backEnabled=!saving&&!teacherSettingsWorking,backModifier=Modifier.focusRequester(headerBackFocus))
         BoxWithConstraints(Modifier.weight(1f).widthIn(max=760.dp).fillMaxWidth()) {
-            if(!editing){
+            if(!editing&&compactProfile){
+                // The teacher has one real scroll owner; settings do not disappear
+                // or cancel an in-flight command while scrolling to account actions.
+                TeacherProfileBrowse(model,state,teaching,teacherScroll,german,refreshing,admin=admin,parent=parent,adminRole=adminRole,
+                    editEnabled=state is AsyncState.Ready&&!refreshing&&!teacherSettingsBlocked,
+                    settingsWorking=teacherSettingsWorking,retryRead=retryRead,
+                    onEdit={browseFocus=null;snackbar.currentSnackbarData?.dismiss();editing=true},
+                    onSettingsBlocked={teacherSettingsBlocked=it},onSettingsWorking={teacherSettingsWorking=it},onSettingsDraft={if(admin||parent)adminPreferenceDirty=it},
+                    roleAction=roleAction,openSecurity={action->val destination={openSecurity(ProfileSecurityReturn(action,"profile-security",teacherScroll.value))};if((admin||parent)&&adminPreferenceDirty)settingsExit=destination else destination()},
+                    securityReturn=securityReturn,focusTarget=browseFocus,onRestored={browseFocus=null;clearSecurityReturn()})
+            }else if(!editing){
                 ProfileBrowseList(state,if(childId==null)rootList else childList,childId,classes,classState,teaching,
                     german,session.actor.persona,refreshing,saving,retryRead,
                     onEdit={browseFocus=null;snackbar.currentSnackbarData?.dismiss();editing=true},
@@ -305,7 +334,7 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit,
                         val addressKey=if(guardian)"emergencyAddress" else "address"
                         val children=profile.optJSONArray("children")
                         val child=(0 until (children?.length() ?: 0)).mapNotNull{children?.optJSONObject(it)}.firstOrNull{it.optString("id")==childId}
-                        if(childId!=null&&child!=null){
+                        if(!parent&&childId!=null&&child!=null){
                             Text(isolate(child.getString("displayName")),modifier=Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
                             key(child.getInt("revision"),childId,reload) {
                                 ChildProfileForm(child,{dirty=it},cancelEdit,formModifier,saving,cancelModifier=Modifier.focusRequester(cancelEditFocus)){body->
@@ -318,10 +347,10 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit,
                                 }
                             }
                         }else if(childId==null&&personal!=null){
-                            ProfileIdentity(profile,session.actor.persona)
-                            Text(stringResource(R.string.profile_mine),style=MaterialTheme.typography.titleLarge)
+                            if(!compactProfile)ProfileIdentity(profile,session.actor.persona)
+                            Text(stringResource(if(compactProfile)R.string.teacher_profile_mine else R.string.profile_mine),style=MaterialTheme.typography.titleLarge)
                             key(personal.getInt("revision"),reload){
-                                PersonalProfileForm(personal,profile.profileString("displayName"),if(guardian)"guardian" else "staff",addressKey,{dirty=it},cancelEdit,formModifier,saving,cancelModifier=Modifier.focusRequester(cancelEditFocus)){body->
+                                PersonalProfileForm(personal,profile.profileString("displayName"),if(guardian)"guardian" else "staff",addressKey,{dirty=it},cancelEdit,formModifier,saving,cancelModifier=Modifier.focusRequester(cancelEditFocus),teacherCompact=compactStaff,guardianReadOnly=parent){body->
                                     saving=true
                                     try {
                                         model.schoolCommand(attempts,"/account/profile","PATCH",body,validate=::validateProfileSaveReceipt)
@@ -336,6 +365,7 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit,
             }
         }
         SnackbarHost(hostState=snackbar,modifier=Modifier.widthIn(max=760.dp).fillMaxWidth())
+        settingsExit?.let{destination->ProfileDiscardConfirmation(onDismiss={settingsExit=null},onConfirm={settingsExit=null;adminPreferenceDirty=false;destination()},enabled=!teacherSettingsWorking)}
         if(discard){
             ProfileDiscardConfirmation(
                 onDismiss={restoreDiscardFocus=discardOrigin;discardOrigin=null;discard=false},
@@ -346,6 +376,83 @@ internal fun ProfileScreen(model: IdentityViewModel, close: () -> Unit,
         }
     }
 }
+
+@Composable
+private fun TeacherProfileBrowse(
+    model:IdentityViewModel,state:AsyncState<JSONObject>,teaching:AsyncState<List<JSONObject>>,
+    scroll:androidx.compose.foundation.ScrollState,german:Boolean,refreshing:Boolean,admin:Boolean,parent:Boolean=false,adminRole:Boolean?,editEnabled:Boolean,
+    settingsWorking:Boolean,retryRead:()->Unit,onEdit:()->Unit,onSettingsBlocked:(Boolean)->Unit,
+    onSettingsWorking:(Boolean)->Unit,onSettingsDraft:(Boolean)->Unit,roleAction:(()->Unit)?,openSecurity:(String)->Unit,
+    securityReturn:ProfileSecurityReturn?,focusTarget:String?,onRestored:()->Unit,
+){
+    val profile=(state as? AsyncState.WithContent)?.content
+    val actionEnabled=!settingsWorking&&state is AsyncState.Ready
+    // Credential return is intentionally a one-use presentation anchor, scoped by
+    // SchoolNavigation; wait for actual content before moving focus to its action.
+    val credentialFocus=securityReturn?.let{"security:${it.action}"}
+    var restored by remember(securityReturn){mutableStateOf(securityReturn==null)}
+    LaunchedEffect(securityReturn,profile,teaching){
+        if(!restored&&profile!=null&&(admin||parent||(teaching !is AsyncState.InitialLoading&&teaching !is AsyncState.Refreshing))){
+            withFrameNanos{};scroll.scrollTo(securityReturn?.offset?.coerceIn(0,scroll.maxValue)?:0);restored=true
+        }
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(16.dp)){
+        if(state !is AsyncState.Ready)AsyncSurface(state,SkeletonShape.Profile){}
+        if(profile!=null){
+            val personal=profile.optJSONObject(if(parent)"guardian" else "staff")
+            ProfileRestoreFocus(focusTarget=="profile-heading",onRestored){modifier->
+                Text(stringResource(R.string.teacher_profile_mine),modifier.focusable().semantics{heading()},style=MaterialTheme.typography.titleLarge)
+            }
+            PolishGroup {
+                ProfileValue(R.string.profile_name,profile.profileString("displayName"))
+                ProfileSeparator();ProfileValue(R.string.email,profile.profileString("loginEmail"),ltr=true)
+                ProfileSeparator();ProfileValue(R.string.profile_phone,personal?.profileString("phone").orEmpty(),ltr=true)
+                if(parent){ProfileSeparator();ProfileValue(R.string.profile_address,personal?.profileString("emergencyAddress").orEmpty())}
+                if(admin){ProfileSeparator();ProfileValue(R.string.profile_admin_role,stringResource(when(adminRole){true->R.string.staff_root_admin;false->R.string.profile_admin_normal;null->R.string.generic_error}))}
+            }
+            if(personal!=null)ProfileRestoreFocus(focusTarget=="edit:self",onRestored,enabled=editEnabled,reveal=true){modifier->
+                TextButton(onClick=onEdit,enabled=editEnabled,modifier=modifier.sizeIn(minWidth=48.dp,minHeight=48.dp)){Text(stringResource(R.string.profile_edit))}
+            }
+            if(!admin&&!parent){
+            Text(stringResource(R.string.profile_teaching),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
+            AsyncSurface(teaching,SkeletonShape.Records){rows->
+                if(rows.isEmpty())PolishGroup{Text(stringResource(R.string.profile_no_teaching),Modifier.padding(16.dp))}
+                else PolishGroup{
+                    rows.forEachIndexed{index,row->
+                        if(index>0)ProfileSeparator()
+                        val className=row.profileString(if(german)"classNameDe" else "classNameAr")
+                        val subject=row.profileString(if(german)"subjectNameDe" else "subjectNameAr").ifBlank{
+                            stringResource(if(row.optString("kind")=="primary")R.string.teacher_profile_class_lead else R.string.teacher_profile_class_support)
+                        }
+                        Column(Modifier.fillMaxWidth().heightIn(min=56.dp).padding(horizontal=16.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                            Text(isolate(className),style=MaterialTheme.typography.titleMedium)
+                            Text(isolate(subject),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+            }
+            TeacherProfilePreferences(model,if(german)"de" else "ar",onSettingsBlocked,onSettingsWorking,singleLanguage=admin||parent,onDraftChange=onSettingsDraft)
+            Text(stringResource(R.string.teacher_profile_account),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
+            PolishGroup {
+                ProfileRestoreFocus(credentialFocus=="security:password"&&restored&&actionEnabled,onRestored,reveal=true){modifier->
+                    PolishRow(title=stringResource(R.string.password_change),modifier=modifier,enabled=actionEnabled,onClick={openSecurity("password")})
+                }
+                ProfileSeparator()
+                ProfileRestoreFocus(credentialFocus=="security:email"&&restored&&actionEnabled,onRestored,reveal=true){modifier->
+                    PolishRow(title=stringResource(R.string.email_change),modifier=modifier,enabled=actionEnabled,onClick={openSecurity("email")})
+                }
+                if(roleAction!=null){ProfileSeparator();PolishRow(title=stringResource(R.string.nav_role_switch),enabled=actionEnabled,onClick=roleAction)}
+                ProfileSeparator();SignOutRows(model,controlsEnabled=actionEnabled)
+            }
+            if(refreshing)ProfileReadStatusLabel()
+            else if(state is AsyncState.Ready)TextButton(onClick=retryRead,enabled=!settingsWorking){Text(stringResource(R.string.profile_reload))}
+        }
+    }
+}
+
+@Composable
+private fun ProfileReadStatusLabel(){Text(stringResource(R.string.refreshing),Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium)}
 
 @Composable
 private fun ProfileBrowseList(
@@ -674,7 +781,7 @@ private fun validateProfileSaveReceipt(receipt:JSONObject){
 }
 
 @Composable
-private fun PersonalProfileForm(row:JSONObject,displayName:String,kind:String,addressKey:String,changed:(Boolean)->Unit,cancel:()->Unit,modifier:Modifier,saving:Boolean,cancelModifier:Modifier,save:suspend(JSONObject)->Unit){
+private fun PersonalProfileForm(row:JSONObject,displayName:String,kind:String,addressKey:String,changed:(Boolean)->Unit,cancel:()->Unit,modifier:Modifier,saving:Boolean,cancelModifier:Modifier,teacherCompact:Boolean=false,guardianReadOnly:Boolean=false,save:suspend(JSONObject)->Unit){
     var name by remember { mutableStateOf(displayName) }
     var birth by remember { mutableStateOf(row.profileString("birthDate")) }
     var phone by remember { mutableStateOf(row.profileString("phone")) }
@@ -689,16 +796,16 @@ private fun PersonalProfileForm(row:JSONObject,displayName:String,kind:String,ad
     }}
     LaunchedEffect(name,birth,phone,address){changed(name!=displayName||birth!=row.profileString("birthDate")||phone!=row.profileString("phone")||address!=row.profileString(addressKey))}
     ProfileEditLayout(modifier,cancel,saving,fields={
-        OutlinedTextField(name,{name=it;if(fieldError==ProfileField.Name)fieldError=null},enabled=!saving,label={Text(stringResource(R.string.profile_name))},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp).focusRequester(nameFocus),singleLine=true,keyboardOptions=KeyboardOptions(imeAction=ImeAction.Next),shape=SchoolInputShape(),colors=SchoolInputColors(),isError=fieldError==ProfileField.Name,supportingText=if(fieldError==ProfileField.Name){{ProfileErrorText()}}else null)
-        ProfileDate(birth,birthFocus,fieldError==ProfileField.Birth,enabled=!saving){birth=it;if(fieldError==ProfileField.Birth)fieldError=null}
+        if(guardianReadOnly)ProfileValue(R.string.profile_name,displayName) else OutlinedTextField(name,{name=it;if(fieldError==ProfileField.Name)fieldError=null},enabled=!saving,label={Text(stringResource(R.string.profile_name))},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp).focusRequester(nameFocus),singleLine=true,keyboardOptions=KeyboardOptions(imeAction=ImeAction.Next),shape=SchoolInputShape(),colors=SchoolInputColors(),isError=fieldError==ProfileField.Name,supportingText=if(fieldError==ProfileField.Name){{ProfileErrorText()}}else null)
+        if(!teacherCompact&&!guardianReadOnly)ProfileDate(birth,birthFocus,fieldError==ProfileField.Birth,enabled=!saving){birth=it;if(fieldError==ProfileField.Birth)fieldError=null}
         OutlinedTextField(phone,{phone=it;if(fieldError==ProfileField.Phone)fieldError=null},enabled=!saving,label={Text(stringResource(R.string.profile_phone))},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp).focusRequester(phoneFocus),singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone,imeAction=ImeAction.Next),textStyle=MaterialTheme.typography.bodyLarge.copy(textDirection=TextDirection.Ltr),shape=SchoolInputShape(),colors=SchoolInputColors(),isError=fieldError==ProfileField.Phone,supportingText=if(fieldError==ProfileField.Phone){{ProfileErrorText()}}else null)
-        OutlinedTextField(address,{address=it;if(fieldError==ProfileField.Address)fieldError=null},enabled=!saving,label={Text(stringResource(R.string.profile_address))},modifier=Modifier.fillMaxWidth().heightIn(min=112.dp).focusRequester(addressFocus),shape=SchoolInputShape(),colors=SchoolInputColors(),isError=fieldError==ProfileField.Address,supportingText=if(fieldError==ProfileField.Address){{ProfileErrorText()}}else null)
+        if(!teacherCompact)OutlinedTextField(address,{address=it;if(fieldError==ProfileField.Address)fieldError=null},enabled=!saving,label={Text(stringResource(R.string.profile_address))},modifier=Modifier.fillMaxWidth().heightIn(min=112.dp).focusRequester(addressFocus),shape=SchoolInputShape(),colors=SchoolInputColors(),isError=fieldError==ProfileField.Address,supportingText=if(fieldError==ProfileField.Address){{ProfileErrorText()}}else null)
     },cancelModifier=cancelModifier){
-        Submit(!saving&&name.trim().length in 1..200&&phone.trim().length<=48&&address.trim().length<=500,R.string.profile_save,success=null,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),failureLabel=R.string.profile_save_unconfirmed,onHttpFailure={error->
-            fieldError=profileErrorField(error,kind,addressKey);errorAttempt++;fieldError!=null
+        Submit(!saving&&(guardianReadOnly||name.trim().length in 1..200)&&phone.trim().length<=48&&address.trim().length<=500,R.string.profile_save,success=null,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),failureLabel=R.string.profile_save_unconfirmed,onHttpFailure={error->
+            fieldError=profileErrorField(error,kind,addressKey)?.takeUnless{teacherCompact&&it in listOf(ProfileField.Birth,ProfileField.Address)};errorAttempt++;fieldError!=null
         }){
             fieldError=null
-            save(JSONObject().put("kind",kind).put("displayName",name.trim()).put("revision",row.getInt("revision"))
+            save(JSONObject().put("kind",kind).apply{if(!guardianReadOnly)put("displayName",name.trim())}.put("revision",row.getInt("revision"))
                 .put("birthDate",nullable(birth)).put("phone",nullable(phone)).put(addressKey,nullable(address)))
         }
     }

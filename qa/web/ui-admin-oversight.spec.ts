@@ -29,9 +29,10 @@ test("Admin sees class list first, then a read-only class dashboard and student 
   await signInAdmin(context,admin);
   await page.goto("/de/school/more/oversight");
   await expect(page.getByRole("heading",{name:"Klassen",exact:true})).toBeVisible();
-  await expect(page.getByRole("heading",{name:"Klassenübersicht",exact:true})).toHaveCount(0);
-  await page.getByRole("button",{name:new RegExp(apple.code)}).and(page.locator(`#monitor-class-${apple.id}`)).click();
-  await expect(page.getByRole("heading",{name:"Klassenübersicht",exact:true})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Unterricht & Leistungen",exact:true})).toHaveCount(0);
+  await page.getByRole("button",{name:new RegExp(apple.code)}).and(page.locator(".class-directory-row")).click();
+  await page.getByRole("link",{name:"Unterricht & Leistungen",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Unterricht & Leistungen",exact:true})).toBeVisible();
   await expect(page.getByText("Nur ansehen")).toBeVisible();
   await expect(page.getByRole("button",{name:"Prüfung hinzufügen"})).toHaveCount(0);
   const pupils=page.getByRole("tab",{name:"Schüler",exact:true});
@@ -49,15 +50,15 @@ test("Admin sees class list first, then a read-only class dashboard and student 
   page.on("request",request=>record(request.url(),"request"));
   page.on("response",response=>record(response.url(),"response "+response.status()));
   page.on("requestfailed",request=>record(request.url(),"failed "+request.failure()?.errorText));
-  const pupilButton=pupilPanel.getByRole("button",{name:"Schülerprofil ansehen",exact:true})
+  const pupilButton=pupilPanel.getByRole("button",{name:"Schülerakte ansehen",exact:true})
     .and(pupilPanel.locator(`#monitor-pupil-roster-${ids.ahmed}`));
   await pupilButton.click();
   try{
-   await expect(page.getByRole("heading",{name:"Schülerprofil",exact:true})).toBeVisible();
+   await expect(page.getByRole("heading",{name:"Schülerakte",exact:true})).toBeVisible();
   }finally{console.log("Admin student profile browser lifecycle",studentReads);}
   await expect(page.getByText("Noch kein veröffentlichtes Ergebnis").first()).toBeVisible();
   await page.getByRole("button",{name:"Zurück zur Klasse"}).click();
-  await expect(page.getByRole("heading",{name:"Klassenübersicht",exact:true})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Unterricht & Leistungen",exact:true})).toBeVisible();
   await page.getByRole("button",{name:"Zurück zu Klassen"}).click();
   await expect(page.getByRole("heading",{name:"Klassen",exact:true})).toBeVisible();
  }finally{await school.close();}
@@ -71,12 +72,12 @@ test("Admin can open the monitoring dashboard directly from class administration
   const {year,apple}=await setUpCalendar(school,admin);
   await signInAdmin(context,admin);
   await page.goto(`/de/school/more/classes?year=${year.id}&class=${apple.id}`);
-  const link=page.getByRole("link",{name:"Klassenübersicht öffnen"});
+  const link=page.getByRole("link",{name:"Unterricht & Leistungen"});
   await expect(link).toHaveAttribute("href",new RegExp(`/de/school/more/oversight\\?year=${year.id}&class=${apple.id}`));
   await link.click();
   // Dev webpack may compile a cold destination for longer than 5 seconds.
   await expect(page).toHaveURL(new RegExp(`/de/school/more/oversight\\?year=${year.id}&class=${apple.id}`),{timeout:performanceProduction?5000:20000});
-  await expect(page.getByRole("heading",{name:"Klassenübersicht",exact:true})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Unterricht & Leistungen",exact:true})).toBeVisible();
   await page.getByRole("button",{name:"Zurück zu Klassen"}).click();
   await expect(page.getByRole("heading",{name:"Klassen",exact:true})).toBeVisible();
  }finally{await school.close();}
@@ -112,7 +113,8 @@ test("Admin sees only announced exams for selected class; another class and teac
   await createExam(other,berryOffering.offeringId,"PRIVATE BERRY DRAFT EXAM",false);
   await signInAdmin(context,admin);
   await page.goto("/de/school/more/oversight");
-  await page.getByRole("button",{name:new RegExp(berry.code)}).and(page.locator(`#monitor-class-${berry.id}`)).click();
+  await page.getByRole("button",{name:new RegExp(berry.code)}).and(page.locator(".class-directory-row")).click();
+  await page.getByRole("link",{name:"Unterricht & Leistungen",exact:true}).click();
   const exams=page.getByRole("tab",{name:"Prüfungen und Noten",exact:true});
   await exams.click();
   await expect(exams).toHaveAttribute("aria-selected","true");
@@ -145,8 +147,8 @@ test("Administrator attendance shortcut keeps its day through class selection, r
   }
   await signInAdmin(context,admin);
   await page.goto("/de/school/more/attendance?date="+day);
-  await expect(page).toHaveURL("/de/school/more/oversight?date="+day);
-  await page.getByRole("button",{name:new RegExp(apple.code)}).and(page.locator(`#monitor-class-${apple.id}`)).click();
+  await expect(page).toHaveURL("/de/school/more/attendance-review?date="+day);
+  await page.locator("[data-legacy-attendance-review] li").filter({hasText:apple.code}).getByRole("link",{name:"Anwesenheit ansehen"}).click();
   const dateLabel=(date:string)=>new Intl.DateTimeFormat("de-DE",{day:"2-digit",month:"short",year:"numeric",timeZone:"UTC"}).format(new Date(date+"T12:00:00Z"));
   const section=page.getByRole("tabpanel",{name:"Anwesenheit",exact:true});
   await expect(page.getByRole("tab",{name:"Anwesenheit",exact:true})).toHaveAttribute("aria-selected","true");
@@ -160,7 +162,7 @@ test("Administrator attendance shortcut keeps its day through class selection, r
   await expect(section.locator("article").filter({hasText:dateLabel(otherDay)})).toHaveCount(0);
   await page.getByRole("button",{name:"Zurück zu Klassen"}).click();
   expect(new URL(page.url()).searchParams.get("date")).toBe(day);
-  await page.getByRole("button",{name:new RegExp(apple.code)}).and(page.locator(`#monitor-class-${apple.id}`)).click();
+  await page.locator("[data-legacy-attendance-review] li").filter({hasText:apple.code}).getByRole("link",{name:"Anwesenheit ansehen"}).click();
   await expect(section.locator("article").filter({hasText:dateLabel(day)})).toHaveCount(2);
   await section.getByRole("button",{name:"Alle Tage"}).click();
   await expect(page).toHaveURL(url=>!url.searchParams.has("date")&&url.searchParams.get("class")===apple.id&&url.searchParams.get("panel")==="attendance");
@@ -249,6 +251,8 @@ test("Admin finds a pupil through linked guardian and opens exact oversight with
   const link=page.getByRole("link",{name:"Schülerakte",exact:true});
   await expect(link).toHaveAttribute("href",`/de/school/more/oversight?class=${apple.id}&student=${ids.ahmed}`);
   const name=page.locator(".family-student-record input[name=name]");
+  await expect(name).toHaveCount(0);
+  await page.getByRole("button",{name:"Bearbeiten",exact:true}).click();
   await expect(name).toHaveValue(baseline.displayName);
   await name.fill("QA unsaved student name");
   await link.click();
@@ -259,11 +263,13 @@ test("Admin finds a pupil through linked guardian and opens exact oversight with
   await expect(link).toBeVisible();
   await link.click();await dialog.getByRole("button",{name:"Änderungen verwerfen",exact:true}).click();
   await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/oversight"&&url.searchParams.get("class")===apple.id&&url.searchParams.get("student")===ids.ahmed);
-  await expect(page.getByRole("heading",{name:"Schülerprofil",exact:true})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Schülerakte",exact:true})).toBeVisible();
   await expect(page.getByText("Nur ansehen")).toBeVisible();
   await expect(page.getByText(monitor.student.name,{exact:true}).first()).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(url=>url.pathname==="/de/school/students"&&url.searchParams.get("student")===ids.ahmed);
+  await expect(name).toHaveCount(0);
+  await page.getByRole("button",{name:"Bearbeiten",exact:true}).click();
   await expect(name).toHaveValue(baseline.displayName);
   await expect(link).toBeVisible();
   expect((await fixtureApi(school,path,{token:admin,persona:"admin"})).payload.data).toEqual(baseline);

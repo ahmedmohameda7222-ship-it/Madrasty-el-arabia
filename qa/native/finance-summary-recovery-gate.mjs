@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 
 const summary="/api/v1/finance/reports/summary";
-const matches=({method,url})=>method==="GET"&&(url===summary||url===summary+"?");
+const monthly=({method,url})=>method==="GET"&&/^\/api\/v1\/finance\/reports\/summary\?period=[0-9]{4}-(0[1-9]|1[0-2])$/.test(url);
 
 export function createFinanceSummaryRecoveryGate({mode,isArmed,hold}){
   assert.ok(mode==="cold"||mode==="stale","Expected one isolated summary recovery scope");
   const rejectAt=mode==="cold"?1:2;
   const expected=rejectAt+1;
-  let requests=0,writes=0,armed=false,rejected=false,extra=false;
+  let requests=0,writes=0,armed=false,rejected=false,extra=false,scope;
+  const matches=event=>monthly(event)&&(!scope||event.url===scope);
   const statuses=[];
   return {
     async beforeForward(event){
@@ -19,6 +20,7 @@ export function createFinanceSummaryRecoveryGate({mode,isArmed,hold}){
         writes++;
         throw Error("Read-only Finance Summary recovery dispatched a write");
       }
+      if(!scope)scope=event.url;
       requests++;
       if(requests===rejectAt){
         await hold();

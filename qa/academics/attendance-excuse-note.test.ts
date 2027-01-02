@@ -12,13 +12,38 @@ test("W12 private optional note is bound to the exact child's receipt and withdr
   const school=schoolFixtures();
   try{
     await school.seed();
-    const admin=await school.bearer("admin","admin"),{apple,ids}=await setUpCalendar(school,admin);
+    const admin=await school.bearer("admin","admin"),{apple,year,ids}=await setUpCalendar(school,admin);
     const guardian={token:await school.bearer("guardian-ar","guardian"),persona:"guardian" as const};
     const outsider={token:await school.bearer("guardian-other","guardian"),persona:"guardian" as const};
     const teacher={token:await school.bearer("teacher","teacher"),persona:"teacher" as const};
     const otherTeacher={token:await school.bearer("teacher-other","teacher"),persona:"teacher" as const};
     const sheetPath=`/attendance/classes/${apple.id}/days/${clock.day}`;
     const createPath=`/children/${ids.ahmed}/attendance/excuses`;
+    const options=(await fixtureApi(school,createPath,guardian)).payload.data;
+    const listed=familyExcuseDay.parse(options).lessonDates!;
+    assert.ok(listed.includes(clock.day));assert.deepEqual(listed,[...new Set(listed)].sort());
+    const proposedDay=listed.find(date=>date>clock.homeworkDue)!;assert.ok(proposedDay);
+    const exceptionPath=`/school/years/${year.id}/days/${proposedDay}`;
+    const closure=(await fixtureApi(school,exceptionPath,{token:admin,persona:"admin",method:"PUT",key:randomUUID(),body:{classId:apple.id,teaching:false,reason:"QA picker closure",revision:0},status:[200,201]})).payload.data;
+    try{
+      const closed=familyExcuseDay.parse((await fixtureApi(school,createPath+"?date="+proposedDay,guardian)).payload.data);
+      assert.equal(closed.teachingDay,false);assert.equal(closed.lessonDates!.includes(proposedDay),false);
+      const other=familyExcuseDay.parse((await fixtureApi(school,`/children/${ids.other}/attendance/excuses?date=${proposedDay}`,outsider)).payload.data);
+      assert.equal(other.child.id,ids.other);assert.equal(other.lessonDates!.includes(proposedDay),true);
+      await fixtureApi(school,createPath,{...guardian,method:"POST",key:randomUUID(),body:{schoolDate:proposedDay,reason:"QA closed after picker read"},status:409});
+      await fixtureApi(school,createPath+"?date="+proposedDay,{...outsider,status:[403,404]});
+    }finally{
+      await fixtureApi(school,exceptionPath,{token:admin,persona:"admin",method:"DELETE",key:randomUUID(),body:{classId:apple.id,revision:closure.revision},status:[200,204]});
+    }
+    const holiday=(await fixtureApi(school,exceptionPath,{token:admin,persona:"admin",method:"PUT",key:randomUUID(),body:{classId:null,teaching:false,reason:"QA whole-school holiday",revision:0},status:[200,201]})).payload.data;
+    try{
+      for(const [child,role] of [[ids.ahmed,guardian],[ids.other,outsider]] as const){
+        const result=familyExcuseDay.parse((await fixtureApi(school,`/children/${child}/attendance/excuses?date=${proposedDay}`,role)).payload.data);
+        assert.equal(result.teachingDay,false);assert.equal(result.lessonDates!.includes(proposedDay),false);
+      }
+    }finally{
+      await fixtureApi(school,exceptionPath,{token:admin,persona:"admin",method:"DELETE",key:randomUUID(),body:{classId:null,revision:holiday.revision},status:[200,204]});
+    }
     const opened=attendanceSheetSchema.parse((await fixtureApi(school,sheetPath+"/open",{...teacher,method:"POST",key:randomUUID(),body:{},status:[200,201]})).payload.data);
     const pupil=opened.rows.find(row=>row.studentId===ids.ahmed)!;
     const body={schoolDate:clock.day,reason:"QA synthetic absence",note:"QA child-scoped additional detail"};
@@ -28,6 +53,7 @@ test("W12 private optional note is bound to the exact child's receipt and withdr
     assert.equal(Object.hasOwn(created.payload.data,"note"),false);
     const replay=await fixtureApi(school,createPath,{...guardian,method:"POST",key,body,status:200});
     assert.deepEqual(replay.payload.data,created.payload.data);
+    await fixtureApi(school,createPath,{...guardian,method:"POST",key:randomUUID(),body,status:409});
     await fixtureApi(school,createPath,{...guardian,method:"POST",key,body:{...body,note:"changed"},status:409});
     await fixtureApi(school,createPath,{...guardian,method:"POST",key:randomUUID(),body:{...body,note:"x".repeat(501)},status:422});
     const read=(child:string,auth=guardian)=>fixtureApi(school,`/children/${child}/attendance/excuses?date=${clock.day}`,auth);

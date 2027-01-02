@@ -1,11 +1,11 @@
 import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 import {test} from "node:test";
-test("W26 only a current verified report declares an empty date range; stale failures retain authority warning",()=>{
- const web=readFileSync("apps/web/src/features/academics/AcademicReport.tsx","utf8");
- const native=readFileSync("apps/android/app/src/main/java/de/madrasty/app/academics/ReportBody.kt","utf8");
- assert.match(web,/reportSourceCurrent&&!value\.sources\.length&&<p role="status">/);
- assert.match(web,/reportSourceCurrent\?<AsyncSurface locale=\{locale\} state=\{\{kind:"empty"\}\}e?\/>:null/);
- assert.match(native,/sources\.isEmpty\(\)&&sourceCurrent\)Text\(stringResource\(R\.string\.report_no_period_records\)/);
- assert.match(native,/sources\.isEmpty\(\)&&sourceCurrent\)Text\(stringResource\(R\.string\.report_no_year_records\)/);
+test("Retired formal report UI does not fabricate empty results; authorized existing reporting API still distinguishes no record from empty sources",()=>{
+ const route=readFileSync("apps/web/src/app/[locale]/school/more/reports/page.tsx","utf8");
+ const api=readFileSync("apps/web/src/server/academics/reports.ts","utf8");
+ assert.doesNotMatch(route,/AcademicReport locale=/);
+ assert.match(api,/await reportAccess\(tx,actor,pupil\)/);
+ assert.match(api,/if\(!report\)throw new ApiError\("not_found"\)/);
+ assert.match(api,/reportSource.array\(\).parse\(report.sources\)/);
 });

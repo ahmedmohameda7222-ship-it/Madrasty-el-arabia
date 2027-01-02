@@ -16,10 +16,10 @@ import { dictionary, localizedError } from "@/i18n";
 import { TimetableRead, useTimetableRead } from "@/features/school/timetable/shared";
 
 const words={
-  ar:{title:"عذر الغياب",date:"يوم الغياب",apply:"اعرض اليوم",reason:"سبب الغياب",note:"ملاحظات إضافية (اختياري)",noteLabel:"ملاحظات إضافية",draft:"عذر غير مُرسل",
+  ar:{title:"عذر الغياب",date:"يوم الغياب",noDates:"لا توجد أيام دراسة متاحة.",chooseDate:"اختر يوم الدراسة",details:"إضافة ملاحظات أو مرفق (اختياري)",reason:"سبب الغياب",note:"ملاحظات إضافية (اختياري)",noteLabel:"ملاحظات إضافية",
     submit:"إرسال العذر للمدرسة",withdraw:"سحب العذر",confirm:"تأكيد السحب",closed:"لا يمكن إرسال عذر لليوم ده.",
     pending:"تم استلام العذر",withdrawn:"تم سحب العذر",superseded:"تأكد الحضور الفعلي",notices:"أعذار اليوم",confirmed:"وصل العذر للمدرسة.",offline:"مسودات الأعذار على الجهاز",offlineSend:"أنت غير متصل بالإنترنت. لم يُرسل العذر إلى المدرسة؛ يمكنك إعادة المحاولة عند عودة الاتصال.",storage:"تعذّر حفظ المسودة على هذا الجهاز."},
-  de:{title:"Abwesenheit entschuldigen",date:"Tag der Abwesenheit",apply:"Tag anzeigen",reason:"Grund der Abwesenheit",note:"Zusätzliche Anmerkungen (optional)",noteLabel:"Zusätzliche Anmerkungen",draft:"Entschuldigung nicht gesendet",
+  de:{title:"Abwesenheit entschuldigen",date:"Tag der Abwesenheit",noDates:"Keine verfügbaren Unterrichtstage.",chooseDate:"Unterrichtstag auswählen",details:"Anmerkungen oder Anhang hinzufügen (optional)",reason:"Grund der Abwesenheit",note:"Zusätzliche Anmerkungen (optional)",noteLabel:"Zusätzliche Anmerkungen",
     submit:"Entschuldigung an die Schule senden",withdraw:"Entschuldigung zurückziehen",confirm:"Rücknahme bestätigen",closed:"Für diesen Tag kann keine Entschuldigung gesendet werden.",
     pending:"Entschuldigung eingegangen",withdrawn:"Entschuldigung zurückgezogen",superseded:"Ankunft bestätigt",notices:"Entschuldigungen für diesen Tag",confirmed:"Die Schule hat die Entschuldigung erhalten.",offline:"Entschuldigungsentwürfe auf dem Gerät",offlineSend:"Sie sind offline. Die Entschuldigung wurde nicht an die Schule gesendet. Versuchen Sie es erneut, sobald die Verbindung besteht.",storage:"Der Entwurf konnte auf diesem Gerät nicht gespeichert werden."},
 } as const;
@@ -30,7 +30,6 @@ export function FamilyExcuse({locale,child,initialDate}:{locale:Locale;child:str
   const text=words[locale],common=dictionary(locale),command=useSchoolCommand("guardian"),actor=useAccountScope();
   const base=`/children/${child}/attendance/excuses` as const;
   const [day,setDay]=useState(initialDate??"");
-  const [dateInput,setDateInput]=useState(initialDate??"");
   const [drafts,setDrafts]=useState<Record<string,{reason:string;note:string}>>({});
   const [attachment,setAttachment]=useState<{day:string;selected:SelectedDocument}>();
   const latestActor=useRef(actor);latestActor.current=actor;
@@ -46,7 +45,7 @@ export function FamilyExcuse({locale,child,initialDate}:{locale:Locale;child:str
   const withdrawOpener=useRef<HTMLElement|null>(null);
   const [feedback,setFeedback]=useState<{text:string;problem:boolean;field?:"reason"|"note"}>();
   const view=useTimetableRead(day?`${base}?date=${day}`:base,familyExcuseDay,refresh);
-  const knownDay=view.value?.data?.schoolDate;
+  const currentRead=!view.pending&&!view.value?.error&&view.value?.readRevision===refresh;
   const lost=view.value?.error instanceof ApiResponseError && [401,403,404].includes(view.value.error.status);
 
   useEffect(()=>{
@@ -102,24 +101,32 @@ export function FamilyExcuse({locale,child,initialDate}:{locale:Locale;child:str
 
   return <>
     <h1>{text.title}</h1>
-    <form className="auth-form auth-card family-excuse-date" onSubmit={(event)=>{
-      event.preventDefault();setDay(dateInput||knownDay||"");setWithdraw(undefined);setFeedback(undefined);
-    }}>
-      <label>{text.date}<input type="date" value={dateInput||knownDay||""} onChange={(event)=>setDateInput(event.target.value)}/></label>
-      <NativeButton type="submit" disabled={busy}>{text.apply}</NativeButton>
-      <a className="plain-button" href="/offline/attendance.html">{text.offline}</a>
-    </form>
+    {!!view.value?.error&&!view.value.data&&!lost&&<a className="plain-button" href="/offline/attendance.html">{text.offline}</a>}
     <TimetableRead locale={locale} result={view} shape="excuse">{(record)=>{
       const date=record.schoolDate,{reason,note}=drafts[date]??{reason:"",note:""};
       const active=record.receipts.some((item)=>item.state==="pending");
       const withdrawItem=record.receipts.find(item=>item.withdrawable&&item.id===withdraw?.id);
+      const lessonDates=record.lessonDates??[];
+      const selectedDay=(!day||day===date)&&lessonDates.includes(date);
+      const currentDay=currentRead&&selectedDay;
       const showReason=record.teachingDay&&!active&&records.current.has(date);
+      const dateLabel=(value:string)=>new Intl.DateTimeFormat(locale==="ar"?"ar":"de-DE",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(value+"T12:00:00Z"));
       return <section className="auth-card auth-form guardian-excuse-editor">
         <h2><bdi>{record.child.displayName}</bdi></h2>
-        <bdi dir="ltr">{date}</bdi>
-        {showReason&&<form className="auth-form" onSubmit={(event)=>{
+        <div className="auth-form auth-card family-excuse-date">
+          {lessonDates.length>0?<label>{text.date}<select value={lessonDates.includes(date)?date:""} disabled={busy||!currentRead} onChange={(event)=>{
+            const next=event.target.value;if(!busy&&currentRead&&lessonDates.includes(next)){setDay(next);setWithdraw(undefined);setFeedback(undefined);setAttachment(undefined);}
+          }}>
+            {!lessonDates.includes(date)&&<option value="" disabled>{text.chooseDate}</option>}
+            {lessonDates.map(value=><option key={value} value={value}>{dateLabel(value)}</option>)}
+          </select></label>:<p role="status">{text.noDates}</p>}
+          {!!view.value?.error&&!lost&&<a className="plain-button" href="/offline/attendance.html">{text.offline}</a>}
+        </div>
+        {feedback&&!feedback.problem&&<p role="status">{feedback.text} · {dateLabel(date)}</p>}
+        {record.receipts.length>0&&<bdi dir="ltr">{date}</bdi>}
+        {showReason&&lessonDates.includes(date)&&<form className="auth-form" onSubmit={(event)=>{
           event.preventDefault();
-          if(busy||!reason.trim())return;
+          if(busy||!currentDay||!reason.trim())return;
           if(!navigator.onLine){setFeedback({text:text.offlineSend,problem:true});return;}
           void change("send",async()=>{
             const original=records.current.get(date);
@@ -131,52 +138,55 @@ export function FamilyExcuse({locale,child,initialDate}:{locale:Locale;child:str
             const body={schoolDate:date,reason:reason.trim(),...(trimmedNote?{note:trimmedNote}:{}),...(upload?{documentId:upload}:{})};
             const attempt=original.inFlight?.reason===body.reason&&(original.inFlight?.note??"")===trimmedNote&&original.inFlight?.documentId===upload?original.inFlight:{key:crypto.randomUUID(),reason:body.reason,...(trimmedNote?{note:trimmedNote}:{}),...(upload?{documentId:upload}:{})};
             if(!await save({...original,inFlight:attempt})){setFeedback({text:text.storage,problem:true});return;}
-            await requestApi(base,familyExcuseCommandReceipt,{method:"POST",
+            const {data:receipt}=await requestApi(base,familyExcuseCommandReceipt,{method:"POST",
               headers:{...webHeaders("guardian"),"Idempotency-Key":attempt.key},body:JSON.stringify(body)});
+            if(receipt.studentId!==child||receipt.schoolDate!==date||receipt.state!=="pending")throw new Error("Unmatched excuse receipt");
             await save({...original,reason:"",note:"",inFlight:undefined});
             setAttachment(undefined);setFeedback({text:text.confirmed,problem:false});
           });
         }}>
           <ActiveTask/>
-          <label>{text.reason}<NativeMultiline required disabled={busy} id="excuse-reason" value={reason} maxLength={500}
+          <label>{text.reason}<NativeMultiline required disabled={busy||!selectedDay} id="excuse-reason" value={reason} maxLength={500}
             aria-invalid={feedback?.field==="reason"} aria-describedby={feedback?.field==="reason"?"excuse-reason-error":undefined}
             onChange={(event)=>{const before=records.current.get(date);if(before)void save({...before,reason:event.target.value});}}/></label>
           {feedback?.field==="reason"&&<p id="excuse-reason-error" role="alert">{feedback.text}</p>}
-          <label>{text.note}<NativeMultiline disabled={busy} id="excuse-note" value={note} maxLength={500}
+          <details key={date} open={!!note||feedback?.field==="note"||attachment?.day===date||!!records.current.get(date)?.inFlight?.documentId||undefined}>
+          <summary>{text.details}</summary>
+          <label>{text.note}<NativeMultiline disabled={busy||!selectedDay} id="excuse-note" value={note} maxLength={500}
             aria-invalid={feedback?.field==="note"} aria-describedby={feedback?.field==="note"?"excuse-note-error":undefined}
             onChange={(event)=>{const before=records.current.get(date);if(before)void save({...before,note:event.target.value});}}/></label>
           {feedback?.field==="note"&&<p id="excuse-note-error" role="alert">{feedback.text}</p>}
-          {records.current.get(date)?.inFlight?.documentId&&!attachment&&<><p>{locale==="ar"?"مرفق مؤكد من المحاولة السابقة.":"Bestätigter Anhang des vorherigen Versuchs."}</p><NativeButton type="button" disabled={busy} onClick={()=>{const before=records.current.get(date);if(before)void save({...before,inFlight:undefined});}}>{locale==="ar"?"المتابعة دون المرفق السابق":"Ohne vorherigen Anhang fortfahren"}</NativeButton></>}
-          <SelectScopedAttachment locale={locale} selected={attachment?.day===date?attachment.selected:undefined} disabled={busy} onSelect={selected=>setAttachment(selected?{day:date,selected}:undefined)}/>
-          {(reason||note)&&<p role="status">{text.draft}</p>}
+          {records.current.get(date)?.inFlight?.documentId&&!attachment&&<><p>{locale==="ar"?"مرفق مؤكد من المحاولة السابقة.":"Bestätigter Anhang des vorherigen Versuchs."}</p><NativeButton type="button" disabled={busy||!selectedDay} onClick={()=>{const before=records.current.get(date);if(before)void save({...before,inFlight:undefined});}}>{locale==="ar"?"المتابعة دون المرفق السابق":"Ohne vorherigen Anhang fortfahren"}</NativeButton></>}
+          <SelectScopedAttachment locale={locale} selected={attachment?.day===date?attachment.selected:undefined} disabled={busy||!currentDay} onSelect={selected=>setAttachment(selected?{day:date,selected}:undefined)}/>
+          </details>
           <NativeActionGroup>
-            <NativeButton type="submit" variant="primary" busy={pendingKind==="send"} busyLabel={common.pending} disabled={busy||!reason.trim()}>{text.submit}</NativeButton>
+            <NativeButton type="submit" variant="primary" busy={pendingKind==="send"} busyLabel={common.pending} disabled={busy||!currentDay||!reason.trim()}>{text.submit}</NativeButton>
           </NativeActionGroup>
         </form>}
         {storageUnavailable&&<p role="alert">{text.storage}</p>}
-        {!record.teachingDay&&<p role="status">{text.closed}</p>}
+        {!record.teachingDay&&record.receipts.length>0&&<p role="status">{text.closed}</p>}
         {record.receipts.length>0&&<>
           <h3>{text.notices}</h3>
           <ul className="group-list">{record.receipts.map((item)=><li key={item.id} className="timetable-day">
             <strong>{text[item.state]}</strong>
             <p><bdi>{item.reason}</bdi></p>
             {item.note&&<><strong>{text.noteLabel}</strong><p><bdi>{item.note}</bdi></p></>}
-            {item.document&&<ScopedAttachmentDownload locale={locale} namespace="attendance" entity={item.id} child={child} document={item.document} disabled={busy}/>}
+            {item.document&&<ScopedAttachmentDownload locale={locale} namespace="attendance" entity={item.id} child={child} document={item.document} disabled={busy||!currentRead}/>}
             <bdi>{new Date(item.submittedAt).toLocaleString(locale==="ar"?"ar":"de-DE")}</bdi>
             {item.withdrawable&&<NativeActionGroup>
-              <NativeButton disabled={busy} onClick={event=>{withdrawOpener.current=event.currentTarget;setWithdraw(item)}}>{text.withdraw}</NativeButton>
+              <NativeButton disabled={busy||!currentRead} onClick={event=>{withdrawOpener.current=event.currentTarget;setWithdraw(item)}}>{text.withdraw}</NativeButton>
             </NativeActionGroup>}
           </li>)}</ul>
         </>}
-        {feedback&&!(showReason&&feedback.field)&&<p role={feedback.problem?"alert":"status"}>{feedback.text}</p>}
+        {feedback?.problem&&!(showReason&&feedback.field)&&<p role={feedback.problem?"alert":"status"}>{feedback.text}</p>}
         <NativeOverlay open={!!withdrawItem||pendingKind==="withdraw"} trigger={withdrawOpener} restoreFallback
           className={confirmationStyles.discardConfirmation} aria-label={text.withdraw}
           onDismiss={()=>{if(!busy)setWithdraw(undefined)}}>
           <h2>{text.withdraw}</h2>
           <NativeActionGroup>
             <NativeButton autoFocus disabled={busy} onClick={()=>setWithdraw(undefined)}>{locale==="ar"?"إلغاء":"Abbrechen"}</NativeButton>
-            <NativeButton variant="destructive" busy={pendingKind==="withdraw"} busyLabel={common.pending} disabled={busy||!withdrawItem||!withdraw}
-              onClick={()=>{if(withdrawItem&&withdraw&&!busy)void change("withdraw",async()=>{
+            <NativeButton variant="destructive" busy={pendingKind==="withdraw"} busyLabel={common.pending} disabled={busy||!currentRead||!withdrawItem||!withdraw}
+              onClick={()=>{if(withdrawItem&&withdraw&&!busy&&currentRead)void change("withdraw",async()=>{
                 await command(`${base}/${withdrawItem.id}/withdraw`,"POST",{revision:withdraw.revision},familyExcuseCommandReceipt);
                 setFeedback({text:text.withdrawn,problem:false});
               })}}>{text.confirm}</NativeButton>

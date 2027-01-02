@@ -77,15 +77,6 @@
   "comms-ordinary-scroll-wd": [
     "1960132c936a027d5b8f9fca1df88942b61be29d2381ec8cab3b4621c36986fa"
   ],
-  "family-import-mapping-edit-ios": [
-    "276d3d5bbf960b5a510874dbb407c86863c5922fac381d13c17be1eec6bf8523"
-  ],
-  "family-import-mapping-edit-android": [
-    "46d180038aa296ed178b0f363c586f1632eedde1a60c6a345891621807e89b23"
-  ],
-  "family-import-mapping-edit-web": [
-    "46d180038aa296ed178b0f363c586f1632eedde1a60c6a345891621807e89b23"
-  ],
   "invoice-preview-edit-ios": [
     "7c177e03fbec62fc2ba9739b5dbfe52a351567d428ab1cb20ded808e280fba4f"
   ],
@@ -521,15 +512,6 @@
   "calendar-remove-opener-web": [
     "7e7bd290885f83d0457b5941260eead99b934a28c5d9943777c7b380a8a1d297"
   ],
-  "import-choice-target-android": [
-    "9414f19f3f04ff99e5194c21eb15f4f02fee367a44b5b160394ba80fcb4981b3"
-  ],
-  "import-choice-target-ios": [
-    "5fa8aee900f20f2bcb9f6c6cf25d9a80376561ae559bd320e49e434d111439b7"
-  ],
-  "import-choice-target-web": [
-    "9414f19f3f04ff99e5194c21eb15f4f02fee367a44b5b160394ba80fcb4981b3"
-  ],
   "news-publish-teacher-class-android": [
     "1ef04b418691a58ebe733eeb998ddaa604c9bde2895a9ff06fce8ea277f84cc2"
   ],
@@ -712,15 +694,6 @@
   ],
   "preferences-draft-language-web": [
     "ff34d226e3c964a307035f86fd8072f908f28f48b270c734dccd16c9ff91e8fe"
-  ],
-  "admissions-draft-language-android": [
-    "51a91735127d160a7f60b6b768cd0935dded8a968b823e622059d462ccaeddc4"
-  ],
-  "admissions-draft-language-ios": [
-    "505577f55929519819b68c9ed7d4879b429c5dedfffc72f0396e21b41bd0ed33"
-  ],
-  "admissions-draft-language-web": [
-    "51a91735127d160a7f60b6b768cd0935dded8a968b823e622059d462ccaeddc4"
   ],
   "class-dirty-exit-android": [
     "e9f01197556d9605f8b5ecc1b13a12da73dd60695823192a9b548cf7d42a89a3"
@@ -1331,15 +1304,6 @@
   "family-finance-auth-empty-wd": [
     "5fc9a51fc30e70ee45129e62fb055cce972178d5b8342e2860e3d7b23a00290d"
   ],
-  "final-import-commit-held-ios": [
-    "276d3d5bbf960b5a510874dbb407c86863c5922fac381d13c17be1eec6bf8523"
-  ],
-  "final-import-commit-held-android": [
-    "46d180038aa296ed178b0f363c586f1632eedde1a60c6a345891621807e89b23"
-  ],
-  "final-import-commit-held-web": [
-    "46d180038aa296ed178b0f363c586f1632eedde1a60c6a345891621807e89b23"
-  ],
   "final-invoice-issue-held-ios": [
     "7c177e03fbec62fc2ba9739b5dbfe52a351567d428ab1cb20ded808e280fba4f"
   ],
@@ -1429,5 +1393,35 @@
   ],
   "adaptive-staff-web": [
     "d6a2fe5ad7986fd25da266fb61bb37d3c86751374f07f8da2c75099c5a8c1321"
+  ],
+  "family-import-retired-ios": [
+    "c2fc8c272f0a5833847023e0679b77a18ccf7efb1817781d217f1f1806d6c978"
+  ],
+  "admissions-and-retired-import-language-ios": [
+    "5b7c748f0710a8fae888d1aa72eedae37589265c015c9426c01024814ea7e7d8"
+  ],
+  "family-import-retired-android": [
+    "bd1b264ff3b76ac6c7907cc773049d21aed901bbe62fb43de6a334d5677595a7"
+  ],
+  "admissions-and-retired-import-language-android": [
+    "064188778b148fc7c74be20e7ee9312a60efc1d821f114ca40b6b2073c01bca1"
+  ],
+  "family-import-retired-web": [
+    "bd1b264ff3b76ac6c7907cc773049d21aed901bbe62fb43de6a334d5677595a7"
+  ],
+  "admissions-and-retired-import-language-web": [
+    "064188778b148fc7c74be20e7ee9312a60efc1d821f114ca40b6b2073c01bca1"
+  ],
+  "canonical-admin-attendance-chromium": [
+    "20a42d1db3389bba38b95c1f2ad48a1a913735b3f27c998196d8afbb6cb886de"
+  ],
+  "canonical-tablet-teaching-chromium": [
+    "9e784cf681f36760f2fd771266888c49790fe1f230eb3b3003e69206b2e53aab"
+  ],
+  "canonical-admin-attendance-webkit": [
+    "0494137a1bba8fefbbdc5ec8b85743b886d8d1b740f2c06534f9d39108c1cee5"
+  ],
+  "canonical-tablet-teaching-webkit": [
+    "00bccc9deef501b918b4b37515f6dd7649c54ec711a00f570efb9c4cee341f98"
   ]
 }

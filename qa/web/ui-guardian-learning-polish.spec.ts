@@ -13,12 +13,12 @@ test.use({
   colorScheme: "light",
 });
 
-test("Parent learning selectors and report years keep full-size touch targets", async ({ page, context, browserName }) => {
+test("Parent learning selector keeps child scope and legacy report is retired", async ({ page, context, browserName }) => {
   test.setTimeout(60_000);
   const school = schoolFixtures();
   try {
     await school.seed();
-    const calendar=await setUpCalendar(school,await school.bearer("admin","admin"));
+    await setUpCalendar(school,await school.bearer("admin","admin"));
     const token = await school.bearer("guardian-de", "guardian");
     await context.addCookies([{ name: "madrasty-session", value: token, url: localOrigin, httpOnly: true, sameSite: "Lax" }]);
     const stage = process.env.POLISH_CAPTURE_STAGE;
@@ -39,16 +39,11 @@ test("Parent learning selectors and report years keep full-size touch targets", 
 
     const report = await context.newPage();
     await report.goto("/de/school/more/reports");
-    const year = report.getByRole("combobox",{name:"Schuljahr",exact:true});
-    await expect(year).toBeVisible({timeout:20000});
-    await expect(year).toHaveValue(calendar.year.id);
-    if (stage === "before" || stage === "after") {
-      await report.screenshot({ path: `${directory}/learning-report-school-year-${stage}.png`, animations: "disabled" });
-    }
+    await expect(report).toHaveURL(url=>url.pathname==="/de/school/children");
+    await expect(report.locator(".guardian-child-panel")).toBeVisible({timeout:20000});
+    await expect(report.getByRole("link",{name:"Lernbericht",exact:true})).toHaveCount(0);
+    await expect(report.locator(".reference-report-panel")).toHaveCount(0);
 
-    expect((await year.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await expect(report).toHaveURL(url=>url.searchParams.get("yearId")===calendar.year.id);
-    await expect(report.locator('main input[type="date"]')).toHaveCount(0);
   } finally {
     await school.close();
   }
@@ -144,7 +139,7 @@ test("Parent pause summary remains readable before explicit confirmation", async
     await expect(summary).toBeVisible({ timeout: 25_000 });
     await expect(summary.locator("dt")).toHaveCount(4);
     await expect(page.getByText(/Die Schule muss den Antrag genehmigen/)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Pausenantrag senden" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Pause mitteilen" })).toBeEnabled();
     await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
     expect(await page.getByRole("main").evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
@@ -152,7 +147,7 @@ test("Parent pause summary remains readable before explicit confirmation", async
       const directory = `qa-artifacts/parent-teacher-polish/guardian/ios-${browserName}/de/light`;
       mkdirSync(directory, { recursive: true });
       await page.screenshot({ path: `${directory}/enrollment-stop-summary-320-after.png`, animations: "disabled" });
-      await page.getByRole("button", { name: "Pausenantrag senden" }).scrollIntoViewIfNeeded();
+      await page.getByRole("button", { name: "Pause mitteilen" }).scrollIntoViewIfNeeded();
       await page.screenshot({ path: `${directory}/enrollment-stop-confirmation-320-after.png`, animations: "disabled" });
     }
   } finally { await school.close(); }

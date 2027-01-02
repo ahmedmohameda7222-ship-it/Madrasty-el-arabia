@@ -29,7 +29,7 @@ test("UI-T02-02 authorized Staff creation Cancel measures and exits without writ
     });
     await page.goto("/de/school/more/assignments");
     await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",profile);
-    const directory=page.getByRole("heading",{name:"Teammitglieder",exact:true});
+    const directory=page.getByRole("button",{name:"Lehrkräfte",exact:true});
     await expect(directory).toBeVisible();
     const create=page.getByRole("button",{name:"Lehrkraft hinzufügen",exact:true});
     await create.click();

@@ -1,0 +1,55 @@
+import {expect,test} from "@playwright/test";
+import {randomUUID} from "node:crypto";
+import {schoolFixtures} from "../fixtures/school";
+import {setUpCalendar} from "../fixtures/calendar";
+import {schoolClock as clock} from "../fixtures/clock";
+import {fixtureApi} from "../support/api";
+import {localOrigin,performanceProduction} from "../support/target";
+
+test("Teacher Unterricht exact occurrence uses one plan and actual delivery while private note stays staff-only",async({page,context})=>{
+ test.setTimeout(180_000);const school=schoolFixtures();
+ try{
+  await school.seed();const admin=await school.bearer("admin","admin"),teacher=await school.bearer("teacher","teacher"),parent=await school.bearer("guardian-de","guardian");
+  const {offering,year,room,ids,command}=await setUpCalendar(school,admin);
+  const slot={assignmentId:offering.id,roomId:room.id,weekday:clock.weekday,start:600,end:660,from:clock.startsOn,untilExclusive:clock.endsExclusive};
+  const preview=(await fixtureApi(school,"/school/timetable/preview",{token:admin,persona:"admin",method:"POST",body:{yearId:year.id,slots:[slot]}})).payload.data;
+  expect(preview.canSave).toBe(true);
+  const saved=await command("/school/timetable","teacher-unterricht-ui-slot",{yearId:year.id,yearRevision:preview.yearRevision,slots:preview.entries.map((entry:{slot:unknown})=>entry.slot)}),id=saved.ids[0];
+  const route=`/academics/unterricht/${id}?date=${clock.day}`;
+  await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:teacher,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"},{name:performanceProduction?"__Host-madrasty-csrf":"madrasty-csrf",value:randomUUID().replaceAll("-","")+randomUUID().replaceAll("-",""),url:localOrigin,secure:performanceProduction,sameSite:"Lax"}]);
+  await page.setViewportSize({width:390,height:844});await page.goto("/de/school/more/unterricht");
+  await expect(page.getByRole("heading",{name:"Unterricht",exact:true})).toBeVisible();
+  await expect(page.locator("[data-unterricht-occurrences] button")).toHaveCount(1);
+  await page.locator("[data-unterricht-occurrences] button").click();
+  const detail=page.locator(`[data-unterricht-detail="${id}"]`);
+  await expect(detail).toBeVisible();
+  await detail.getByRole("button",{name:"Plan veröffentlichen",exact:true}).click();
+  const editor=detail.locator("[data-unterricht-editor]");
+  await editor.getByLabel("Titel für Familien",{exact:true}).fill("QA Unterricht geplant");
+  await editor.getByLabel("Unterrichtsinhalt für Familien",{exact:true}).fill("QA öffentlicher Unterrichtsinhalt");
+  await editor.getByRole("button",{name:"Angaben prüfen",exact:true}).click();
+  const before=(await fixtureApi(school,route,{token:teacher,persona:"teacher"})).payload.data;
+  expect(before.occurrence.revision).toBe(0);expect(before.content).toBeNull();
+  const plan=page.waitForResponse(r=>r.request().method()==="POST"&&new URL(r.url()).pathname===`/api/v1/academics/unterricht/${id}`);
+  await editor.getByRole("button",{name:"Plan veröffentlichen",exact:true}).click();
+  const planResponse=await plan;expect(planResponse.ok()).toBe(true);const planReceipt=(await planResponse.json()).data;
+  expect(planReceipt.state).toBe("planned");expect(planReceipt.teachingLogId).toBeNull();
+  await expect(detail.locator("[data-state=planned]")).toBeVisible();
+  await detail.getByRole("button",{name:"Unterricht bestätigen",exact:true}).click();
+  await expect(editor.getByLabel("Titel für Familien",{exact:true})).toHaveValue("QA Unterricht geplant");
+  await expect(editor.getByLabel("Unterrichtsinhalt für Familien",{exact:true})).toHaveValue("QA öffentlicher Unterrichtsinhalt");
+  await editor.getByLabel("Interne Notiz (optional)",{exact:true}).fill("QA staff-only note never for family");
+  await editor.getByRole("button",{name:"Angaben prüfen",exact:true}).click();
+  const delivery=page.waitForResponse(r=>r.request().method()==="POST"&&new URL(r.url()).pathname===`/api/v1/academics/unterricht/${id}`);
+  await editor.getByRole("button",{name:"Unterricht bestätigen",exact:true}).click();
+  const deliveryResponse=await delivery;expect(deliveryResponse.ok()).toBe(true);const delivered=(await deliveryResponse.json()).data;
+  expect(delivered.lessonId).toBe(planReceipt.lessonId);expect(delivered.publicationId).toBe(planReceipt.publicationId);expect(delivered.teachingLogId).toBeTruthy();expect(delivered.state).toBe("delivered");
+  await expect(detail.locator("[data-state=delivered]")).toBeVisible();
+  const family=(await fixtureApi(school,`/academics/lessons?offeringId=${offering.offeringId}&childId=${ids.ahmed}&history=chronological&limit=25`,{token:parent,persona:"guardian"})).payload.data;
+  expect(JSON.stringify(family)).toContain("QA Unterricht geplant");expect(JSON.stringify(family)).not.toContain("QA staff-only note never for family");
+  await fixtureApi(school,route,{token:parent,persona:"guardian",status:403});
+  await page.goto(`/de/school/more/unterricht?slot=${randomUUID()}&date=${clock.day}`);
+  await expect(page.locator("[data-async-state=forbidden]")).toBeVisible();
+  await expect(page.locator("[data-unterricht-editor]")).toHaveCount(0);
+ }finally{await school.close();}
+});

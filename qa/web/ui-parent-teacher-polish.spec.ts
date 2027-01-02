@@ -137,7 +137,8 @@ test("Parent iPhone integrates child scope and uses a contextual back control", 
         expect(bounds.height).toBeGreaterThanOrEqual(44);
       }
       await expect(hero.locator(".guardian-home-scope > button")).toHaveCount(0);
-      await expect(hero.locator(".hero-action")).toHaveAttribute("href", /children\?child=/);
+      await expect(hero.locator(".hero-action")).toHaveCount(0);
+      await expect(page.locator('.school-nav a[href*="/school/children"]')).toHaveAttribute("href", /children\?child=/);
       await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
       await expect.poll(() => hero.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
       await page.evaluate(() => { document.documentElement.style.fontSize = ""; });

@@ -113,19 +113,20 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
       await profile.click();
       const menu=header.getByRole("dialog",{name:"Profil",exact:true});
       await expect(menu).toBeVisible();
-      const settingsLink=menu.getByRole("link",{name:"App-Einstellungen",exact:true});
+      const settingsLink=menu.getByRole("link",{name:"Profil & Einstellungen",exact:true});
+      await expect(menu.getByRole("link",{name:"App-Einstellungen",exact:true})).toHaveCount(0);
       const routeResponses:{status:number;rsc:boolean}[]=[];
       if(persona==="guardian"){
-        await expect(settingsLink).toHaveAttribute("href","/de/account/preferences?returnTo=%2Fde%2Fschool%2Fhome");
+        await expect(settingsLink).toHaveAttribute("href","/de/account/profile?returnTo=%2Fde%2Fschool%2Fhome");
         page.on("response",response=>{
-          if(new URL(response.url()).pathname==="/de/account/preferences")
+          if(new URL(response.url()).pathname==="/de/account/profile")
             routeResponses.push({status:response.status(),rsc:response.request().headers().rsc==="1"});
         });
       }
       await settingsLink.click({timeout:10_000});
       try{
-        if(persona==="guardian")await expect(page).toHaveURL(url=>url.pathname==="/de/account/preferences"&&url.searchParams.get("returnTo")==="/de/school/home",{timeout:15000});
-        else await expect(page).toHaveURL(/\/de\/account\/preferences/,{timeout:15000});
+        if(persona==="guardian")await expect(page).toHaveURL(url=>url.pathname==="/de/account/profile"&&url.searchParams.get("returnTo")==="/de/school/home",{timeout:15000});
+        else await expect(page).toHaveURL(/\/de\/account\/profile/,{timeout:15000});
       }catch(error){
         if(persona==="guardian")console.info("Guardian preference route diagnostics",JSON.stringify({
           path:new URL(page.url()).pathname,responses:routeResponses.slice(0,8),menuOpen:await menu.isVisible()
@@ -136,8 +137,8 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
       await expect(settings.getByLabel("Darstellung")).toBeVisible();
       await expect(page.getByRole("navigation",{name:"Hauptnavigation"}).getByRole("link",{name:"Einstellungen",exact:true})).toHaveCount(0);
       await expect(page.locator(".school-nav")).toHaveCount(0);
-      await expect(page.getByRole("heading",{name:"App-Einstellungen",exact:true,level:1})).toBeVisible();
-      const actions=settings.locator(".session-controls > .header-actions").getByRole("button");
+      await expect(page.getByRole("heading",{name:"Profil & Einstellungen",exact:true,level:1})).toBeVisible();
+      const actions=page.locator(".account-profile").locator(".session-controls > .header-actions").getByRole("button");
       await expect(actions).toHaveText(["Abmelden","Von allen Geräten abmelden"]);
       await expect(actions.first()).toBeVisible();
       const last=actions.last();
@@ -146,8 +147,8 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
         const legacy=await context.newPage();
         try{
           await legacy.goto("/de/school/more");
-          await expect(legacy).toHaveURL(/\/de\/account\/preferences/,{timeout:15000});
-          await expect(legacy.getByRole("heading",{name:"App-Einstellungen",exact:true})).toBeVisible();
+          await expect(legacy).toHaveURL(/\/de\/account\/profile/,{timeout:15000});
+          await expect(legacy.getByRole("heading",{name:"Profil & Einstellungen",exact:true})).toBeVisible();
         }finally{await legacy.close();}
       }
     }finally{await school.close();}
@@ -175,7 +176,7 @@ for(const allDevices of [false,true]){
       // Use the exact same authenticated cookie, but not the tab that is
       // finishing the sign-in page's own post-auth navigation.
       const sessionPage=await context.newPage();
-      await sessionPage.goto("/de/account/preferences");
+      await sessionPage.goto("/de/account/profile");
       const label=allDevices?"Von allen Geräten abmelden":"Abmelden";
       const signOut=sessionPage.locator(".session-controls > .header-actions").getByRole("button",{name:label,exact:true});
       const confirmation=sessionPage.getByRole("dialog",{name:/^Beim Abmelden/});

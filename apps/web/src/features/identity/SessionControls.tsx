@@ -131,7 +131,7 @@ export function SignInForm({ locale, destination, refreshable }: { locale: Local
   );
 }
 
-export function SessionControls({ locale, session, showRoleSwitch = true }: { locale: Locale; session: SchoolSession; showRoleSwitch?: boolean }) {
+export function SessionControls({ locale, session, showRoleSwitch = true,controlsEnabled=true }: { locale: Locale; session: SchoolSession; showRoleSwitch?: boolean;controlsEnabled?:boolean }) {
   const text = labels[locale];
   const [pending, setPending] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -194,7 +194,7 @@ export function SessionControls({ locale, session, showRoleSwitch = true }: { lo
   },[signingOut,error,revoking]);
 
   const signOut = (allDevices: boolean) => {
-    if(signOutActive.current||signingOut||pending)return;
+    if(signOutActive.current||signingOut||pending||!controlsEnabled)return;
     signOutActive.current=true;
     const secure = window.location.protocol === "https:";
     document.cookie = `${secure ? "__Host-" : ""}madrasty-locked=${allDevices ? "all" : "current"}; Path=/; SameSite=Strict; Max-Age=2592000${secure ? "; Secure" : ""}`;
@@ -221,8 +221,8 @@ export function SessionControls({ locale, session, showRoleSwitch = true }: { lo
       )}
       {!signingOut && (
         <div className="header-actions">
-          <button type="button" className="plain-button" disabled={!hydrated||pending} onClick={event=>{confirmationOpener.current=event.currentTarget;setConfirmation({kind:"signout",allDevices:false});}}><AccountIcon name="logout"/>{text.signOut}</button>
-          <button type="button" className="plain-button" disabled={!hydrated||pending} onClick={event=>{confirmationOpener.current=event.currentTarget;setConfirmation({kind:"signout",allDevices:true});}}><AccountIcon name="logout"/>{text.all}</button>
+          <button type="button" className="plain-button" disabled={!hydrated||pending||!controlsEnabled} onClick={event=>{confirmationOpener.current=event.currentTarget;setConfirmation({kind:"signout",allDevices:false});}}><AccountIcon name="logout"/>{text.signOut}</button>
+          <button type="button" className="plain-button" disabled={!hydrated||pending||!controlsEnabled} onClick={event=>{confirmationOpener.current=event.currentTarget;setConfirmation({kind:"signout",allDevices:true});}}><AccountIcon name="logout"/>{text.all}</button>
         </div>
       )}
       {signingOut && revocation !== null && (

@@ -9,7 +9,13 @@ import { contextualBack } from "./contextual-back";
 
 export function MoreBackLink({ locale, child, schoolClass, communication, guardianFallback, compact, className }: { locale: Locale; child?: string; schoolClass?: { year:string; id:string }; communication?: "chat"|"feed"|"calendar"|"home"; guardianFallback?:boolean; compact?: boolean; className?: string }) {
   const search=useSearchParams();
-  const {kind,href}=contextualBack({locale,child,schoolClass,communication,guardianFallback},search);
+  // Retired guardian report-source bookmarks still return to the same child's
+  // profile. Do not send a user through the removed presentation route.
+  const legacyReportChild=search.get("returnReportChild"),legacyReportYear=search.get("returnReportYear");
+  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const legacyChild=legacyReportChild&&legacyReportYear&&uuid.test(legacyReportChild)&&uuid.test(legacyReportYear)?legacyReportChild:undefined;
+  const route= {get:(key:string)=>key==="returnReportYear"||key==="returnReportChild"?null:search.get(key)};
+  const {kind,href}=contextualBack({locale,child:child||legacyChild,schoolClass,communication,guardianFallback},route);
   const label = kind==="report"?(locale==="ar"?"العودة إلى التقرير":"Zurück zum Bericht"):kind==="calendar"?(locale==="ar"?"العودة إلى التقويم":"Zurück zum Kalender")
     :kind==="home"?(locale==="ar"?"العودة إلى الصفحة الرئيسية":"Zurück zu Start")
     :kind==="updates"?(locale==="ar"?"العودة إلى المستجدات":"Zurück zu Aktuelles")

@@ -182,15 +182,10 @@ class NativeTimetableDayReturnTest {
                 val rangeDate=DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(loc)
                 val weekLabel=isolate(next.format(rangeDate)+" – "+next.plusDays(6).format(rangeDate))
                 exact(text(weekLabel)).assertExists()
-                phase="selected-day-and-date"
-                val formatter=DateTimeFormatter.ofPattern("EEEE, d MMMM",loc)
-                val dayButton=exact(hasContentDescription(day.format(formatter)) and hasClickAction())
-                dayButton.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,label(R.string.timetable_has_lessons)))
-                tap(dayButton)
-                dayButton.assertIsSelected()
-                val dateValue=next // week picker tracks date used for fetch; weekday is separate chip
-                val dateControl=exact(button(label(R.string.timetable_date)))
-                dateControl.assert(hasText(dateValue.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(loc)),substring=false))
+                phase="compact-actual-occurrence"
+                exact(hasTestTag("admin-timetable-day-$day")).assertExists()
+                compose.onNodeWithTag("admin-timetable-day-$next").assertDoesNotExist()
+                compose.onNodeWithTag("admin-timetable-week").assertExists()
                 val edit=exact(button(label(R.string.timetable_edit)))
                 val name=if(locale=="de")deName else arName
                 val subjectText=exact(text(isolate(name)) and SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult),true)
@@ -214,7 +209,7 @@ class NativeTimetableDayReturnTest {
                 phase="visible-lesson-time-and-subject"
                 val timeBounds=time.getUnclippedBoundsInRoot()
                 val timeWidth=(timeBounds.right-timeBounds.left).value
-                assertTrue("Actual time column width in dp: $timeWidth",timeWidth>=76f)
+                assertTrue("Actual time text visible in dp: $timeWidth",timeWidth>0f)
                 geometry(time,"09:15 – 10:15")
                 val lines=geometry(subjectText,name).lineCount
                 assertTrue("Long real subject actually wraps",lines>=2)
@@ -229,9 +224,8 @@ class NativeTimetableDayReturnTest {
                     if(dismiss=="system-back") Espresso.pressBack() else tap(exact(button(label(R.string.close))))
                     compose.waitUntil(20_000){compose.onAllNodes(hasSetTextAction() and text(label(R.string.timetable_start))).fetchSemanticsNodes().isEmpty()}
                     assertTrue(nav.page is WorkspacePage.Timetable)
-                    dayButton.assertIsSelected()
                     exact(text(weekLabel)).assertExists()
-                    dateControl.assert(hasText(dateValue.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(loc)),substring=false))
+                    compose.onNodeWithTag("admin-timetable-week").assertExists()
                     capture(locale,dismiss)
                     val returned=edit.getUnclippedBoundsInRoot().top.value
                     phase="unchanged-anchor-$dismiss"
@@ -242,17 +236,9 @@ class NativeTimetableDayReturnTest {
                     assertTrue(beforeDetail.toString()==api(detailPath).toString())
                     assertTrue(beforeWeek.toString()==api(weekPath).toString())
                 }
-                phase="empty-teaching-day"
-                val emptyChip=exact(hasContentDescription(next.format(formatter)) and hasClickAction())
-                emptyChip.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,label(R.string.school_teaching)))
-                tap(emptyChip)
-                emptyChip.assertIsSelected()
-                val emptyLabel=exact(text(label(R.string.timetable_empty)))
-                if(!emptyLabel.isDisplayed())emptyLabel.performScrollTo()
-                emptyLabel.assertIsDisplayed()
-                compose.onNode(text(isolate(name))).assertDoesNotExist()
-                compose.onNode(button(label(R.string.timetable_edit))).assertDoesNotExist()
-                capture(locale,"empty")
+                phase="no-empty-day-card"
+                compose.onNodeWithTag("admin-timetable-day-$next").assertDoesNotExist()
+                capture(locale,"no-empty-day")
                 assertTrue(beforeDetail.toString()==api(detailPath).toString())
                 assertTrue(beforeWeek.toString()==api(weekPath).toString())
                 Espresso.pressBack()

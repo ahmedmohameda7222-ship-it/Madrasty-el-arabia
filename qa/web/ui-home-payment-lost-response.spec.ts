@@ -88,7 +88,7 @@ test("W05 real Admin Home payment search, committed €40 with lost response, ex
   await click(homeEntry);
   const invoiceList=(url:URL)=>url.pathname==="/de/school/more/invoices"&&url.searchParams.get("view")==="all"&&url.searchParams.get("state")==="open";
   await expect(page).toHaveURL(invoiceList);
-  const search=page.getByRole("searchbox",{name:"Nach Name oder Schülernummer suchen",exact:true}).or(page.getByRole("textbox",{name:"Nach Name oder Schülernummer suchen",exact:true}));
+  const search=page.getByRole("searchbox",{name:"Schüler, Familie oder Rechnungsnummer suchen",exact:true}).or(page.getByRole("textbox",{name:"Schüler, Familie oder Rechnungsnummer suchen",exact:true}));
   const row=page.locator(`[data-invoice-id="${id}"]`),quick=row.locator("..").getByRole("link",{name:"Zahlung erfassen",exact:true});
   async function searchExact(value:string){
    // Observe a real authorized invoice-list response, not a local-only filter.

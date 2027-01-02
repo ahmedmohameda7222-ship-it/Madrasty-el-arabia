@@ -23,11 +23,12 @@ test("W15 staff directory reports exact school-date assignment, correction, and 
   await fixtureApi(school,`/attendance/classes/${apple.id}/days/${clock.day}`,{token:delegated,persona:"teacher",status:404});
   await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:admin,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"},{name:"madrasty-ui-locale",value:"de",url:localOrigin}]);
   await page.goto("/de/school/more/assignments");
-  const row=page.locator("li button[aria-pressed]").filter({has:page.locator("bdi").filter({hasText:substitute.displayName})});
+  const row=page.locator("#staff-row-"+substitute.id);
   await expect(row).toHaveCount(1,{timeout:30000});
-  await expect(row).toContainText("Keine Zuordnung am");
-  await expect(row).toContainText(clock.day);
+  await expect(row).not.toContainText("Keine Zuordnung am");
   await row.click();
+  await expect(page.locator("[data-staff-detail]")).toHaveAttribute("data-staff-detail",substitute.id);
+  await expect(page.locator("[data-staff-detail]")).toContainText(clock.day);
   const correction=page.getByRole("link",{name:"Zuordnung vervollständigen",exact:true});
   await expect(correction).toBeVisible();
   await correction.click();
@@ -42,5 +43,6 @@ test("W15 staff directory reports exact school-date assignment, correction, and 
   await expect(row).not.toContainText("Keine Zuordnung am");
   await row.click();
   await expect(correction).toHaveCount(0);
+  await expect(page.locator("[data-staff-detail] a[href*='class="+apple.id+"']")).toBeVisible();
  }finally{await school.close();}
 });

@@ -21,16 +21,17 @@ test("90+ character synthetic child name fits guardian hero and academic selecto
         await expect(hero).toHaveCount(1,{timeout:30_000});
         const heading=hero.locator(":scope > div > h2");
         await expect(heading).toBeVisible();
-        const fullName=(await heading.innerText()).trim();
+        const fullName=(await heading.locator(".parent-home-child-copy bdi").innerText()).trim();
         expect([...fullName].length).toBeGreaterThanOrEqual(90);
         await expect(hero).toHaveAttribute("aria-label", fullName);
-        await expect(hero.locator("a.hero-action")).toHaveAttribute("href",`/${locale}/school/children?child=${ids.ahmed}`);
+        await expect(hero.locator("a.hero-action")).toHaveCount(0);
+        const kinder=page.locator('.school-nav a[href*="/school/children"]');
+        await expect(kinder).toHaveAttribute("href",`/${locale}/school/children?child=${ids.ahmed}`);
         await expect(page.locator(".school-content dialog.scope-sheet")).toHaveCount(0);
         const heroBounds = await hero.evaluate(el => {
           const bounds=el.getBoundingClientRect();
           const text=el.querySelector("div");
-          const action=el.querySelector(".hero-action");
-          const button=action.getBoundingClientRect();
+          const button=el.querySelector(".guardian-child-trigger").getBoundingClientRect();
           const main=document.querySelector(".school-content");
           return {left:bounds.left,right:bounds.right,scroll:el.scrollWidth-el.clientWidth,
             textScroll:text.scrollWidth-text.clientWidth,actionLeft:button.left,actionRight:button.right,
@@ -45,7 +46,7 @@ test("90+ character synthetic child name fits guardian hero and academic selecto
         expect(heroBounds.mainScroll, "main overflow from hero").toBeLessThanOrEqual(1);
         await hero.screenshot({path:"qa-artifacts/ui-after/UIX06-"+locale+"-home-"+width+"-hero.png",animations:"disabled"});
 
-        await hero.locator("a.hero-action").click();
+        await kinder.click();
         await expect(page).toHaveURL(url=>url.pathname===`/${locale}/school/children`&&url.searchParams.get("child")===ids.ahmed);
         const childProfile=page.locator(".guardian-child-identity h2");
         await expect(childProfile).toHaveText(fullName);

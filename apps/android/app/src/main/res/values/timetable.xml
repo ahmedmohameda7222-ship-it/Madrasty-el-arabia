@@ -6,9 +6,11 @@
     <string name="timetable_current">هذا الأسبوع</string>
     <string name="timetable_next">الأسبوع التالي</string>
     <string name="timetable_date">الأسبوع الذي يتضمن (YYYY-MM-DD)</string>
+    <string name="timetable_choose_week">اختر الأسبوع</string>
+    <string name="timetable_week_empty">لا يوجد جدول لهذا الأسبوع.</string>
     <string name="timetable_open_week">عرض الأسبوع</string>
     <string name="timetable_all_classes">كل الفصول</string>
-    <string name="timetable_build">إعداد الجدول</string>
+    <string name="timetable_build">إضافة حصة</string>
     <string name="timetable_edit">تعديل موعد</string>
     <string name="timetable_empty">لا توجد دروس مجدولة في اليوم ده.</string>
     <string name="timetable_has_lessons">فيه حصص مجدولة</string>

@@ -16,10 +16,11 @@ const eligibleSql = {
   noncontinuation_requests: null,
   settlement_review: null,
 } satisfies Record<WorkQueueKey,string|null>;
-const keys=Object.keys(eligibleSql) as WorkQueueKey[];
+// Keep historical import jobs/API intact, but exclude the retired management task from normal counts and queue reads.
+const keys=(Object.keys(eligibleSql) as WorkQueueKey[]).filter(key=>key!=="family_imports");
 const priority = [
   "unapproved_attendance", "bounced_invites", "noncontinuation_requests",
-  "settlement_review", "guardian_links", "class_assignments", "family_imports",
+  "settlement_review", "guardian_links", "class_assignments",
 ] satisfies WorkQueueKey[];
 
 async function visibleKeys(tx:Transaction) {
@@ -29,6 +30,7 @@ async function visibleKeys(tx:Transaction) {
       when 'bounced_invites' then app.has_capability('students.manage') or app.has_capability('staff.invite')
       when 'noncontinuation_requests' then app.enrollment_stop_staff()
       when 'settlement_review' then app.finance_receipt_staff()
+      when 'unapproved_attendance' then app.has_capability(candidate.capability) and not coalesce((select active from app.lesson_attendance_mode()),false)
       else app.has_capability(candidate.capability)
     end as allowed
     from unnest(${tx.array(keys)}::text[],${tx.array(keys.map(key=>eligibleSql[key]))}::text[]) with ordinality as candidate(key,capability,ord)
@@ -118,7 +120,7 @@ export async function readWorkQueues(actor: ActorContext, asOf?: string) {
         app.has_capability('comms.publish') as "mayPublish",
         app.has_capability('finance.issue') as "mayIssue"
     ` : [];
-    let schoolDays:Record<string,unknown>|undefined, finance:Record<string,unknown>|undefined;
+    let schoolDays:Record<string,unknown>|undefined, finance:Record<string,unknown>|undefined, upcomingPause:Record<string,unknown>|undefined;
     if(actor.persona==="admin"){
       // Keep the home usable even while an additive migration is rolling out.
       try{schoolDays=await tx.savepoint(async scoped=>{
@@ -129,8 +131,20 @@ export async function readWorkQueues(actor: ActorContext, asOf?: string) {
         const [row]=await scoped`select * from app.finance_current_month_projection()`;
         return row;
       });}catch{/* Finance unavailable. */}
+      if(finance){
+        let outstanding:number|null=null;
+        try{outstanding=await tx.savepoint(async scoped=>{
+          const [row]=await scoped<{value:number|null}[]>`select app.admin_home_month_outstanding() as value`;
+          return row?.value??null;
+        });}catch{/* Unknown balances must not be presented as zero. */}
+        finance={...finance,outstanding};
+      }
+      try{upcomingPause=await tx.savepoint(async scoped=>{
+        const [row]=await scoped<{value:Record<string,unknown>|null}[]>`select app.admin_home_upcoming_pause() as value`;
+        return row?.value??undefined;
+      });}catch{/* Informational pause count unavailable. */}
     }
-    return workQueuesSchema.parse({...date,queues,overview:overview?{...overview,...schoolDays,finance}:undefined});
+    return workQueuesSchema.parse({...date,queues,overview:overview?{...overview,...schoolDays,finance,upcomingPause}:undefined});
   });
 }
 

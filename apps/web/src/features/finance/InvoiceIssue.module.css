@@ -1,0 +1,6 @@
+.workspace {min-inline-size:0;gap:14px;}
+.fields {min-inline-size:0;gap:14px;}
+.notice {margin:0;padding:10px 12px;border:1px solid var(--rule);border-radius:12px;background:var(--inset);color:var(--ink);font-size:.875rem;line-height:1.55;overflow-wrap:anywhere;}
+.basis {display:grid;gap:12px;padding:14px;border:1px solid var(--rule);border-radius:14px;background:var(--card);min-inline-size:0;}
+.basis h2 {font-size:1.0625rem;margin:0;}
+.basis textarea {min-block-size:80px;}

@@ -1,7 +1,7 @@
 import "server-only";
 import {createHash} from "node:crypto";
 import {
-  receiptMutation,receiptOptions,receiptPayerDetail,receiptPosting,receiptStaffDetail,receiptSummary,receiptRefundInput,receiptRefundResult,
+  hasExactReceiptAllocations,receiptMutation,receiptOptions,receiptPayerDetail,receiptPosting,receiptStaffDetail,receiptSummary,receiptRefundInput,receiptRefundResult,
   type receiptQuery,type recordReceiptInput,
 } from "@madrasty/contracts";
 import {z} from "zod";
@@ -106,6 +106,10 @@ export async function recordReceipt(actor:ActorContext,key:string|null,input:z.i
   const recorded=await commitCommand(actor,"finance.receipt.record",key,hashCommand(input),{
     authorize:(tx)=>requireReceiptPosting(tx,actor,undefined,input.allocations?.map(line=>line.invoiceId)??(input.invoiceId?[input.invoiceId]:[])),
     mutate:async(tx)=>{
+      // Enforce exact allocation for newly committed ordinary payments. Existing
+      // idempotent outcomes and audited correction endpoints remain readable.
+      if(!hasExactReceiptAllocations(input))
+        throw new ApiError("validation",{allocations:"error.validation"});
       const [row]=await tx<MutationRow[]>`select ${receiptMutationFields(tx)}
         from app.record_finance_receipt(${input.externalReceiptRef},${input.method},${input.receivedDate}::date,
           ${input.currency},${input.amountMinor}::bigint,${input.invoiceId??null}::uuid,${input.verified})`;

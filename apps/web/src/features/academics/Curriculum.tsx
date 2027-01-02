@@ -4,6 +4,7 @@ import { NativeActionGroup,NativeButton,NativeScopeSelect } from "../../ui/Nativ
 import { useAcademicBack } from "../../ui/Shell";
 import { ConfirmedAt } from "@/ui/RecordValues";
 import { ActiveTask } from "../../ui/ScreenMode";
+import {SchoolLink} from "@/ui/SchoolLink";
 import { useCallback,useEffect,useId,useLayoutEffect,useRef,useState, type FormEvent,type RefObject } from "react";
 import { AcademicPageItems, AcademicReadError, AcademicOfferingScope, AcademicScopeValue,offeringText,useAcademicPage,
   loadAcademicGuardianChildren as loadCurriculumChildren,useAcademicDraftExit as useLessonExit,type AcademicDraftExitGate as LessonExitGate } from "./shared";
@@ -24,6 +25,7 @@ import { Icon } from "@/ui/Icon";
 import { NativeOverlay } from "@/ui/NativeOverlays";
 import { useSearchParams } from "next/navigation";
 import { z } from "zod";
+import {guardianHistoryRows} from "./guardian-curriculum-history";
 
 const words={
   ar:{title:"المواد والدروس",child:"الطفل",subject:"المادة",newSubject:"إضافة مادة",editSubject:"تعديل المادة",archived:"مؤرشفة",
@@ -48,10 +50,16 @@ const words={
     originalAr:"Original auf Arabisch",originalDe:"Original auf Deutsch"},
 } as const;
 
+const parentWords={
+  ar:{title:"الدروس",upcoming:"الدروس القادمة",delivered:"سجل الدروس",published:"دروس منشورة لم يُسجَّل شرحها",noCurrent:"لا يوجد فصل حالي. اختر فصلًا سابقًا لعرض الدروس.",last:"آخر درس"},
+  de:{title:"Unterricht",upcoming:"Kommende Stunden",delivered:"Unterrichtsverlauf",published:"Veröffentlicht, noch nicht als gehalten erfasst",noCurrent:"Keine aktuelle Klasse. Wählen Sie eine frühere Klasse, um den Unterricht anzusehen.",last:"Zuletzt unterrichtet"},
+} as const;
+
 const children=childSummarySchema.array(),offerings=curriculumOffering.array(),subjects=curriculumSubject.array(),lessons=curriculumLesson.array();
 const denied=(error:unknown)=>error instanceof ApiResponseError&&[401,403,404].includes(error.status);
 const subjectName=(subject:CurriculumSubject,locale:Locale)=>locale==="ar"?subject.nameAr:subject.nameDe;
 const guardianDate=(value:string,locale:Locale)=>new Intl.DateTimeFormat(locale==="de"?"de-DE":"ar-EG",{dateStyle:"medium",timeZone:"UTC"}).format(new Date(value+"T12:00:00Z"));
+const parentOfferingLabel=(item:CurriculumOffering,locale:Locale)=>[locale==="ar"?item.classNameAr:item.classNameDe,item.classCode,`${item.yearStart.slice(0,4)}–${item.yearEnd.slice(0,4)}`].join(" · ");
 const lessonLocationLabel=(locale:Locale,location?:CurriculumLesson["plannedLocation"])=>{if(!location)return locale==="ar"?"القاعة غير معروفة":"Raum nicht bekannt";const time=(minute:number)=>`${String(Math.floor(minute/60)).padStart(2,"0")}:${String(minute%60).padStart(2,"0")}`;return `${location.room.code} · ${locale==="ar"?location.room.nameAr:location.room.nameDe} · ${time(location.start)}–${time(location.end)} (${locale==="ar"?"حسب الجدول":"laut Stundenplan"})`;};
 type LessonText=Pick<CurriculumLesson,"sourceLanguage"|"titleAr"|"bodyAr"|"titleDe"|"bodyDe">;
 
@@ -67,7 +75,7 @@ type CurriculumAnchor={opener:string;offset:number;keyboard:boolean;scope?:strin
 function guardianCurriculumGroups(items:CurriculumOffering[]):GuardianCurriculumGroup[]{
   const groups=new Map<string,GuardianCurriculumGroup>(),seen=new Set<string>();
   for(const item of items){
-    if(seen.has(item.id)||typeof item.currentEnrollment!=="boolean"||item.canPlan||item.canPublish||item.canLog||item.canGrade)
+    if(seen.has(item.id)||typeof item.currentEnrollment!=="boolean"||!item.subjectNameAr?.trim()||!item.subjectNameDe?.trim()||item.canPlan||item.canPublish||item.canLog||item.canGrade)
       throw new ApiResponseError(422,"unavailable","error.unavailable");
     seen.add(item.id);
     const key=`${item.yearId}/${item.classId}`;
@@ -83,7 +91,7 @@ function guardianCurriculumGroups(items:CurriculumOffering[]):GuardianCurriculum
 }
 
 function guardianCurriculumGroup(groups:GuardianCurriculumGroup[],selected:string){
-  return selected?groups.find(group=>group.key===selected):groups.find(group=>group.current)??groups[0];
+  return selected?groups.find(group=>group.key===selected):groups.find(group=>group.current);
 }
 
 async function loadGuardianCurriculum(path:`/${string}`,read:(path:`/${string}`)=>ReturnType<typeof requestApi<CurriculumOffering[]>>){
@@ -95,18 +103,6 @@ async function loadGuardianCurriculum(path:`/${string}`,read:(path:`/${string}`)
 function localPreview(value:NonNullable<CurriculumOffering["lastTaught"]>,locale:Locale){
   const language=(locale==="ar"?value.titleAr:value.titleDe)?locale:value.sourceLanguage;
   return {language,title:language==="ar"?value.titleAr:value.titleDe};
-}
-
-function guardianHistoryRows(rows:CurriculumLesson[],offering:string){
-  const current=new Map<string,CurriculumLesson>();
-  for(const row of rows){
-    if(row.offeringId!==offering||!row.publicationId||!row.publishedAt||row.publishedRevision===null||row.canEdit||row.canPublish)
-      return undefined;
-    const previous=current.get(row.id);
-    if(previous&&(previous.publicationId!==row.publicationId||previous.publishedRevision!==row.publishedRevision))return undefined;
-    if(!previous)current.set(row.id,row);
-  }
-  return [...current.values()];
 }
 
 type TeacherCreateScope={offering:string;subject:string;units:CurriculumLesson[]};
@@ -159,7 +155,7 @@ export function Curriculum({locale}:{
   }
   const offline=guardian&&!childOptions.value?.data&&!!childOptions.value?.error&&typeof navigator!=="undefined"&&!navigator.onLine&&!denied(childOptions.value.error);
   return <>
-    <h1>{text.title}</h1>
+    <h1>{guardian?parentWords[locale].title:text.title}</h1>
     {guardian&&(offline?<AsyncSurface locale={locale} state={{kind:"offline",retry:childOptions.retry}}/>:
       <TimetableRead result={childOptions} locale={locale} shape="roster" showRefresh>{(items)=>items.length?
         <div className="guardian-inline-scope"><GuardianChildMenu locale={locale} choices={items} selected={selected}
@@ -240,7 +236,7 @@ function CurriculumCatalog({locale,child,revision,initialLesson,scopeReady}:{loc
   const historyLease=allowedHistory&&chosen?{offering:chosen.id,revision:refresh}:
     guardianHistoryLease?.offering===offering?guardianHistoryLease:undefined;
   const programScope=child?(historyRevoked?undefined:historyLease?.offering):teacherCatalog?staffLease?.offering:chosen?.id;
-  const programPath=programScope?`/academics/lessons?limit=25&offeringId=${encodeURIComponent(programScope)}${childFilter}` as const:null;
+  const programPath=programScope?`/academics/lessons?limit=25&offeringId=${encodeURIComponent(programScope)}${childFilter}${child?"&history=chronological":""}` as const:null;
   const programVersion=child?historyLease?.revision??refresh:teacherCatalog?staffLease?.revision??refresh:refresh;
   const program=useAcademicPage(programPath,lessons,programVersion,!!child||teacherCatalog,!!child||teacherCatalog);
   const teacherRows=teacherCatalog&&program.visible?.items&&programScope?teacherCurriculumRows(program.visible.items,programScope):undefined;
@@ -273,11 +269,10 @@ function CurriculumCatalog({locale,child,revision,initialLesson,scopeReady}:{loc
     guardianCurriculumAnchor.current=null;
   }
   useLayoutEffect(()=>{if(guardianOfferingsCurrent&&!lesson&&!offering)restoreCurriculumAnchor();},[guardianOfferingsCurrent,lesson,offering]);
-  function openGuardian(value:string,kind:"lesson"|"history",origin:HTMLButtonElement,keyboard:boolean,sourceOffering:string){
+  function openGuardian(value:string,origin:HTMLButtonElement,keyboard:boolean){
     if(!guardianOfferingsCurrent)return;
     guardianCurriculumAnchor.current={opener:origin.id,offset:document.getElementById("school-content")?.scrollTop??0,keyboard};
-    if(kind==="history")setOffering(value);
-    else{overviewDetail.current={id:value,offering:sourceOffering};setLesson(value);}
+    setOffering(value);
   }
 
   function requestCurriculumExit(action:()=>void,origin?:HTMLElement){
@@ -347,11 +342,15 @@ function CurriculumCatalog({locale,child,revision,initialLesson,scopeReady}:{loc
     const offline=!program.visible?.items&&!!coldError&&typeof navigator!=="undefined"&&!navigator.onLine&&!denied(coldError);
     const mismatch=!!program.visible?.items&&!historyRows;
     const subject=locale==="ar"?chosen?.subjectNameAr??chosen?.subjectNameDe:chosen?.subjectNameDe??chosen?.subjectNameAr;
-    return <section className="auth-card auth-form guardian-academic-list" data-curriculum-history>
+    const labels=parentWords[locale];
+    return <section className="guardian-academic-list parent-curriculum-history" data-curriculum-history>
       {!backInShell&&<NativeButton onClick={event=>returnCurriculum(event.currentTarget)}>{locale==="ar"?"كل المواد":"Alle Fächer"}</NativeButton>}
-      <h2 ref={historyHeading} tabIndex={-1}><bdi>{subject??text.lessons}</bdi></h2>
-      {chosen&&<p><bdi>{offeringText(chosen,locale)}</bdi></p>}
-      {allowedHistory&&!historyRevoked&&<NativeButton disabled={program.busy} onClick={inc}>{text.refresh}</NativeButton>}
+      <header className="parent-curriculum-history-header">
+        <div><h2 ref={historyHeading} tabIndex={-1}><bdi>{subject??text.lessons}</bdi></h2>
+          {chosen&&<p><bdi>{parentOfferingLabel(chosen,locale)}</bdi></p>}
+        </div>
+        {allowedHistory&&!historyRevoked&&<NativeButton disabled={program.busy} onClick={inc}>{text.refresh}</NativeButton>}
+      </header>
       {program.refreshing&&program.visible?.items&&<p role="status">{dictionary(locale).loading}</p>}
       {historyRows&&!historyCurrent&&<p role="status">{dictionary(locale).readOnly}</p>}
       {program.notice!==undefined&&program.visible?.confirmedAt&&<ConfirmedAt locale={locale} value={program.visible.confirmedAt}/>}
@@ -362,25 +361,27 @@ function CurriculumCatalog({locale,child,revision,initialLesson,scopeReady}:{loc
         historyRows?.length===0&&!historyCurrent?
           program.notice!==undefined?<AcademicReadError locale={locale} error={program.notice} retry={program.retry}/>:null:
         <AcademicPageItems locale={locale} page={program} emptyMessage={text.noLessons} moreDisabled={!historyCurrent}>{()=>
-          <ul className="group-list">{historyRows?.map(value=>{
-            const local=localLesson(value,locale);
-            const rowId=`curriculum-history-row-${value.id}`;
-            return <li key={value.id}>
-              <button type="button" id={rowId} className="reference-curriculum-row"
-                aria-disabled={!historyCurrent||undefined} onClick={event=>{
-                  if(!historyCurrent)return;
-                  historyOrigin.current={opener:rowId,offset:document.getElementById("school-content")?.scrollTop??0,keyboard:event.detail===0};
-                  overviewDetail.current={id:value.id,offering:value.offeringId};setLesson(value.id);
-                }}>
-                <span><strong><bdi lang={local.language} dir="auto">{local.title}</bdi></strong>
-                  {value.plannedDate&&<small>{text.planDay} · <bdi>{guardianDate(value.plannedDate,locale)}</bdi></small>}
-                  {value.latestDeliveryDate?<small>{text.delivered} · <bdi>{guardianDate(value.latestDeliveryDate,locale)}</bdi></small>:
-                    <small>{text.deliveryPending}</small>}
-                  <small><bdi>{lessonLocationLabel(locale,value.latestDeliveryDate?value.deliveryLocation:value.plannedLocation)}</bdi></small>
-                </span><Icon name="chevron"/>
-              </button>
-            </li>;
-          })}</ul>}
+          <div className="parent-curriculum-history-groups">{(["upcoming","delivered","published"] as const).map(state=>{
+            const rows=historyRows?.filter(value=>value.guardianHistoryState===state)??[];
+            if(!rows.length)return null;
+            return <section key={state} data-guardian-history-state={state}>
+              <h3>{labels[state]}</h3>
+              <ul className="group-list">{rows.map(value=>{
+                const local=localLesson(value,locale);
+                const rowId=`curriculum-history-row-${value.id}`;
+                return <li key={value.id}><button type="button" id={rowId} className="reference-curriculum-row"
+                  aria-disabled={!historyCurrent||undefined} onClick={event=>{
+                    if(!historyCurrent)return;
+                    historyOrigin.current={opener:rowId,offset:document.getElementById("school-content")?.scrollTop??0,keyboard:event.detail===0};
+                    overviewDetail.current={id:value.id,offering:value.offeringId};setLesson(value.id);
+                  }}>
+                  <span><strong><bdi lang={local.language} dir="auto">{local.title}</bdi></strong>
+                    <small><time dateTime={value.guardianHistoryDate}>{guardianDate(value.guardianHistoryDate,locale)}</time></small>
+                  </span><Icon name="chevron"/>
+                </button></li>;
+              })}</ul>
+            </section>;
+          })}</div>}
         </AcademicPageItems>}
     </section>;
   }
@@ -392,35 +393,28 @@ function CurriculumCatalog({locale,child,revision,initialLesson,scopeReady}:{loc
     const active=guardianCurriculumGroup(groups,enrollment);
     const date=(value:string)=>guardianDate(value,locale);
     const groupScopeReady=guardianOfferingsCurrent&&!!active;
-    const previewRow=(label:string,value:CurriculumOffering["lastTaught"],sourceOffering:string,kind:"last"|"next")=>{
-      const bound= value?localPreview(value,locale):undefined;
-      const content=<span><strong>{label}</strong>{value&&bound?<><bdi lang={bound.language} dir="auto">{bound.title}</bdi>
-        <small><bdi>{date(value.date)}</bdi> · <bdi>{lessonLocationLabel(locale,value.location)}</bdi></small></>:
-        <small>{kind==="last"?text.noLatest:text.noUpcoming}</small>}</span>;
-      return value?<button type="button" id={`curriculum-${sourceOffering}-${kind}`} className="reference-curriculum-row"
-        aria-disabled={!groupScopeReady||undefined} onClick={event=>{if(groupScopeReady)openGuardian(value.id,"lesson",event.currentTarget,event.detail===0,sourceOffering);}}>
-        {content}<Icon name="chevron"/></button>:<div className="reference-curriculum-row">{content}</div>;
-    };
-    return <section className="reference-curriculum" ref={guardianBrowse} tabIndex={-1} aria-label={text.title}>
-      {groups.length>0&&(groups.length>1||!active)&&<label>{text.offering}<NativeScopeSelect value={active?.key??""} disabled={!guardianOfferingsCurrent}
+    return <section className="reference-curriculum" ref={guardianBrowse} tabIndex={-1} aria-label={parentWords[locale].title}>
+      {groups.length>0&&(groups.length>1||!active)&&<label className="parent-curriculum-enrollment">{text.offering}<NativeScopeSelect value={active?.key??""} disabled={!guardianOfferingsCurrent}
         onChange={event=>{const value=event.target.value;if(guardianOfferingsCurrent&&groups.some(item=>item.key===value))setEnrollment(value);}}>
         {!active&&<option value="">{dictionary(locale).choose}</option>}
         {groups.map(({key,className:item})=><option key={key} value={key}>
-          {[locale==="ar"?item.classNameAr:item.classNameDe,item.classCode,`${item.yearStart.slice(0,4)}–${item.yearEnd.slice(0,4)}`].join(" · ")}
+          {parentOfferingLabel(item,locale)}
         </option>)}
       </NativeScopeSelect></label>}
       {!guardianOfferingsCurrent&&items.length>0&&<p role="status">{dictionary(locale).readOnly}</p>}
-      {!active?(guardianOfferingsCurrent?(!enrollment?<AsyncSurface locale={locale} state={{kind:"empty",message:text.noSubject}}/>:
-        <AsyncSurface locale={locale} state={{kind:"forbidden"}}/>):null):active.subjects.map(item=>{
-        const subject=locale==="ar"?item.subjectNameAr??item.subjectNameDe:item.subjectNameDe??item.subjectNameAr;
-        return <section key={item.id}><h2><bdi>{subject??item.classCode}</bdi></h2><div className="reference-curriculum-group">
-          {previewRow(locale==="ar"?"آخر درس":"Zuletzt unterrichtet",item.lastTaught,item.id,"last")}
-          {previewRow(locale==="ar"?"الدرس القادم":"Nächste Stunde",item.nextPlanned,item.id,"next")}
-          <button type="button" id={`curriculum-${item.id}-history`} className="reference-curriculum-row"
-            aria-disabled={!groupScopeReady||undefined} onClick={event=>{if(groupScopeReady)openGuardian(item.id,"history",event.currentTarget,event.detail===0,item.id);}}>
-            <span>{locale==="ar"?"سجل الدروس":"Unterrichtsverlauf"}</span><Icon name="chevron"/></button>
-        </div></section>;
-      })}
+      {active&&groups.length===1&&<p className="parent-curriculum-scope"><bdi>{[locale==="ar"?active.className.classNameAr:active.className.classNameDe,`${active.className.yearStart.slice(0,4)}–${active.className.yearEnd.slice(0,4)}`].join(" · ")}</bdi></p>}
+      {!active?(guardianOfferingsCurrent?(!enrollment?<AsyncSurface locale={locale} state={{kind:"empty",message:groups.length?parentWords[locale].noCurrent:text.noSubject}}/>:
+        <AsyncSurface locale={locale} state={{kind:"forbidden"}}/>):null):
+        <ul className="reference-curriculum-group parent-curriculum-subjects" aria-label={text.subject}>{active.subjects.filter(item=>!active.current||item.currentEnrollment).map(item=>{
+          const subject=locale==="ar"?item.subjectNameAr:item.subjectNameDe;
+          const recent=item.lastTaught,preview=recent?localPreview(recent,locale):undefined;
+          return <li key={item.id}><button type="button" id={`curriculum-${item.id}-history`} className="reference-curriculum-row" data-parent-curriculum-subject
+            aria-disabled={!groupScopeReady||undefined} onClick={event=>{if(groupScopeReady)openGuardian(item.id,event.currentTarget,event.detail===0);}}>
+            <span><strong><bdi>{subject}</bdi></strong>
+              {recent&&preview&&<><bdi lang={preview.language} dir="auto">{preview.title}</bdi><small><time dateTime={recent.date}>{date(recent.date)}</time></small></>}
+            </span><Icon name="chevron"/>
+          </button></li>;
+        })}</ul>}
     </section>;
   }}</TimetableRead>;
   if(teacherCatalog){
@@ -478,12 +472,7 @@ function CurriculumCatalog({locale,child,revision,initialLesson,scopeReady}:{loc
           gate={lessonExit} reload={inc} cancel={()=>setTeacherCreateScope(undefined)} onPending={setCreateBusy}
           saved={id=>{overviewDetail.current={id,offering:teacherCreateScope.offering};setTeacherCreateScope(undefined);setLesson(id);inc();}}/>:
         chosen&&<>
-          {chosen.canPlan&&<NativeButton id="teacher-curriculum-create" className="teacher-academic-create" variant="primary" disabled={!teacherCanPlan}
-            onClick={event=>{
-              if(!teacherCanPlan||!picked)return;
-              captureTeacherCurriculum(event.currentTarget,event.detail===0);
-              setTeacherCreateScope({offering:chosen.id,subject:picked,units:teacherRows??[]});
-            }}>{text.newLesson}</NativeButton>}
+          <SchoolLink className="plain-button native-button" href={`/${locale}/school/more/unterricht`}>{locale==="ar"?"فتح التدريس":"Unterricht öffnen"}</SchoolLink>
           {teacherRows&&!teacherLessonCurrent&&<p role="status">{dictionary(locale).readOnly}</p>}
           {program.notice!==undefined&&program.visible?.confirmedAt&&<ConfirmedAt locale={locale} value={program.visible.confirmedAt}/>}
           {program.refreshing&&teacherRows&&<p role="status">{dictionary(locale).loading}</p>}
@@ -754,13 +743,13 @@ function LessonDetails({locale,context,value,current,changed,gate}:{
   const editCurrent=!!editing&&teacher&&current&&value.canEdit&&value.id===editing.id&&value.revision===editing.revision
     &&value.offeringId===editing.offeringId;
   return <section className="auth-card auth-form" data-curriculum-lesson>
-    {context&&<p><bdi>{offeringText(context,locale)}</bdi></p>}
+    {context&&<p><bdi>{persona==="guardian"?parentOfferingLabel(context,locale):offeringText(context,locale)}</bdi></p>}
     <LessonBody value={value} locale={locale} heading={heading}/>
-    {value.plannedDate&&<p>{text.planDay} · <bdi>{guardianDate(value.plannedDate,locale)}</bdi> · <bdi>{lessonLocationLabel(locale,value.plannedLocation)}</bdi></p>}
+    {value.plannedDate&&(teacher||!value.latestDeliveryDate)&&<p>{text.planDay} · <bdi>{guardianDate(value.plannedDate,locale)}</bdi>{teacher&&<> · <bdi>{lessonLocationLabel(locale,value.plannedLocation)}</bdi></>}</p>}
     {value.publishedAt&&<p>{text.published} · <time dateTime={value.publishedAt}><bdi>{new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeStyle:"short"}).format(new Date(value.publishedAt))}</bdi></time></p>}
     {teacher&&!value.publishedAt&&<p>{text.draft}</p>}
     {teacher&&value.publishedRevision!==null&&value.publishedRevision!==value.revision&&<p>{text.draftChanges}</p>}
-    <p>{value.latestDeliveryDate?<>{text.delivered} · <bdi>{guardianDate(value.latestDeliveryDate,locale)}</bdi> · <bdi>{lessonLocationLabel(locale,value.deliveryLocation)}</bdi></>:text.deliveryPending}</p>
+    <p>{value.latestDeliveryDate?<>{text.delivered} · <bdi>{guardianDate(value.latestDeliveryDate,locale)}</bdi>{teacher&&<> · <bdi>{lessonLocationLabel(locale,value.deliveryLocation)}</bdi></>}</>:text.deliveryPending}</p>
     {!current&&<p role="status">{dictionary(locale).readOnly}</p>}
     {teacher&&value.canEdit&&!editing&&<NativeButton id={editOpener} disabled={!current||busy} onClick={()=>{
       if(current&&!publicationInFlight.current){setEditing(value);setNotice(undefined);}

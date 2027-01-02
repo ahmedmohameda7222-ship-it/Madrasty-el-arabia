@@ -6,7 +6,7 @@ import { localOrigin } from "../support/target";
 for(const scenario of [
   {actor:"admin",persona:"admin",locale:"ar",path:"more/finance-reports",dates:3,months:1},
   {actor:"teacher",persona:"teacher",locale:"de",path:"attendance",dates:1,months:0},
-  {actor:"guardian-de",persona:"guardian",locale:"de",path:"more/reports",dates:2,months:0},
+  {actor:"teacher",persona:"teacher",locale:"de",path:"more/reports",dates:2,months:0},
 ] as const) {
   test(scenario.locale+" "+scenario.path+" labels browser-native date order without changing ISO field values",async({page,context})=>{
     const school=schoolFixtures();

@@ -1,0 +1,21 @@
+{
+  "status": "owner-retired-historical-only",
+  "description": "Original W20 duplicate desktop preview and U34 standalone grading/seven-day rail are owner-retired. These are historical selection fingerprints only; no old screenshot or passing run is accepted as evidence of replacement.",
+  "selectionDigests": {
+    "w20": {
+      "chromium": "dcdc652093d2759dba1ca95ec0dcd10f02e698ee27effa0d0c1ce17aef7528a6",
+      "webkit": "91ea2fa0c5de718387e7ef0b668c3e98f2016e87a6b3d205728bf66077f71355"
+    },
+    "u34": {
+      "chromium": "f5c382bd76c29df340bfc5a8e486d95679efa24ba9e35696e0feb5e2192e375c",
+      "webkit": "f3ebde91874a49b2181dd97c7cd495654689d71c6c930c277a1c1e5c15d7a206"
+    }
+  },
+  "retiredScreenshots": [
+    "w20-desktop-authorized-preview.png",
+    "w20-mobile-dated-status.png",
+    "u34-{locale}-tablet-grading-portrait.png",
+    "u34-{locale}-tablet-grading-landscape.png",
+    "u34-{locale}-tablet-week-landscape.png"
+  ]
+}

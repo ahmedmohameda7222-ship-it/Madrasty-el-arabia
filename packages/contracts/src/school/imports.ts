@@ -56,7 +56,7 @@ export const normalizedImportSchema = z.object({
 export const importDispositions = z.enum(["new", "existing", "duplicate", "conflict", "revoked", "skipped"]);
 export const importReasonSchema = z.enum([
   "invalid_value", "identifier_needs_text", "formula", "student_number_unknown", "source_key_mismatch",
-  "identity_fields_differ", "conflicting_rows", "link_revoked", "guardian_email_collision", "decision_required",
+  "identity_fields_differ", "student_number_taken", "conflicting_rows", "link_revoked", "guardian_email_collision", "decision_required",
   "inactive_student", "payer_conflict", "payer_missing",
 ]);
 export const importDecision = z.enum(["approve", "skip", "restore", "match_guardian", "match_student"]);

@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Text
@@ -50,7 +51,7 @@ internal fun PolishDateField(
     label: Int, value: String, initialMonth: LocalDate? = null, clearable: Boolean = true,
     allowedDate: ((LocalDate) -> Boolean)? = null, modifier: Modifier = Modifier,
     errorMessage: String? = null, enabled:Boolean=true, adaptiveDialog:Boolean=false,
-    restoreFocus:FocusRequester?=null, onChange: (String) -> Unit,
+    restoreFocus:FocusRequester?=null, triggerDisplay:String?=null, resetLabel:Int?=null, onReset:(()->Unit)?=null, onChange: (String) -> Unit,
 ) {
     val configuration = LocalConfiguration.current
     val locale = configuration.locales[0]
@@ -70,14 +71,17 @@ internal fun PolishDateField(
             if(restoreFocus.requestFocus())restorePending=false
         }
     }
+    val fieldLabel=stringResource(label)
     OutlinedButton(
-        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp).then(if(errorMessage!=null)Modifier.semantics{error(errorMessage)} else Modifier),
+        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp).then(if(errorMessage!=null)Modifier.semantics{error(errorMessage)} else Modifier)
+            .then(if(triggerDisplay!=null)Modifier.semantics{contentDescription="$fieldLabel: $triggerDisplay"} else Modifier),
         border=if(errorMessage!=null)BorderStroke(1.dp,MaterialTheme.colorScheme.error) else ButtonDefaults.outlinedButtonBorder(enabled=true),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         enabled=enabled,onClick = { restorePending=false;pickerOpen = true },
     ) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.Start) {
-            Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
+        if(triggerDisplay!=null)Text(triggerDisplay,style=MaterialTheme.typography.titleMedium)
+        else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.Start) {
+            Text(fieldLabel, style = MaterialTheme.typography.labelLarge)
             Text(display ?: stringResource(R.string.profile_choose_date), style = MaterialTheme.typography.bodyMedium)
         }
     }
@@ -105,7 +109,7 @@ internal fun PolishDateField(
             colors = colors,
             onDismissRequest = ::closePicker,
             confirmButton = {
-                TextButton(enabled = picker.selectedDateMillis?.let(rules::isSelectableDate)==true,
+                TextButton(enabled = (triggerDisplay==null||enabled)&&picker.selectedDateMillis?.let(rules::isSelectableDate)==true,
                     modifier=Modifier.heightIn(min=48.dp),onClick = {
                         picker.selectedDateMillis?.takeIf(rules::isSelectableDate)?.let {
                             onChange(Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC).toLocalDate().toString())
@@ -120,7 +124,10 @@ internal fun PolishDateField(
             InterfaceLanguageProvider(locale.language, {}) {
                 val typography = MaterialTheme.typography
                 MaterialTheme(typography = typography.copy(headlineLarge = typography.titleLarge)) {
-                    DatePicker(state = picker, colors = colors, showModeToggle = !compact, modifier = Modifier.verticalScroll(rememberScrollState()))
+                    if(resetLabel!=null&&onReset!=null)Column(Modifier.verticalScroll(rememberScrollState())) {
+                        TextButton(enabled=enabled,onClick={onReset();closePicker()},modifier=Modifier.heightIn(min=48.dp)){Text(stringResource(resetLabel))}
+                        DatePicker(state = picker, colors = colors, showModeToggle = !compact)
+                    }else DatePicker(state = picker, colors = colors, showModeToggle = !compact, modifier = Modifier.verticalScroll(rememberScrollState()))
                 }
             }
         }

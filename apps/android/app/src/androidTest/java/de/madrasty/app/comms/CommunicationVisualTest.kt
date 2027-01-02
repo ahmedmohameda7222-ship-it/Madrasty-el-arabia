@@ -96,17 +96,29 @@ class CommunicationVisualTest {
     @Test fun calendarDatesRemainSelectableWithoutSummary(){
         val month=YearMonth.of(2028,2)
         val today=month.atDay(10)
+        val guardian=mutableStateOf(false)
+        val days=JSONArray().put(JSONObject().put("date","2028-02-11").put("teaching",false).put("events",1))
         compose.setContent{
-            var selected by remember{mutableStateOf<LocalDate?>(null)}
-            SchoolTheme(darkMode=false){
-                Column(Modifier.fillMaxWidth()){
-                    MonthGrid(Locale.GERMAN,month,selected,today,null){selected=it}
-                    Text("Selected: "+selected)
+            var selectedDay by remember{mutableStateOf<LocalDate?>(null)}
+            InterfaceLanguageProvider("de",{}){
+                SchoolTheme(darkMode=false){
+                    Column(Modifier.widthIn(max=320.dp).fillMaxWidth()){
+                        MonthGrid(Locale.GERMAN,month,selectedDay,today,if(guardian.value)days else null,guardianEvents=guardian.value){selectedDay=it}
+                        Text("Selected: "+selectedDay)
+                    }
                 }
             }
         }
         compose.onNodeWithText("29",substring=false).assertIsDisplayed().performClick()
         compose.onNodeWithText("Selected: 2028-02-29").assertIsDisplayed()
+        // Same actual MonthGrid, now the guardian-only presentation. A normal
+        // 320dp grid remains directly touch-selectable without a second date field.
+        compose.runOnIdle{guardian.value=true}
+        compose.onNodeWithText("Anwesenheitstag (YYYY-MM-DD)",substring=false).assertDoesNotExist()
+        compose.onNodeWithText("11",substring=false).assertIsDisplayed().performClick()
+        compose.onNodeWithText("Selected: 2028-02-11").assertIsDisplayed()
+        compose.onNodeWithText("12",substring=false).assertIsDisplayed().performClick()
+        compose.onNodeWithText("Selected: 2028-02-12").assertIsDisplayed()
     }
     @Test fun inboxRowsAreLazyAndOpenTheCorrectThread(){
         val rows=(1..100).map{JSONObject().put("id","qa-$it").put("contactName","QA Person $it").put("latestPreview","QA Preview $it").put("unread",if(it==1)2 else 0)}

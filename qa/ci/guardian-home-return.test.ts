@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {guardianHomeReturn} from '../../apps/web/src/features/school/guardian-home-return';
+import {guardianHomeReturn,teacherLessonHomeReturn} from '../../apps/web/src/features/school/guardian-home-return';
 const child='12345678-1234-4123-8123-123456789abc';
 const reader=(path:string)=>readFileSync(new URL(`../../${path}`,import.meta.url),'utf8');
 test('W32 return only direct guardian Home entries; never an arbitrary redirect or nested detail',()=>{
@@ -21,3 +21,5 @@ test('W32 explicit home origin is attached to all four confirmed child actions a
  assert.match(native,/openGuardianHomework=\{state\.open\(WorkspacePage\.Homework\(it\)\)\}/);
  assert.match(native,/fun back\(\)/);
 });
+
+test("Teacher Unterricht Home return accepts only exact scoped internal route",()=>{const route="/de/school/more/unterricht",params=new URLSearchParams({from:"home",slot:child,date:"2026-12-29"});assert.equal(teacherLessonHomeReturn("de",route,"teacher",params),"/de/school/home");assert.equal(teacherLessonHomeReturn("de",route,"guardian",params),undefined);assert.equal(teacherLessonHomeReturn("de",route,"teacher",new URLSearchParams({from:"home",slot:child,date:"bad"})),undefined);assert.equal(teacherLessonHomeReturn("de",route,"teacher",new URLSearchParams({from:"timetable",slot:child,date:"2026-12-29"})),undefined);});

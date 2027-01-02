@@ -37,7 +37,7 @@ const title={ar:"لقاء أولياء الأمور والاستعدادات ل�
 const body={ar:"يرجى مراجعة الموعد وإحضار المستندات المطلوبة. هذه بيانات اختبار فقط.",de:"Bitte beachten Sie den Termin und bringen Sie die notwendigen Unterlagen mit. Dies sind ausschließlich synthetische Testdaten."};
 const copies={ar:{title:title.ar,body:body.ar},de:{title:title.de,body:body.de}};
 const longChat="اختبار رسالة عربية وألمانية – Elternabend am Samstag, bitte die Unterlagen für die Schulveranstaltung mitbringen.";
-type Contact={id:string;displayName:string|null;target:{kind:string;id:string};role:string};
+type Contact={id:string;displayName:string|null;target:{kind:string;id:string};role:string;directThreadId?:string|null};
 async function capture(page:Page,prefix:string,state:string,issues:string[],files:string[]){
   await page.evaluate(()=>document.fonts.ready);
   const main=page.locator(".school-content");
@@ -150,7 +150,7 @@ for(const scenario of cases){
       const counterpart=scenario.persona==="teacher"?await school.bearer("guardian-de","guardian"):await school.bearer("teacher","teacher");
       const otherRole=scenario.persona==="teacher"?"guardian":"teacher";
       const targetName=scenario.persona==="teacher"?"Johanna Marie Sophie von Hohenlohe-Langenburg-Wiśniewska-Kowalczyk":"يوسف عبد الرحمن محمود";
-      const people:Contact[]=(await fixtureApi(school,"/directory?view=all&limit=100",{token:actor,persona:scenario.persona})).payload.data;
+      const people:Contact[]=(await fixtureApi(school,"/directory?view="+(scenario.persona==="admin"?"all":"mine")+"&limit=100",{token:actor,persona:scenario.persona})).payload.data;
       const target=people.find(p=>p.displayName===targetName);
       expect(target,"counterparty exists in real directory").toBeTruthy();
       const thread=(await fixtureApi(school,"/threads",{token:actor,persona:scenario.persona,method:"POST",key:randomUUID(),body:{target:target!.target}})).payload.data.threadId;
@@ -168,7 +168,7 @@ for(const scenario of cases){
         return item.id as string;
       };
       const news=await publish("/news",{});
-      if(scenario.persona==="teacher")await fixtureApi(school,"/news",{token:actor,persona:"teacher",method:"POST",key:randomUUID(),status:[200,201],body:{audience:{kind:"class",classId:apple.id},sourceLocale:"de",copy:copies}});
+      if(scenario.persona==="teacher")await fixtureApi(school,"/news",{token:actor,persona:"teacher",method:"POST",key:randomUUID(),status:403,body:{audience:{kind:"class",classId:apple.id},sourceLocale:"de",copy:copies}});
       const event=await publish("/events",{timing:{start:{date:day,time:null},end:null,allDay:true}});
       const nextMonthDate=new Date(month+"-01T12:00:00Z");nextMonthDate.setUTCMonth(nextMonthDate.getUTCMonth()+1);
       const nextMonth=nextMonthDate.toISOString().slice(0,7);
@@ -225,12 +225,20 @@ for(const scenario of cases){
         await expect(filterMenu).toBeHidden();
         await page.locator(".school-content [data-async-state=empty],.comms-thread-row").first().waitFor({state:"visible"});
         await shot("02-inbox-unread");
-        const archive=page.getByRole("button",{name:words.archive,exact:true});
-        await archive.click();
-        await expect(archive).toHaveAttribute("aria-pressed","true");
-        await expect(page).toHaveURL(url=>url.searchParams.get("archived")==="1"&&!url.searchParams.has("filter"));
-        await page.locator(".school-content [data-async-state=empty],.comms-thread-row").first().waitFor({state:"visible"});
-        await shot("03-inbox-archive");
+        await filters.click();
+        const archive=filterMenu.getByRole("button",{name:new RegExp("^"+words.archive)});
+        if(scenario.persona==="guardian"){
+          await expect(archive).toHaveCount(0);
+          await filters.click();
+          await expect(page).not.toHaveURL(url=>url.searchParams.get("archived")==="1");
+          await shot("03-inbox-no-archive");
+        }else{
+          await archive.click();
+          await expect(page).toHaveURL(url=>url.searchParams.get("archived")==="1"&&!url.searchParams.has("filter"));
+          await filters.click();await expect(filterMenu.getByRole("button",{name:new RegExp("^"+words.archive)})).toHaveAttribute("aria-pressed","true");await filters.click();
+          await page.locator(".school-content [data-async-state=empty],.comms-thread-row").first().waitFor({state:"visible"});
+          await shot("03-inbox-archive");
+        }
         await open(hub+"?thread="+thread,".comms-message[data-own=false]");
         await shot("04-chat");
         await page.locator(".comms-contact-trigger").click();
@@ -285,19 +293,19 @@ for(const scenario of cases){
         await section("directory",async()=>{
         await open(base+"/directory",".comms-person-row");
         await shot("10-my-contacts");
-        await page.getByRole("button",{name:words.all,exact:true}).click();
+        await expect(page.getByRole("button",{name:words.all,exact:true})).toHaveCount(0);
         await expect(page.locator(".comms-person-row").first()).toBeVisible();
-        await shot("11-all-people");
+        await shot("11-authorized-people");
         await page.getByRole("searchbox",{name:words.search}).fill(targetName);
         await expect(page.locator(".comms-person-row")).toHaveCount(1);
         await shot("12-contact-search");
         await open(base+"/directory?contact="+target!.id,".comms-contact-detail");
         await expect(page.locator(".comms-contact-detail").getByRole("heading",{name:targetName,exact:true})).toBeVisible();
         await shot("13-contact-detail");
-        const candidate=people.find(p=>p.id!==target!.id&&p.displayName==="Johannes Peter Schneider")??people.find(p=>p.id!==target!.id&&p.displayName&&p.target.kind==="person");
+        const candidate=people.find(p=>p.id!==target!.id&&!p.directThreadId&&p.displayName==="Johannes Peter Schneider")??people.find(p=>p.id!==target!.id&&!p.directThreadId&&p.displayName&&p.target.kind==="person");
         expect(candidate).toBeTruthy();
         await open(base+"/directory",".comms-person-row");
-        await page.getByRole("button",{name:words.all,exact:true}).click();
+        await expect(page.getByRole("button",{name:words.all,exact:true})).toHaveCount(0);
         await page.getByRole("searchbox",{name:words.search}).fill(candidate!.displayName!);
         await expect(page.locator(".comms-person-row").filter({hasText:candidate!.displayName!})).toBeVisible();
         await page.locator(".comms-person-row").filter({hasText:candidate!.displayName!}).click();
@@ -308,14 +316,21 @@ for(const scenario of cases){
         await shot("14-first-message");
         });
         await section("feed",async()=>{
-        await open(hub+"?section=feed",".comms-feed-card");
+        await open(base+"/school/more/updates",".comms-feed-card");
         await shot("15-feed-populated");
+        if(scenario.persona==="teacher"||scenario.persona==="admin"){
+          await expect(page.locator(".comms-feed-filters")).toHaveCount(0);
+          await expect(page.getByRole("button",{name:ar?"نشر وإدارة":"Veröffentlichen & verwalten",exact:true})).toHaveCount(0);
+          await expect(page.locator(".comms-feed-card").filter({hasText:title[scenario.locale]}).first()).toContainText(body[scenario.locale]);
+          await expect(page.locator(".comms-feed-card").filter({hasText:announcementCopy[scenario.locale].title}).first()).toBeVisible();
+        }else{
         await page.getByRole("button",{name:ar?"الأخبار":"Neuigkeiten",exact:true}).click();
         await expect(page.locator(".comms-feed-card").filter({hasText:title[scenario.locale]}).first()).toBeVisible();
         await shot("16-feed-news");
         await page.getByRole("button",{name:ar?"الإعلانات":"Mitteilungen",exact:true}).click();
         await expect(page.locator(".comms-feed-card").filter({hasText:announcementCopy[scenario.locale].title}).first()).toBeVisible();
         await shot("17-feed-announcements");
+        }
         await open(base+"/school/more/news?item="+news+"&from=hub",".comms-news-detail[data-news-detail-ready=true]");
         await expect(page.locator(".comms-news-detail").getByRole("heading",{name:title[scenario.locale],exact:true})).toBeVisible();
         await shot("18-news-detail");
@@ -345,11 +360,13 @@ for(const scenario of cases){
         await open(base+"/school/more/notifications",".comms-notifications");
         await expect(page.locator(".comms-notifications .group-list,.comms-notifications [data-async-state=empty]").first()).toBeVisible();
         await shot("22-notifications");
-        await page.getByRole("button",{name:ar?"غير المقروءة":"Ungelesen",exact:true}).click();
-        await expect(page.locator(".comms-notice-controls button[aria-pressed=true]")).toBeVisible();
+        await expect(page.getByRole("button",{name:ar?"غير المقروءة":"Ungelesen",exact:true})).toHaveCount(0);
+        const markAll=page.locator("#notice-mark-all");await expect(markAll).toBeEnabled();
+        const marked=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/notifications/read-all"&&response.request().method()==="POST"&&response.ok());
+        await markAll.click();await (await marked).finished();
         await expect(page.locator(".comms-notifications .group-list,.comms-notifications [data-async-state=empty]").first()).toBeVisible();
-        await shot("22a-notifications-unread");
-        if(reportAccess){await open(base+"/school/more/message-reports",".school-content h1");await shot("22b-moderation-queue");}
+        await shot("22a-notifications-marked");
+        if(reportAccess){await page.goto(base+"/school/more/message-reports");await expect(page).toHaveURL(/\/school\/more\/notifications$/);await expect(page.locator(".comms-notifications")).toBeVisible();await expect(page.locator(".comms-report-queue")).toHaveCount(0);await shot("22b-moderation-redirect");}
         });
         await section("broadcast-detail",async()=>{
         if(scenario.persona==="admin"){
@@ -359,21 +376,26 @@ for(const scenario of cases){
           await expect(sent).toBeVisible();await sent.locator("summary").click();
           await shot("23-broadcast-sent-detail");
         }else{
-          await open(base+"/school/more/broadcasts?announcement="+broadcast,".comms-broadcast-screen .timetable-day");
+          await page.goto(base+"/school/more/broadcasts?announcement="+broadcast);
+          await expect(page).toHaveURL(url=>url.pathname.endsWith("/school/messages")&&!!url.searchParams.get("thread"));
+          await expect(page.locator(".comms-thread-screen")).toBeVisible();
+          await expect(page.getByText(announcementCopy[scenario.locale].title,{exact:false}).first()).toBeVisible();
           await shot("23-broadcast-received-detail");
         }
         });
-        if(scenario.persona!=="guardian"){
+        if(scenario.persona==="admin"){
           await section("publication-editors",async()=>{
-          await open(hub+"?section=feed",".comms-feed-card");
-          const publishMenuLabel=ar?"نشر وإدارة":"Veröffentlichen & verwalten";
-          await page.getByRole("button",{name:publishMenuLabel,exact:true}).click();
-          await expect(page.getByRole("group",{name:publishMenuLabel,exact:true})).toBeVisible();
-          await expect(page.locator(".native-anchored-menu[aria-label='"+publishMenuLabel+"']")).toBeVisible();
-          await shot("24-publish-menu");
-          await open(base+"/school/more/news?view=managed&from=hub",".comms-publications .comms-publication-card");
-          await shot("25-managed-news");
-          await open(base+"/school/more/news?create=1&from=hub",".comms-publications input");
+          await open(base+"/school/more/updates",".comms-feed-card");
+          await expect(page.getByRole("button",{name:ar?"نشر وإدارة":"Veröffentlichen & verwalten",exact:true})).toHaveCount(0);
+          const createNews=page.locator("#admin-news-create");await expect(createNews).toBeVisible();
+          await shot("24-publish-action");
+          // Managed-news standalone route is retired; open the exact existing announcement from Updates.
+          await open(base+"/school/more/news?item="+news+"&from=updates",".comms-news-detail[data-news-detail-ready=true]");
+          await shot("25-managed-news-detail");
+          await open(base+"/school/more/updates",".comms-feed-card");
+          await page.locator("#admin-news-create").click();
+          await expect(page).toHaveURL(url=>url.pathname.endsWith("/school/more/news")&&url.searchParams.get("create")==="1");
+          await expect(page.locator(".comms-publications input").first()).toBeVisible();
           await shot("26-news-editor");
           await page.getByLabel(ar?"الجمهور":"Zielgruppe").selectOption(scenario.persona==="admin"?"school":apple.id);
           await page.getByLabel(words.title,{exact:true}).fill(title[scenario.locale]);

@@ -1,6 +1,9 @@
 package de.madrasty.app.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
@@ -45,7 +48,10 @@ private fun GuardianChildPickerContent(
     val selected = choices.firstOrNull { it.id == selectedId }
     val title = selected?.label ?: fallbackTitle
     if (choices.isEmpty() || choices.size == 1 && selected != null) {
-        Text(isolate(title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+        if(homeHero)Column(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalArrangement=Arrangement.spacedBy(2.dp)){
+            Text(isolate(title),Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
+            selected?.detail?.let{Text(isolate(it),style=MaterialTheme.typography.bodySmall)}
+        }else Text(isolate(title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         return
     }
     var open by remember { mutableStateOf(false) }
@@ -57,7 +63,10 @@ private fun GuardianChildPickerContent(
             contentPadding = if (homeHero) PaddingValues(horizontal = 8.dp, vertical = 6.dp) else PaddingValues(0.dp),
             modifier = Modifier.heightIn(min = 48.dp).semantics { heading() }) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(isolate(title), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleLarge)
+                if(homeHero)Column(Modifier.weight(1f,fill=false),verticalArrangement=Arrangement.spacedBy(2.dp)){
+                    Text(isolate(title),style=MaterialTheme.typography.titleMedium)
+                    selected?.detail?.let{Text(isolate(it),style=MaterialTheme.typography.bodySmall)}
+                }else Text(isolate(title), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleLarge)
                 Text("⌄")
             }
         }

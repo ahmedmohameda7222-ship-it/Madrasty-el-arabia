@@ -141,7 +141,7 @@ class NativeOwnedDetailReselectionTest {
             assertTrue(originalThreads.any{it.first()==thread})
             val originalTranscript=messageState()
             assertTrue(originalTranscript.any{it[1]==chat.getString("greeting")})
-            val directoryPath="/directory?limit=30&view=all&query="
+            val directoryPath="/directory?limit=30&view=mine&query="
             fun allowedContacts()=(data(model,directoryPath) as JSONArray).objects().map{
                 it.getString("id") to it.getString("displayName")
             }
@@ -159,7 +159,7 @@ class NativeOwnedDetailReselectionTest {
                 assertTrue(nav.hasTabCaller())
                 assertEquals(actor,model.session?.actor)
             }
-            tap(unique(action("Alle Personen")))
+            compose.onAllNodes(action("Alle Personen")).assertCountEquals(0)
             visible(unique(hasText(teacher,substring=true)))
             val directoryField=hasSetTextAction() and label("Name oder Funktion")
             unique(directoryField)

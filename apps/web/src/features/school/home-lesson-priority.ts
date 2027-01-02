@@ -1,6 +1,4 @@
-import type {HomeTeachingContext,TimetableWeek} from "@madrasty/contracts";
-import type {z} from "zod";
-import type {teachingViewSchema} from "@madrasty/contracts";
+import type {HomeTeachingContext} from "@madrasty/contracts";
 
 /** W02 — the school's verified day supplies same-day, ordered civil minutes.
  * Start is inclusive; end is exclusive. Never choose between simultaneous
@@ -14,12 +12,26 @@ export function prioritizeHomeLessons<T extends {start:number;end:number}>(lesso
   return {kind:"next",lessons:future.filter(lesson=>lesson.start===nextStart)};
 }
 
-/** A timetable row alone is not academic authority. Never match by translated class/subject names. */
-export function homeTeachingContext(slot:TimetableWeek["slots"][number],rows:readonly z.infer<typeof teachingViewSchema>[],day:string):HomeTeachingContext|undefined{
-  if(!slot.teaching||slot.date!==day)return;
-  const matches=rows.filter(row=>row.id===slot.assignmentId&&row.classId===slot.classId);
-  if(matches.length!==1)return;
-  const row=matches[0];
-  if(row.revoked||row.substitute!==slot.substitute||row.from>day||row.untilExclusive<=day||!row.offeringId||!row.capabilities.includes("academics.log"))return;
-  return {assignmentId:row.id,classId:row.classId,offeringId:row.offeringId,date:day};
+/** The signed today projection supplies exact offering and dated assignment;
+ * no translated-name match, arbitrary class default, or local capability guess. */
+export function homeTeachingContext(slot:{teaching:boolean;date:string;assignmentId:string;classId:string;teachingContext?:HomeTeachingContext|null},day:string):HomeTeachingContext|undefined{
+ const ctx=slot.teachingContext;
+ if(!slot.teaching||slot.date!==day||!ctx||ctx.date!==day||ctx.assignmentId!==slot.assignmentId||ctx.classId!==slot.classId||!ctx.offeringId)return;
+ return ctx;
+}
+export function teacherHomeAttendanceHref(locale:string,slot:{id:string;date:string;classId:string;teaching:boolean},mode:{active:boolean;schoolDate:string;lessons:readonly {slotId:string;schoolDate:string;classId:string;teaching:boolean;state:string}[]}|undefined,current:boolean){
+ if(!current||!slot.teaching||!mode?.active||mode.schoolDate!==slot.date)return;
+ const exact=mode.lessons.filter(row=>row.slotId===slot.id&&row.schoolDate===slot.date&&row.classId===slot.classId&&row.teaching&&row.state!=="cancelled");
+ if(exact.length!==1)return;
+ return `/${locale}/school/attendance?class=${slot.classId}&date=${slot.date}&slot=${slot.id}`;
+}
+export function teacherHomeTaskRows(summary:{correctionsNeeded:number;missingTeachingGroups:number;lessonOccurrenceTasksActive?:boolean;missingTeachingOccurrences?:number|null}|undefined,current:boolean){
+ if(!summary||!current)return [];
+ const rows:{kind:"correction"|"missing-log"|"missing-occurrence";count:number}[]=[];
+ if(summary.correctionsNeeded>0)rows.push({kind:"correction",count:summary.correctionsNeeded});
+ if(summary.lessonOccurrenceTasksActive===true){
+  const exact=summary.missingTeachingOccurrences;
+  if(typeof exact==="number"&&exact>0)rows.push({kind:"missing-occurrence",count:exact});
+ }else if(summary.missingTeachingGroups>0)rows.push({kind:"missing-log",count:summary.missingTeachingGroups});
+ return rows;
 }

@@ -32,7 +32,7 @@ private val publicationMimes=arrayOf("application/pdf","image/jpeg","image/png")
 private data class PublicationFile(val mime:String,val bytes:ByteArray,val key:String=UUID.randomUUID().toString())
 
 @Composable
-internal fun PublicationDocumentControl(model:IdentityViewModel,endpoint:String,record:JSONObject,language:String,editable:Boolean=false,disabled:Boolean=false,
+internal fun PublicationDocumentControl(model:IdentityViewModel,endpoint:String,record:JSONObject,language:String,editable:Boolean=false,disabled:Boolean=false,compactReadOnly:Boolean=false,
     onBusy:(Boolean)->Unit={},onPending:(Boolean)->Unit={},onUpdated:(JSONObject)->Unit={}){
     val actor=model.session?.actor
     val id=record.getString("id")
@@ -106,9 +106,9 @@ internal fun PublicationDocumentControl(model:IdentityViewModel,endpoint:String,
         }
     }
     if(meta==null&&!editable&&file==null)return
-    Text(if(de)"Anhang" else "المرفق",style=MaterialTheme.typography.titleMedium)
+    if(!compactReadOnly)Text(if(de)"Anhang" else "المرفق",style=MaterialTheme.typography.titleMedium)
     if(meta!=null){
-        Text(mime+" · "+((meta.getInt("bytes")+1023)/1024)+" KB")
+        if(!compactReadOnly)Text(mime+" · "+((meta.getInt("bytes")+1023)/1024)+" KB")
         SchoolButton(if(de)"Anhang herunterladen" else "تنزيل المرفق",{
             if(!busy&&!disabled&&current()&&mime in publicationMimes){
                 error="";notice="";setWorking(true);save.launch("attachment."+when(mime){"application/pdf"->"pdf";"image/png"->"png";else->"jpg"})
