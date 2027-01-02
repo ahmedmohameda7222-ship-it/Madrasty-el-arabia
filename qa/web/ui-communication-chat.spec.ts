@@ -496,9 +496,12 @@ test("private attachment staging never appears in feed; canonical news publishes
     await signInForWrite(page,school,"admin");
     await page.setViewportSize({width:390,height:844});
     await page.goto("/de/school/messages?section=feed");
-    await page.getByRole("link",{name:"Nachricht"}).click();
+    const create=page.locator("#admin-news-create");
+    await expect(create).toHaveAttribute("href","/de/school/more/news?create=1&from=updates");
+    await create.click();
+    await expect(page).toHaveURL(/\/school\/more\/news\?create=1&from=updates$/);
     const title="QA draft "+randomUUID().slice(0,8);
-    await page.getByLabel("Zielgruppe").selectOption("school");
+    await page.getByRole("combobox",{name:"Zielgruppe",exact:true}).selectOption("school");
     await page.getByLabel("Titel",{exact:true}).fill(title);
     await page.getByLabel("Text",{exact:true}).fill("Nur synthetische Testdaten.");
     await page.getByRole("button",{name:"Vorschau",exact:true}).click();
@@ -519,6 +522,73 @@ test("private attachment staging never appears in feed; canonical news publishes
     await page.getByRole("dialog",{name:"Soll der Beitrag zurückgezogen werden?"}).getByRole("button",{name:"Zurückziehen",exact:true}).click();
     await expect(page.getByRole("status").filter({hasText:"Zurückgezogen."})).toBeVisible();
     expect((await feed()).some((item:{title:string})=>item.title===title)).toBe(false);
+  }finally{await school.close();}
+});
+
+test("ordinary Admin news publishes directly without staging and withdraws the exact class-scoped receipt",async({page})=>{
+  test.setTimeout(90000);
+  const school=schoolFixtures();
+  try{
+    await school.seed();
+    const admin=await school.bearer("admin","admin");
+    const {apple}=await setUpCalendar(school,admin);
+    const guardian=await school.bearer("guardian-de","guardian");
+    const outsider=await school.bearer("guardian-other","guardian");
+    const teacher=await school.bearer("teacher","teacher");
+    const title="QA direct "+randomUUID().slice(0,8),body="Nur synthetische Testdaten.";
+    const content={audience:{kind:"class",classId:apple.id},sourceLocale:"de",copy:{de:{title,body}}};
+    await fixtureApi(school,"/news/publish",{token:teacher,persona:"teacher",method:"POST",key:randomUUID(),body:{content},status:403});
+    await fixtureApi(school,"/news/publish",{token:guardian,persona:"guardian",method:"POST",key:randomUUID(),body:{content},status:403});
+    const feed=async(token:string)=>(await fixtureApi(school,"/comms/feed?limit=25&locale=de&filter=news",{token,persona:"guardian"})).payload.data.filter((item:{title:string})=>item.title===title);
+    const managed=async()=>(await fixtureApi(school,"/news?view=managed&limit=100",{token:admin,persona:"admin"})).payload.data.filter((item:{copy?:{de?:{title?:string}}})=>item.copy?.de?.title===title);
+    await signInForWrite(page,school,"admin");
+    await page.setViewportSize({width:390,height:844});
+    await page.goto("/de/school/more/updates");
+    const create=page.locator("#admin-news-create");
+    await expect(create).toHaveAttribute("href","/de/school/more/news?create=1&from=updates");
+    await create.click();
+    await expect(page).toHaveURL(/\/school\/more\/news\?create=1&from=updates$/);
+    const writes:string[]=[];
+    page.on("request",request=>{
+      const path=new URL(request.url()).pathname;
+      if(request.method()==="POST"&&path.startsWith("/api/v1/news"))writes.push(path);
+    });
+    const audience=page.getByRole("combobox",{name:"Zielgruppe",exact:true});
+    await expect(audience.locator('option[value="'+apple.id+'"]')).toHaveText("QA_A · Klasse A");
+    await audience.selectOption(apple.id);
+    await page.getByLabel("Titel",{exact:true}).fill(title);
+    await page.getByLabel("Text",{exact:true}).fill(body);
+    await page.getByRole("button",{name:"Vorschau",exact:true}).click();
+    await expect(page.getByRole("heading",{name:title,exact:true})).toBeVisible();
+    await expect(page.getByRole("button",{name:"Speichern",exact:true})).toHaveCount(0);
+    expect(await managed()).toHaveLength(0);
+    expect(await feed(guardian)).toHaveLength(0);
+    const publication=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/news/publish"&&r.request().method()==="POST");
+    await page.getByRole("button",{name:"Veröffentlichen",exact:true}).click();
+    const response=await publication;expect(response.status()).toBe(201);
+    const record=(await response.json()).data;
+    expect(record).toMatchObject({...content,state:"published"});
+    expect(record.publishedAt).toBeTruthy();
+    expect(writes).toEqual(["/api/v1/news/publish"]);
+    await expect(page.getByRole("status").filter({hasText:"Veröffentlicht."})).toBeVisible();
+    expect(await managed()).toHaveLength(1);
+    expect(await feed(guardian)).toHaveLength(1);
+    expect(await feed(outsider)).toHaveLength(0);
+    await fixtureApi(school,"/news/"+record.id,{token:outsider,persona:"guardian",status:404});
+    const visible=(await fixtureApi(school,"/news/"+record.id,{token:guardian,persona:"guardian"})).payload.data;
+    expect(visible).toMatchObject({id:record.id,audience:content.audience,copy:content.copy,state:"published",canEdit:false});
+    await page.getByRole("button",{name:"Fertig",exact:true}).click();
+    const row=page.locator("article.comms-feed-card").filter({hasText:title});
+    await row.locator(`a[href*="item=${record.id}"]`).click();
+    await page.getByRole("button",{name:"Bearbeiten",exact:true}).click();
+    await page.getByRole("button",{name:"Zurückziehen",exact:true}).click();
+    await page.getByRole("dialog",{name:"Soll der Beitrag zurückgezogen werden?"}).getByRole("button",{name:"Zurückziehen",exact:true}).click();
+    await expect(page.getByRole("status").filter({hasText:"Zurückgezogen."})).toBeVisible();
+    expect(await feed(guardian)).toHaveLength(0);
+    const withdrawn=(await fixtureApi(school,"/news/"+record.id,{token:admin,persona:"admin"})).payload.data;
+    expect(withdrawn).toMatchObject({id:record.id,state:"withdrawn",revision:record.revision+1});
+    await fixtureApi(school,"/news/"+record.id,{token:guardian,persona:"guardian",status:404});
+    expect(await managed()).toHaveLength(1);
   }finally{await school.close();}
 });
 

@@ -24,7 +24,9 @@ test("Guardian Home feed authorizes child scope and retains exact published news
   await fixtureApi(school,`/comms/feed?limit=100&locale=de&childId=${ids.ahmed}`,{token:admin,persona:"admin",status:403});
   const first=(await feed(ids.ahmed,guardian,1)).payload;
   assert.ok(first.meta?.nextCursor);
-  await fixtureApi(school,`/comms/feed?limit=1&locale=de&filter=news&childId=${ids.omar}&cursor=${first.meta.nextCursor}`,{token:guardian,persona:"guardian",status:400});
+  // Cross-child cursors are well-formed requests with invalid scope: the API contract is 422 validation.
+  const mismatch=await fixtureApi(school,`/comms/feed?limit=1&locale=de&filter=news&childId=${ids.omar}&cursor=${first.meta.nextCursor}`,{token:guardian,persona:"guardian",status:422});
+  assert.equal(mismatch.payload.error.code,"validation");
   const detail=(await fixtureApi(school,`/news/${a.id}`,{token:guardian,persona:"guardian"})).payload.data;
   assert.equal(detail.id,a.id);assert.equal(detail.canEdit,false);
  }finally{await school.close();}

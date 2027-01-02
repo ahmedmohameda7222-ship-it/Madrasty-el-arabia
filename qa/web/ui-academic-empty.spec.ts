@@ -75,8 +75,8 @@ test("Admin old academic exam link redirects to safe class monitoring, not an ex
     await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
     await page.setViewportSize({width:390,height:844});
     await page.goto("/ar/school/more/exams");
-    await expect(page).toHaveURL(/\/ar\/school\/more\/oversight(?:\?.*)?$/,{timeout:20_000});
-    await expect(page.getByRole("heading",{name:"الفصول",exact:true})).toBeVisible();
+    await expect(page).toHaveURL(/\/ar\/school\/more\/classes(?:\?.*)?$/,{timeout:20_000});
+    await expect(page.getByRole("heading",{name:"الفصول وقيد الطلبة",exact:true})).toBeVisible();
     await expect(page.getByRole("button",{name:"إضافة امتحان"})).toHaveCount(0);
     await expect(page.locator("html")).toHaveAttribute("dir","rtl");
     mkdirSync("qa-artifacts/ui-after",{recursive:true});
@@ -91,13 +91,13 @@ test("Admin legacy teacher editors redirect to official class monitoring",async(
     const token=await school.bearer("admin","admin");
     await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
     await page.goto("/de/school/more/attendance");
-    await expect(page).toHaveURL(/\/de\/school\/more\/oversight(?:\?.*)?$/,{timeout:20_000});
-    await expect(page.getByRole("heading",{name:"Klassen",exact:true})).toBeVisible();
+    await expect(page).toHaveURL(/\/de\/school\/more\/classes(?:\?.*)?$/,{timeout:20_000});
+    await expect(page.getByRole("heading",{name:"Klassen und Einschreibungen",exact:true})).toBeVisible();
     await expect(page.getByRole("button",{name:"Anwesenheit bestätigen"})).toHaveCount(0);
     for(const editor of ["academics","curriculum"]){
       await page.goto(`/de/school/more/${editor}`);
-      await expect(page).toHaveURL(/\/de\/school\/more\/oversight(?:\?.*)?$/,{timeout:20_000});
-      await expect(page.getByRole("heading",{name:"Klassen",exact:true})).toBeVisible();
+      await expect(page).toHaveURL(/\/de\/school\/more\/classes(?:\?.*)?$/,{timeout:20_000});
+      await expect(page.getByRole("heading",{name:"Klassen und Einschreibungen",exact:true})).toBeVisible();
     }
   }finally{await school.close();}
 });
@@ -129,7 +129,7 @@ test("Teacher legacy attendance review opens the authorized primary workspace an
     const more=await context.newPage();
     try{
       await more.goto("/de/school/more");
-      const learning=more.getByRole("region",{name:"Unterricht und Anwesenheit",exact:true});
+      const learning=more.getByRole("region",{name:"Klasse und Berichte",exact:true});
       await expect(learning).toBeVisible();
       const review=learning.getByRole("link",{name:"Anwesenheit prüfen",exact:true});
       await expect(review).toHaveAttribute("href","/de/school/attendance");

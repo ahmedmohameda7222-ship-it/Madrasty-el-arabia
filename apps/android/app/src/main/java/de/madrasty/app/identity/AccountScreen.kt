@@ -154,7 +154,7 @@ fun AccountScreen(model: IdentityViewModel, openProfile: () -> Unit, openSecurit
                     Text(stringResource(R.string.generic_error),Modifier.semantics{liveRegion=LiveRegionMode.Polite},style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.error)
                     SchoolButton(stringResource(R.string.retry),onClick=::refresh,enabled=!refreshing,busy=refreshing,reserveBusy=true,busyLabel=stringResource(R.string.loading))
                 }
-                CompositionLocalProvider(LocalSettingsOperation provides registerDeviceOperation){AppDeviceNotificationPreferences(model,locale,showCorrespondence=!singleLanguage)}
+                CompositionLocalProvider(LocalSettingsOperation provides registerDeviceOperation){AppDeviceNotificationPreferences(model,locale)}
                 PolishGroup {
                     PolishRow(title=stringResource(R.string.profile_title),onClick=openProfile,enabled=allowActions)
                     HorizontalDivider(Modifier.padding(horizontal=16.dp))
@@ -203,7 +203,7 @@ internal fun TeacherProfilePreferences(model:IdentityViewModel,locale:String,onB
         Text(stringResource(R.string.generic_error),color=MaterialTheme.colorScheme.error)
         SchoolButton(stringResource(R.string.retry),onClick=::refresh,enabled=!refreshing,busy=refreshing,reserveBusy=true,busyLabel=stringResource(R.string.loading))
     }
-    CompositionLocalProvider(LocalSettingsOperation provides registerDeviceOperation){AppDeviceNotificationPreferences(model,locale)}
+    CompositionLocalProvider(LocalSettingsOperation provides registerDeviceOperation){AppDeviceNotificationPreferences(model,locale,showCorrespondence=!singleLanguage)}
 }
 
 @Composable

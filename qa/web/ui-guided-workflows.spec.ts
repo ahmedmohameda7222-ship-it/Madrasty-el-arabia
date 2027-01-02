@@ -25,8 +25,9 @@ test("family-first dashboard opens one guardian-and-children form with optional 
     await page.goto("/de/school/home");
     await expect(page.locator("a[data-admin-home-card] [data-admin-home-label]")).toHaveText(["Schüler","Klassen","Lehrkräfte","Finanzen"]);
     await page.locator('a[data-admin-home-card=students]').click();
-    await page.getByRole("button",{name:"Neue Familie hinzufügen",exact:true}).click();
-    await expect(page).toHaveURL(/students\?add=family$/);
+    await page.getByRole("button",{name:"Schüler hinzufügen",exact:true}).click();
+    await page.locator("#family-add-options").getByRole("button",{name:"Neue Familie hinzufügen",exact:true}).click();
+    await expect(page).toHaveURL(url=>url.pathname==="/de/school/students"&&url.searchParams.get("add")==="family");
     await expect(page.getByRole("heading",{name:"Neue Familie hinzufügen",exact:true})).toBeVisible();
     await expect(page.getByRole("button",{name:"Schüler hinzufügen",exact:true})).toHaveCount(0);
     const seed=Date.now();
@@ -61,19 +62,32 @@ test("family-first dashboard opens one guardian-and-children form with optional 
   } finally { await school.close(); }
 });
 
-test("a finance-only administrator has no pupil navigation or school-wide pupil count",async ({page,context})=>{
+test("an Admin with legacy finance label has full operational parity but no Hauptadmin permission",async ({page,context})=>{
   const school = schoolFixtures();
   try {
+    await school.seed();
     const token = await school.bearer("finance","admin");
+    const teacher=await school.bearer("teacher","teacher");
+    const caps=(await fixtureApi(school,"/auth/capabilities",{token,persona:"admin"})).payload.data;
+    expect([...caps].sort()).toEqual([...adminOperationalCapabilities].sort());
+    await fixtureApi(school,"/staff/admin-candidates",{token,persona:"admin",status:403});
+    const pupils=await fixtureApi(school,"/school/students?limit=100",{token,persona:"admin"});
+    expect(pupils.payload.data.length).toBeGreaterThan(0);
+    await fixtureApi(school,"/school/students?limit=100",{token:teacher,persona:"teacher",status:403});
+    await fixtureApi(school,"/finance/overview",{token:teacher,persona:"teacher",status:403});
     await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,secure:performanceProduction,httpOnly:true,sameSite:"Lax"}]);
     await page.goto("/de/school/more");
     await expect(page.getByRole("heading",{name:"Mehr",exact:true})).toBeVisible();
-    await expect(page.getByRole("navigation").getByRole("link",{name:"Schüler",exact:true})).toHaveCount(0);
+    await expect(page.getByRole("navigation").getByRole("link",{name:"Schüler",exact:true})).toHaveAttribute("href","/de/school/students");
     await page.goto("/de/school/home");
+    await expect(page.locator('a[data-admin-home-card=students]')).toBeVisible();
     await expect(page.locator('a[data-admin-home-card=finance]')).toBeVisible({timeout:15_000});
     await page.locator('a[data-admin-home-card=finance]').click();
-    await expect(page.locator('a[href*="/more/issue-invoices"]')).toBeVisible();
-    await expect(page.locator(".school-overview-metrics")).toHaveCount(0);
+    await expect(page.locator("[data-admin-finance-overview]")).toBeVisible();
+    await page.getByRole("button",{name:"Weitere Optionen",exact:true}).click();
+    await expect(page.getByRole("link",{name:"Rechnung erstellen",exact:true})).toHaveAttribute("href",/\/more\/issue-invoices\?period=\d{4}-\d{2}/);
+    await page.goto("/de/school/more/assignments");
+    await expect(page.getByRole("button",{name:"Admin hinzufügen",exact:true})).toHaveCount(0);
   } finally {
     await school.close();
   }
@@ -120,7 +134,9 @@ test("an operational non-Hauptadmin can provision teachers before school setup w
     const detail=page.locator(`[data-staff-detail="${actual[0].id}"]`);await expect(detail).toContainText(name);
     const follow=detail.getByRole("link",{name:/Klassen und Zuordnungen öffnen|Zuordnung vervollständigen/});
     await expect(follow).toHaveAttribute("href",`/de/school/more/assignments?advanced=1&staff=${actual[0].id}`);
-    await expect(receipt.getByRole("link",{name:"Wochenplan öffnen",exact:true})).toHaveAttribute("href","/de/school/more/timetable");
+    // The confirmed receipt is status-only; timetable has its canonical Admin entry.
+    await expect(receipt.getByRole("link")).toHaveCount(0);
+    await expect(detail.getByRole("link",{name:"Wochenplan öffnen",exact:true})).toHaveCount(0);
     expect(provisionWrites).toHaveLength(1);
     const read=staffSchema.parse((await fixtureApi(school,`/school/staff/${actual[0].id}`,{token,persona:"admin"})).payload.data);
     expect(read.accountId).toBe(actual[0].accountId);
@@ -197,7 +213,9 @@ test("the team workspace uses a dark compact directory and offers permanent-pass
     await follow.click();
     await expect(page).toHaveURL(url=>url.searchParams.get("staff")===created.id&&url.searchParams.get("class")===classroom.id);
     await expect(page.locator(`[data-staff-assignment-context="${created.id}"]`)).toContainText(teacherName);
+    await page.getByRole("button",{name:"Lehrkraft zuordnen",exact:true}).click();
     await expect(page.locator('select[name="staffId"]')).toHaveValue(created.id);
+    await expect(page.getByRole("combobox",{name:"Fach",exact:true})).toBeVisible();
     expect((await fixtureApi(school,`/school/classes/${classroom.id}/assignments`,{token,persona:"admin"})).payload.data).toEqual(beforeFollow);
     await page.goBack();
     await expect(page.locator("[data-staff-detail]")).toBeVisible();
@@ -210,7 +228,6 @@ test("the team workspace uses a dark compact directory and offers permanent-pass
     try {
       const reads=[
         `/api/v1/school/classes/${classroom.id}/assignments`,
-        "/api/v1/school/staff",
         "/api/v1/school/publishing-options",
       ].map(path=>classPage.waitForResponse(response=>
         new URL(response.url()).pathname===path&&response.request().method()==="GET",
@@ -226,7 +243,7 @@ test("the team workspace uses a dark compact directory and offers permanent-pass
       for(const response of otherReads) expect(response.status(),response.url()).toBe(200);
       await expect(classPage.getByRole("heading",{name:"Lehrkräfte dieser Klasse"})).toBeVisible();
       await expect(classPage.getByRole("region",{name:"Lehrkräfte dieser Klasse"}).getByText(teacherName,{exact:true})).toBeVisible();
-      await expect(classPage.getByRole("button",{name:"Lehrkraft zuweisen"})).toBeEnabled();
+      await expect(classPage.getByRole("link",{name:"Klasseneinsätze",exact:true})).toHaveAttribute("href",`/de/school/more/assignments?advanced=1&year=${year.id}&class=${classroom.id}`);
     }finally{await classPage.close();}
   }finally{await school.close();}
 });
@@ -246,28 +263,34 @@ test("classroom teacher management lives inside Klassen und Einschreibungen",asy
     ]);
     await page.goto(`/de/school/more/classes?year=${year.id}&class=${room.id}`);
     await expect(page.getByRole("heading",{name:"Lehrkräfte dieser Klasse"})).toBeVisible();
-    await page.getByRole("button",{name:"Lehrkraft zuweisen"}).click();
-    await expect(page.getByText("Klassenlehrkraft",{exact:true})).toHaveCount(0);
-    await expect(page.getByText("Fachlehrkraft",{exact:true})).toHaveCount(0);
-    await expect(page.getByRole("combobox",{name:"Fach",exact:true})).toHaveCount(0);
-    await expect(page.getByRole("combobox",{name:"Lehrkraft",exact:true})).toBeVisible();
-    await expect(page.getByText("Erweiterte Einstellungen")).toBeVisible();
-    await page.getByRole("combobox",{name:"Lehrkraft",exact:true}).selectOption({index:1});
-    const assignmentResponse=page.waitForResponse(response=>
-      response.url().includes(`/api/v1/school/classes/${room.id}/assignments`) &&
-      response.request().method()==="POST");
-    await page.getByRole("button",{name:"Zuordnung speichern"}).click();
-    const posted=await assignmentResponse;
-    expect(posted.status(),await posted.text()).toBe(201);
-    // A classroom now supports multiple teachers; the first assignment must not close the workflow.
-    const addTeacher=page.getByRole("button",{name:"Lehrkraft zuweisen"});
-    await expect(addTeacher).toBeEnabled();
+    const assignmentsLink=page.getByRole("region",{name:"Lehrkräfte dieser Klasse"}).getByRole("link",{name:"Klasseneinsätze",exact:true});
+    await expect(assignmentsLink).toHaveAttribute("href",`/de/school/more/assignments?advanced=1&year=${year.id}&class=${room.id}`);
+    await assignmentsLink.click();
+    await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/assignments"&&url.searchParams.get("advanced")==="1"&&url.searchParams.get("year")===year.id&&url.searchParams.get("class")===room.id);
+    await expect(page.getByRole("heading",{name:"Klasseneinsätze",exact:true})).toBeVisible();
+    const addTeacher=page.getByRole("button",{name:"Lehrkraft zuordnen",exact:true});
     await addTeacher.click();
-    const secondChoice=page.getByRole("combobox",{name:"Lehrkraft",exact:true});
-    await expect(secondChoice).toBeVisible();
-    await expect(secondChoice.locator("option")).not.toContainText(["Klassenlehrkraft","Fachlehrkraft"]);
-    await page.getByRole("button",{name:"Abbrechen",exact:true}).click();
-    await page.getByRole("link",{name:"Zuordnungen und Vertretungen"}).click();
+    const teacherChoice=page.getByRole("combobox",{name:"Lehrkraft",exact:true});
+    const subjectChoice=page.getByRole("combobox",{name:"Fach",exact:true});
+    await expect(teacherChoice).toBeVisible();
+    await expect(subjectChoice).toBeVisible();
+    await expect(page.getByRole("combobox",{name:"Aufgabe",exact:true})).toHaveCount(0);
+    const staff=(await fixtureApi(school,"/school/staff?limit=100",{token,persona:"admin"})).payload.data as {id:string;accountId:string}[];
+    const ids=await school.references();
+    const first=staff.find(p=>p.accountId===ids.teacher),second=staff.find(p=>p.accountId===ids["teacher-other"]);
+    if(!first||!second)throw Error("Missing exact synthetic staff");
+    const subjects=(await fixtureApi(school,"/school/subjects",{token,persona:"admin"})).payload.data as {id:string;code:string}[];
+    const fiqh=subjects.find(p=>p.code==="FIQH");if(!fiqh)throw Error("Missing exact synthetic subject");
+    await teacherChoice.selectOption(first.id);await subjectChoice.selectOption(fiqh.id);
+    const assignmentResponse=page.waitForResponse(response=>
+      new URL(response.url()).pathname===`/api/v1/school/classes/${room.id}/assignments`&&response.request().method()==="POST");
+    await page.getByRole("button",{name:"Speichern",exact:true}).click();
+    const posted=await assignmentResponse;expect(posted.status()).toBe(201);
+    const persisted=(await fixtureApi(school,`/school/classes/${room.id}/assignments`,{token,persona:"admin"})).payload.data;
+    expect(persisted.some((entry:{staffId:string;subjectId:string})=>entry.staffId===first.id&&entry.subjectId===fiqh.id)).toBe(true);
+    // Multiple teachers remain possible; the next form offers the second exact staff record.
+    await expect(addTeacher).toBeEnabled();await addTeacher.click();
+    await expect(teacherChoice.locator(`option[value="${second.id}"]`)).toHaveCount(1);
     await expect(page.getByRole("combobox",{name:"Aufgabe",exact:true})).toHaveCount(0);
   }finally{await school.close();}
 });
@@ -283,7 +306,7 @@ test("legacy primary and subject assignments render the volunteer only once",asy
     await page.goto(`/de/school/more/classes?year=${year.id}&class=${apple.id}`);
     await expect(page.getByRole("heading",{name:"Lehrkräfte dieser Klasse"})).toBeVisible();
     await expect(page.getByText("يوسف عبد الرحمن محمود",{exact:true})).toHaveCount(1);
-    await expect(page.getByRole("button",{name:"Lehrkraft zuweisen"})).toBeEnabled();
+    await expect(page.getByRole("region",{name:"Lehrkräfte dieser Klasse"}).getByRole("link",{name:"Klasseneinsätze",exact:true})).toHaveAttribute("href",`/de/school/more/assignments?advanced=1&year=${year.id}&class=${apple.id}`);
   }finally{await school.close();}
 });
 

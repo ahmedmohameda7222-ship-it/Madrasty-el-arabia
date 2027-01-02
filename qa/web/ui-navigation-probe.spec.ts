@@ -35,8 +35,8 @@ test("browser readiness proxy records repeated blocking independently of host po
   expect((await page.evaluate(collectNavigationProbe)).routeCommitMs).toBeNull();
 });
 
-test("Guardian account-menu probe waits for exact standalone Preferences and two usable frames",async({page})=>{
-  const caller="/ar/school/calendar",destination="/ar/account/preferences";
+for (const section of ["profile","preferences"] as const) test(`Guardian account-menu probe waits for exact standalone ${section} and two usable frames`,async({page})=>{
+  const caller="/ar/school/calendar",destination=`/ar/account/${section}`;
   // Harness regression only. The production shard exercises the real signed app.
   await page.route("http://127.0.0.1:4300"+caller,route=>route.fulfill({contentType:"text/html",body:`
     <div class="school-shell" data-persona="guardian" data-tabs-visible="true">
@@ -47,7 +47,8 @@ test("Guardian account-menu probe waits for exact standalone Preferences and two
     </div>`}));
   await page.goto(caller);
   const settings=page.getByRole("link",{name:"Settings"});
-  await settings.evaluate(installNavigationProbe,{primarySelector:'.reference-preferences select[name="theme"]',standalonePreferences:true});
+  await expect(settings.evaluate(installNavigationProbe,{standalonePreferences:true,standalonePath:`/ar/account/${section==="profile"?"preferences":"profile"}`})).rejects.toThrow("Expected the exact Guardian account-menu settings link");
+  await settings.evaluate(installNavigationProbe,{primarySelector:'.reference-preferences select[name="theme"]',standalonePreferences:true,standalonePath:destination});
   await settings.evaluate(node=>node.addEventListener("click",event=>{
     event.preventDefault();
     document.querySelector("dialog")?.removeAttribute("open");

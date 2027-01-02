@@ -322,7 +322,7 @@ private fun AdminFinanceMonth(model:IdentityViewModel,month:String,read:AsyncSta
             PolishGroup{
                 listOf(Triple("billedMinor",R.string.finance_report_billed,""),Triple("appliedMinor",R.string.finance_applied_metric,"applied"),Triple("outstandingMinor",R.string.finance_report_outstanding,"open")).forEachIndexed{index,(key,label,status)->
                     if(index>0)HorizontalDivider()
-                    val amount=if(totals.isEmpty())financeDisplayMoney(0,data.getString("currency")) else totals.joinToString("\n"){financeDisplayMoney(it.getLong(key),it.getString("currency"))}
+                    val amount=if(totals.isEmpty())financeDisplayMoney(0,data.getString("currency")) else totals.map{financeDisplayMoney(it.getLong(key),it.getString("currency"))}.joinToString("\n")
                     PolishRow(title=stringResource(label),subtitle=amount,modifier=Modifier.testTag("finance-overview-metric-$key"),enabled=canOpen,onClick={if(canOpen&&actor==model.session?.actor)openInvoices?.invoke(actual,status)})
                 }
             }

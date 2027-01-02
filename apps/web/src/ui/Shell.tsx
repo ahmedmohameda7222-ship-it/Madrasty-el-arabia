@@ -29,6 +29,7 @@ import { AccountIcon } from "./AccountIcon";
 import { profileReturn, invoiceListReturn } from "./contextual-back";
 import { MoreBackLink } from "./MoreBackLink";
 import { SchoolLink } from "./SchoolLink";
+import {useConfirmedAppearance} from "./confirmed-appearance";
 import { resolveSchoolTab, type Destination } from "./tab-ownership";
 import {parentHomeKinderDestination} from "@/features/school/parent-home-kinder-destination";
 import { ChatThreadCountsContext,useChatThreadCounts } from "@/features/comms/useChatUnreadCount";
@@ -88,11 +89,10 @@ export function SchoolHeader({ locale, children, brandHref, notificationSettings
         <div className="sheet-header">
           <button type="button" className="plain-button" data-sheet-close aria-keyshortcuts="ArrowUp ArrowDown" onClick={closeAccount}>{text.close}</button>
         </div>
-        <SchoolLink href={profileHref} className="group-row" onNavigate={closeAccount}>
+        <SchoolLink href={profileHref} className="group-row">
           <AccountIcon name="user"/>{profileLabelOverride??profileLabel}
         </SchoolLink>
-        {settingsHref && <SchoolLink href={settingsHref} className="group-row" aria-current={settingsCurrent?"page":undefined}
-          onNavigate={closeAccount}><AccountIcon name="settings"/>{settingsLabel}</SchoolLink>}
+        {settingsHref && <SchoolLink href={settingsHref} className="group-row" aria-current={settingsCurrent?"page":undefined}><AccountIcon name="settings"/>{settingsLabel}</SchoolLink>}
         {roleAction?.(closeAccount)}
       </NativeOverlay>}
     </header>
@@ -172,6 +172,7 @@ export function SchoolShell(props: {
   locale: Locale;
   children: ReactNode;
   theme?: Preferences["theme"];
+  themeRevision?: number;
   selectedScope?: ScopeChoice;
   scopePicker?: ReactNode;
   secondary?: { href: string; label: string }[];
@@ -255,7 +256,8 @@ function ScopedShell(props:Parameters<typeof SchoolShell>[0]) {
   return <ScreenModeProvider mode={mode}><WorkspaceShell {...props}/></ScreenModeProvider>;
 }
 
-function WorkspaceShell({ actor, locale, children, theme = "system", selectedScope, scopePicker, secondary, mayManageStudents, personas = NO_PERSONAS }: Parameters<typeof SchoolShell>[0]) {
+function WorkspaceShell({ actor, locale, children, theme:serverTheme = "system", themeRevision=0, selectedScope, scopePicker, secondary, mayManageStudents, personas = NO_PERSONAS }: Parameters<typeof SchoolShell>[0]) {
+  const theme=useConfirmedAppearance(actor,serverTheme,themeRevision);
   const text = dictionary(locale);
   const guardianSelection=useGuardianSelection();
   const threadCounts=useChatThreadCounts();

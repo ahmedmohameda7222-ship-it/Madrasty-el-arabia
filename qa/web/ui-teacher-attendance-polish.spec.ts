@@ -284,15 +284,14 @@ test("Teacher attendance keeps a full-size class selector and existing open-shee
       await page.screenshot({ path: `${directory}/attendance-open-action-${stage}.png`, animations: "disabled" });
     }
     const secondary = page.locator(".teacher-attendance-links > a");
-    const [drafts, history] = await Promise.all([secondary.first().boundingBox(), secondary.last().boundingBox()]);
-    expect(drafts).not.toBeNull();expect(history).not.toBeNull();
-    const separatedVertically=history!.y>=drafts!.y+drafts!.height-1||drafts!.y>=history!.y+history!.height-1;
-    const separatedHorizontally=history!.x>=drafts!.x+drafts!.width-1||drafts!.x>=history!.x+history!.width-1;
-    expect(separatedVertically||separatedHorizontally).toBe(true);
-    for(const bounds of [drafts!,history!]){
-      expect(bounds.width).toBeGreaterThanOrEqual(44);
-      expect(bounds.height).toBeGreaterThanOrEqual(44);
-    }
+    // Approved daily attendance removes the redundant standalone draft list.
+    await expect(secondary).toHaveCount(1);
+    await expect(secondary).toHaveText("Anwesenheitsverlauf");
+    await expect(secondary).toHaveAttribute("href",/\/school\/more\/attendance\/history\?historyCaller=attendance/);
+    const history=await secondary.boundingBox();
+    expect(history).not.toBeNull();
+    expect(history!.width).toBeGreaterThanOrEqual(44);
+    expect(history!.height).toBeGreaterThanOrEqual(44);
     const size=await classes.evaluate(element=>{
       const label=element.closest("label");
       if(!label)return null;
@@ -302,8 +301,7 @@ test("Teacher attendance keeps a full-size class selector and existing open-shee
     expect(size).not.toBeNull();
     expect(size!.height).toBeGreaterThanOrEqual(44);
     expect(size!.width).toBeGreaterThanOrEqual(size!.available-1);
-    await secondary.first().click({trial:true});
-    await secondary.last().click({trial:true});
+    await secondary.click({trial:true});
   } finally {
     await school.close();
   }

@@ -209,7 +209,7 @@ internal fun TimetableEditor(
     val candidates=(terms as? AsyncState.Ready)?.content?.filter {
         !it.getBoolean("revoked") && it.getString("classId")==classId && (it.getString("kind") != "subject" ||
             it.optString("subjectId") == subjectId&&!it.isNull("offeringId"))
-    }?.orEmpty()
+    }.orEmpty()
     val term = candidates.find { it.getString("id") == assignmentId }
 
     fun buildDirty()=building&&(pendingSave!=null||roomDraftDirty||yearId!=initialYear.orEmpty()||classId!=initialClass.orEmpty()||

@@ -28,7 +28,8 @@ test("Admin sees class list first, then a read-only class dashboard and student 
   }
   await signInAdmin(context,admin);
   await page.goto("/de/school/more/oversight");
-  await expect(page.getByRole("heading",{name:"Klassen",exact:true})).toBeVisible();
+  await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/classes");
+  await expect(page.getByRole("heading",{name:"Klassen und Einschreibungen",exact:true})).toBeVisible();
   await expect(page.getByRole("heading",{name:"Unterricht & Leistungen",exact:true})).toHaveCount(0);
   await page.getByRole("button",{name:new RegExp(apple.code)}).and(page.locator(".class-directory-row")).click();
   await page.getByRole("link",{name:"Unterricht & Leistungen",exact:true}).click();
@@ -60,7 +61,10 @@ test("Admin sees class list first, then a read-only class dashboard and student 
   await page.getByRole("button",{name:"Zurück zur Klasse"}).click();
   await expect(page.getByRole("heading",{name:"Unterricht & Leistungen",exact:true})).toBeVisible();
   await page.getByRole("button",{name:"Zurück zu Klassen"}).click();
-  await expect(page.getByRole("heading",{name:"Klassen",exact:true})).toBeVisible();
+  await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/classes"&&url.searchParams.get("class")===apple.id);
+  await expect(page.getByRole("heading",{name:apple.nameDe,exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Klassen",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Klassen und Einschreibungen",exact:true})).toBeVisible();
  }finally{await school.close();}
 });
 
@@ -71,15 +75,30 @@ test("Admin can open the monitoring dashboard directly from class administration
   const admin=await school.bearer("admin","admin");
   const {year,apple}=await setUpCalendar(school,admin);
   await signInAdmin(context,admin);
+  let releaseRoster!:()=>void;
+  const rosterGate=new Promise<void>(resolve=>{releaseRoster=resolve;});
+  const rosterRoute=`**/api/v1/school/classes/${apple.id}/roster?*`;
+  await page.route(rosterRoute,async route=>{await rosterGate;await route.continue();});
   await page.goto(`/de/school/more/classes?year=${year.id}&class=${apple.id}`);
   const link=page.getByRole("link",{name:"Unterricht & Leistungen"});
   await expect(link).toHaveAttribute("href",new RegExp(`/de/school/more/oversight\\?year=${year.id}&class=${apple.id}`));
+  try {
+   await expect(link).toBeDisabled();
+   await expect(link).toHaveAttribute("aria-busy","true");
+   await link.dispatchEvent("click");
+   await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/classes"&&url.searchParams.get("class")===apple.id);
+  } finally {releaseRoster();}
+  await expect(link).toBeEnabled();
+  await expect(link).not.toHaveAttribute("aria-busy","true");
   await link.click();
   // Dev webpack may compile a cold destination for longer than 5 seconds.
   await expect(page).toHaveURL(new RegExp(`/de/school/more/oversight\\?year=${year.id}&class=${apple.id}`),{timeout:performanceProduction?5000:20000});
   await expect(page.getByRole("heading",{name:"Unterricht & Leistungen",exact:true})).toBeVisible();
   await page.getByRole("button",{name:"Zurück zu Klassen"}).click();
-  await expect(page.getByRole("heading",{name:"Klassen",exact:true})).toBeVisible();
+  await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/classes"&&url.searchParams.get("class")===apple.id);
+  await expect(page.getByRole("heading",{name:apple.nameDe,exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Klassen",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Klassen und Einschreibungen",exact:true})).toBeVisible();
  }finally{await school.close();}
 });
 
@@ -113,6 +132,7 @@ test("Admin sees only announced exams for selected class; another class and teac
   await createExam(other,berryOffering.offeringId,"PRIVATE BERRY DRAFT EXAM",false);
   await signInAdmin(context,admin);
   await page.goto("/de/school/more/oversight");
+  await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/classes");
   await page.getByRole("button",{name:new RegExp(berry.code)}).and(page.locator(".class-directory-row")).click();
   await page.getByRole("link",{name:"Unterricht & Leistungen",exact:true}).click();
   const exams=page.getByRole("tab",{name:"Prüfungen und Noten",exact:true});

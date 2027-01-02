@@ -22,9 +22,12 @@ test("UI-T04-04 the actual unsigned news draft is preserved on Back cancel witho
     const title="Synthetischer ungespeicherter QA-Entwurf";
     await page.goto("/de/school/messages?section=feed");
     await expect(page.locator(".school-shell")).toHaveAttribute("data-platform",adapter);
-    await page.getByRole("link",{name:"Nachricht"}).click();
+    const create=page.locator("#admin-news-create");
+    await expect(create).toHaveAttribute("href","/de/school/more/news?create=1&from=updates");
+    await create.click();
+    await expect(page).toHaveURL(/\/school\/more\/news\?create=1&from=updates$/);
     const field=page.getByLabel("Titel",{exact:true});
-    await page.getByLabel("Zielgruppe").selectOption("school");
+    await page.getByRole("combobox",{name:"Zielgruppe",exact:true}).selectOption("school");
     await field.fill(title);
     await page.getByLabel("Text",{exact:true}).fill("Lokaler synthetischer Test ohne Veröffentlichung.");
     const back=page.getByRole("button",{name:"Zurück",exact:true});

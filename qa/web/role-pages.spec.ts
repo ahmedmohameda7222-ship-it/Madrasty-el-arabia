@@ -55,14 +55,17 @@ test("the desktop administrator can reach calendar and finances from the adminis
       await route.continue();
     });
     const hydratedRead=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/threads/count"&&response.request().method()==="GET");
-    const financeGroup=page.getByRole("region",{name:"Buchhaltung",exact:true});
-    const invoices=financeGroup.getByRole("link",{name:"Rechnungen",exact:true});
+    const financeEntry=page.locator("[data-admin-more]").getByRole("link",{name:"Finanzen",exact:true});
+    const invoices=page.getByRole("navigation",{name:"Buchhaltung",exact:true}).getByRole("link",{name:"Rechnungen",exact:true});
     try{
       await page.goto("/de/school/more",{waitUntil:"commit"});
       await expect.poll(()=>heldScripts).toBeGreaterThan(0);
-      await expect(invoices).toBeVisible();
+      await expect(financeEntry).toBeVisible();
     }finally{releaseScripts();}
     expect((await hydratedRead).status()).toBe(200);
+    await expect(financeEntry).toBeVisible();
+    await financeEntry.click();
+    await expect(page).toHaveURL(/\/de\/school\/more\/finance-reports(?:\?|$)/);
     await expect(invoices).toBeVisible();
     const invoiceRead=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/v1/finance/families"&&response.request().method()==="GET");
     await invoices.click();
@@ -79,7 +82,7 @@ test("the desktop administrator can reach calendar and finances from the adminis
     await expect(page.getByRole("heading",{name:"Familienrechnungen",exact:true})).toBeVisible();
     await more.click();
     await expect(page).toHaveURL("/de/school/more");
-    await expect(invoices).toBeVisible();
+    await expect(financeEntry).toBeVisible();
     await page.getByRole("link", { name: "Schuljahr und Kalender" }).click();
     await expect(page).toHaveURL(/\/de\/school\/more\/calendar$/);
     await expect(page.getByRole("main")).toBeVisible();

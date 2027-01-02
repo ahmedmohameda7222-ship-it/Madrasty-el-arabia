@@ -118,8 +118,8 @@ test("communication entry links remain inside their touch targets at 320px",asyn
   }finally{await school.close();}
 });
 
-// W21: Only an authoritative, unfiltered empty inbox offers a direct way to
-// start a conversation. Filtered emptiness remains a clear-filter task.
+// The approved compact inbox has one persistent, accessible new-message icon.
+// Filtered emptiness offers clear filters, not a second start-conversation CTA.
 test("confirmed empty inbox has a working start-conversation action",async({page,context})=>{
   const school=schoolFixtures();
   let isolated=false;
@@ -132,19 +132,30 @@ test("confirmed empty inbox has a working start-conversation action",async({page
     await context.addCookies([{name:"madrasty-session",value:token,url:localOrigin,httpOnly:true,sameSite:"Lax"}]);
     await page.setViewportSize({width:320,height:844});
     await page.goto("/de/school/messages");
-    const action=page.getByRole("link",{name:"Unterhaltung beginnen",exact:true});
+    const action=page.getByRole("link",{name:"Neue Nachricht",exact:true});
     await expect(page.locator(".inbox-panel [data-async-state='empty']")).toBeVisible({timeout:30000});
+    await expect(action).toHaveCount(1);
     await expect(action).toBeVisible();
+    await expect(action).toHaveClass(/comms-compose-action/);
+    await expect(page.locator("[data-inbox-start-conversation]")).toHaveCount(0);
     await expect(action).toHaveAttribute("href","/de/directory");
     expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     const search=page.locator('.inbox-search input[type="search"]');
     await search.fill("QA unmatched contact");
     await expect(page.locator(".inbox-panel [data-async-state='filtered-empty']")).toBeVisible({timeout:30000});
-    await expect(action).toHaveCount(0);
+    await expect(action).toBeVisible();
+    await expect(page.locator("[data-inbox-start-conversation]")).toHaveCount(0);
     await search.fill("");
+    await expect(page.locator(".inbox-panel [data-async-state='empty']")).toBeVisible({timeout:30000});
+    await expect(action).toHaveCount(1);
     await expect(action).toBeVisible({timeout:30000});
     await action.click();
     await expect(page).toHaveURL(/\/de\/directory(?:\?.*)?$/);
+    // The isolated parent has no class assignment; the canonical school office
+    // is still an authorized recipient. Navigation alone must not create a thread.
+    const office=page.locator(".comms-office-group").getByRole("button",{name:"Schulverwaltung",exact:true});
+    await expect(office).toBeVisible({timeout:30000});
+    await expect(office).toBeEnabled();
   }finally{
     try{await page.close();if(isolated)expect(await school.purgeUnused(school.collisionRun)).toBe(12);}
     finally{await school.close();}

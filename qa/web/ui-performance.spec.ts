@@ -121,8 +121,9 @@ for(const scenario of [
         console.log(`Navigation ${scenario.persona} ${iteration} ${tab}`);
         // Browser-monotonic click-to-DOM-feedback proxy (not physical display latency).
         await link.evaluate(installNavigationProbe,{
-          primarySelector:strict?primarySelector(scenario.persona,tab):undefined,
+          primarySelector:strict?primarySelector(scenario.persona,tab,baselineDiagnostic):undefined,
           standalonePreferences:accountMenuSettings&&tab==="more",
+          standalonePath:destination(tab),
         });
         requests.clear();counting=true;
         const started=performance.now();
@@ -150,12 +151,12 @@ for(const scenario of [
         await expect(main.locator('[data-async-state="loading"]')).toHaveCount(0,{timeout:30_000});
         if(strict){
           try{
-            await waitForPrimary(page,primarySelector(scenario.persona,tab),destination(tab));
+            await waitForPrimary(page,primarySelector(scenario.persona,tab,baselineDiagnostic),destination(tab));
             await page.waitForFunction(()=>((window as any).qaNavProbe?.readyFrames??0)>=2,undefined,{timeout:30_000});
             await expect(page).toHaveURL(new RegExp(destination(tab)+"(?:\\?.*)?$"));
           }catch(error){
             failedNavigation.push({tab,iteration,elapsedMs:Math.round(performance.now()-started),
-              actualPath:new URL(page.url()).pathname,reason:"Primary readiness: "+primarySelector(scenario.persona,tab)});
+              actualPath:new URL(page.url()).pathname,reason:"Primary readiness: "+primarySelector(scenario.persona,tab,baselineDiagnostic)});
             throw error;
           }
         }
@@ -178,7 +179,7 @@ for(const scenario of [
             coldPage.on("pageerror",error=>errors.push(error.message));
             if(network==="throttled")await throttle(fresh,coldPage);
             await coldPage.goto(localOrigin+destination(tab),{waitUntil:"domcontentloaded",timeout:20_000});
-            await waitForPrimary(coldPage,primarySelector(scenario.persona,tab),destination(tab));
+            await waitForPrimary(coldPage,primarySelector(scenario.persona,tab,baselineDiagnostic),destination(tab));
             // Browser-monotonic document navigation to a rendered primary-content frame.
             const readyMs=await coldPage.evaluate(()=>new Promise<number>(resolve=>requestAnimationFrame(()=>resolve(Math.round(performance.now())))));
             await expect(coldPage).toHaveURL(new RegExp(destination(tab)+"(?:\\?.*)?$"));

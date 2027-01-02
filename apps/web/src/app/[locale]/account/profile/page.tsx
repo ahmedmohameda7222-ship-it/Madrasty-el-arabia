@@ -24,7 +24,7 @@ export default async function ProfilePage({params,searchParams}:{params:Promise<
   }
   return <ProfileRouteFrame locale={locale} backHref={backHref}>
     <SchoolShell actor={{accountId:session.accountId,sessionId:session.sessionId,persona:session.activePersona,expiresAt:session.expiresAt}}
-      locale={locale} personas={session.personas} theme={settings.value.theme} mayManageStudents={mayManageStudents.value}>
+      locale={locale} personas={session.personas} theme={settings.value.theme} themeRevision={settings.value.revision} mayManageStudents={mayManageStudents.value}>
       <ProfileEditor locale={locale} initial={profile.value.value} initialConfirmedAt={profile.value.confirmedAt} staffSettings={{initial:{...settings.value,uiLocale:locale},session,returnTo:backHref}} adminRole={session.activePersona==="admin"&&rootAuthority.status==="fulfilled"?(rootAuthority.value?"root":"admin"):undefined}/>
     </SchoolShell>
   </ProfileRouteFrame>;

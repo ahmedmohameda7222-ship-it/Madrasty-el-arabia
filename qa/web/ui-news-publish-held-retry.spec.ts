@@ -68,7 +68,10 @@ test(teacherClass?"UI-T05-04 signed Admin class News holds (Teacher read-only) a
     await page.goto("/de/school/messages?section=feed");
     await expect(shell).toHaveAttribute("data-platform",adapter);
     await expect(shell).toHaveAttribute("data-persona",persona);
-    await activate(page.getByRole("link",{name:"Nachricht",exact:true}));
+    const create=page.locator("#admin-news-create");
+    await expect(create).toHaveAttribute("href","/de/school/more/news?create=1&from=updates");
+    await activate(create);
+    await expect(page).toHaveURL(/\/school\/more\/news\?create=1&from=updates$/);
     const title="QA News "+randomUUID().slice(0,8),body="Synthetische Nachricht für den Veröffentlichungstest.";
     // The label wraps a native select with visible option text. Its exact
     // accessible combobox name, unlike the text of the outer label node,

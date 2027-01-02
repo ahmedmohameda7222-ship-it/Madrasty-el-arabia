@@ -5,6 +5,17 @@ import { schoolFixtures } from "../fixtures/school";
 import { fixtureApi } from "./api";
 import { localOrigin, performanceProduction } from "./target";
 
+/** App Router may stream a notFound() boundary after sending HTTP 200.
+ * Require the rendered denial (not a success page with a permissive status).
+ */
+async function expectRetiredNotFound(page:Page,path:string,status:number|undefined) {
+ expect([200,404]).toContain(status);
+ await expect(page).toHaveURL(url=>url.pathname===path);
+ await expect(page.getByRole("heading",{name:"404",exact:true,level:1})).toBeVisible();
+ await expect(page.getByRole("heading",{name:"This page could not be found.",exact:true,level:2})).toBeVisible();
+ await expect(page.locator(".family-workspace,.family-import,input[type=file],a[href*='/students/import'],a[href*='family_imports']")).toHaveCount(0);
+}
+
 /** Only disposable signed fixture jobs; the app UI never uploads a file or reads a job. */
 export async function witnessRetiredImport(page:Page,context:BrowserContext,locale:"de"|"ar"="de",evidenceStem?:string) {
  const school=schoolFixtures();
@@ -52,8 +63,10 @@ export async function witnessRetiredImport(page:Page,context:BrowserContext,loca
   expect(accesses).toEqual([]);
   const teacher=await school.bearer("teacher","teacher");await bind(teacher);
   const denied=await page.goto(route+"/import?job="+job);
-  expect(denied?.status()).toBe(404);
-  await expect(page.locator(".family-import,input[type=file]")).toHaveCount(0);
+  await expectRetiredNotFound(page,route+"/import",denied?.status());
+  const deniedApi=await fixtureApi(school,`/school/family-imports/${job}/status`,{token:teacher,persona:"teacher",status:403});
+  expect(deniedApi.payload.error.code).toBe("forbidden");
+  expect((await fixtureApi(school,`/school/family-imports/${job}/status`,auth)).payload.data).toEqual(before.payload.data);
   expect(accesses).toEqual([]);
   await capture("teacher-denied");
   expect(writes).toEqual([]);
@@ -62,7 +75,7 @@ export async function witnessRetiredImport(page:Page,context:BrowserContext,loca
     await writeFile("qa-artifacts/ui-manifests/"+evidenceStem+".json",JSON.stringify({
       candidate:process.env.GITHUB_SHA??"local",locale,status:"owner-retired",replacement:"authorized-legacy-redirect",
       authorityReads:[before.response.status,after.response.status],writeAttempts:writes.length,unexpectedImportReads:accesses.length,
-      teacherStatus:denied!.status(),shots,
+      teacherStatus:denied!.status(),teacherRenderedNotFound:true,teacherApiStatus:deniedApi.response.status,shots,
     }));
   }
  } finally {await school.close();}
@@ -95,7 +108,9 @@ export async function witnessRetiredImportQueue(page:Page,context:BrowserContext
     await expect(page.getByText("Offene Familienimporte",{exact:true})).toHaveCount(0);
     await expect(page.locator('a[href*="family_imports"]')).toHaveCount(0);
   }
-  expect((await page.goto("/de/school/home/queues/family_imports"))?.status()).toBe(404);
+  const retiredQueue="/de/school/home/queues/family_imports";
+  const deniedQueue=await page.goto(retiredQueue);
+  await expectRetiredNotFound(page,retiredQueue,deniedQueue?.status());
   expect((await fixtureApi(school,`/school/family-imports/${job}/status`,auth)).payload.data).toEqual(saved);
  } finally {await school.close();}
 }

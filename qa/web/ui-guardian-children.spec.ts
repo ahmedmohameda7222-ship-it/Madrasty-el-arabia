@@ -129,7 +129,10 @@ test("single linked child has context on German desktop",async({page,context})=>
     await expect(heading).toHaveText(children[0].displayName);
     await expect(page.locator(".guardian-child-trigger")).toHaveCount(0);
     await expect(page.getByRole("link",{name:"Hausaufgaben",exact:true})).toBeVisible();
-    await expect(page.locator(".school-content .auth-card p").filter({hasText:"Schülernummer"})).toBeVisible();
+    const identity=page.locator(".guardian-child-identity");
+    await expect(identity).not.toContainText("Schülernummer");
+    await expect(identity).not.toContainText(children[0].studentNumber);
+    await expect(page.locator(".guardian-child-panel")).toHaveAttribute("data-children-scope",ids.ahmed);
     mkdirSync("qa-artifacts/ui-after",{recursive:true});
     await page.screenshot({path:"qa-artifacts/ui-after/UIX09-guardian-de-children-1280-initial.png",animations:"disabled"});
   } finally {await school.close();}

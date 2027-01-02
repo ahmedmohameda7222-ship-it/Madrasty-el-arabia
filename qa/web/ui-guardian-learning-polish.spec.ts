@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { setUpCalendar } from "../fixtures/calendar";
 import { schoolFixtures } from "../fixtures/school";
-import { localOrigin } from "../support/target";
+import { localOrigin, performanceProduction } from "../support/target";
 import {fixtureApi} from "../support/api";
 
 test.use({
@@ -14,7 +14,7 @@ test.use({
 });
 
 test("Parent learning selector keeps child scope and legacy report is retired", async ({ page, context, browserName }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   const school = schoolFixtures();
   try {
     await school.seed();
@@ -38,11 +38,20 @@ test("Parent learning selector keeps child scope and legacy report is retired", 
     await expect(page.locator("main .guardian-child-trigger")).toHaveCount(0);
 
     const report = await context.newPage();
-    await report.goto("/de/school/more/reports");
-    await expect(report).toHaveURL(url=>url.pathname==="/de/school/children");
-    await expect(report.locator(".guardian-child-panel")).toBeVisible({timeout:20000});
-    await expect(report.getByRole("link",{name:"Lernbericht",exact:true})).toHaveCount(0);
-    await expect(report.locator(".reference-report-panel")).toHaveCount(0);
+    try {
+      // Cold development route compilation in WebKit is not a user-facing
+      // production timeout. Verify the real unscoped legacy route redirects
+      // on the server and still exercise browser navigation with exact child.
+      const alias=await context.request.get(localOrigin+"/de/school/more/reports",{maxRedirects:0});
+      expect(alias.status()).toBe(307);
+      expect(new URL(alias.headers().location,localOrigin).pathname).toBe("/de/school/children");
+      await alias.dispose();
+      await report.goto(`/de/school/more/reports?child=${children[0].id}`);
+      await expect(report).toHaveURL(url=>url.pathname==="/de/school/children"&&url.searchParams.get("child")===children[0].id,{timeout:performanceProduction?5000:30000});
+      await expect(report.locator(".guardian-child-panel")).toHaveAttribute("data-children-scope",children[0].id,{timeout:20000});
+      await expect(report.getByRole("link",{name:"Lernbericht",exact:true})).toHaveCount(0);
+      await expect(report.locator(".reference-report-panel")).toHaveCount(0);
+    }finally{await report.close();}
 
   } finally {
     await school.close();
@@ -114,12 +123,23 @@ test("Arabic Parent curriculum keeps the course selector inside the viewport", a
     expect(await main.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
     const child=(await fixtureApi(school,"/me/children/"+ids.ahmed,{token})).payload.data;
     await expect(scope).toHaveText(child.displayName);
-    await expect(main.getByRole("heading",{name:"الفقه",exact:true})).toBeVisible();
-    const history=main.getByRole("button",{name:"سجل الدروس",exact:true});
-    await expect(history).toBeVisible();
-    expect((await history.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await history.click();
+    const offerings=(await fixtureApi(school,`/academics/offerings?childId=${ids.ahmed}`,{token,persona:"guardian"})).payload.data;
+    const fiqh=offerings.find((item:{subjectNameAr:string;currentEnrollment:boolean})=>item.subjectNameAr==="الفقه"&&item.currentEnrollment);
+    expect(fiqh).toBeTruthy();
+    const subject=main.getByRole("button",{name:"الفقه",exact:true});
+    await expect(subject).toHaveAttribute("id",`curriculum-${fiqh.id}-history`);
+    await expect(subject).toBeEnabled();
+    expect((await subject.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await subject.click();
+    const history=main.locator("[data-curriculum-history]");
+    await expect(history.getByRole("heading",{name:"الفقه",exact:true})).toBeVisible();
+    await expect(history.locator(":is(.parent-curriculum-history-groups,[data-async-state=empty])")).toBeVisible({timeout:25000});
     expect(await main.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+    await expect(scope).toHaveText(child.displayName);
+    const back=page.locator('button[data-academic-back="curriculum"]:visible');
+    await back.click();
+    await expect(subject).toBeVisible();
+    await expect(scope).toHaveText(child.displayName);
   } finally {
     await school.close();
   }
@@ -137,9 +157,21 @@ test("Parent pause summary remains readable before explicit confirmation", async
     await page.goto(`/de/school/more/enrollment-stops?student=${ids.ahmed}`);
     const summary = page.locator(".guardian-stop-months");
     await expect(summary).toBeVisible({ timeout: 25_000 });
-    await expect(summary.locator("dt")).toHaveCount(4);
-    await expect(page.getByText(/Die Schule muss den Antrag genehmigen/)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Pause mitteilen" })).toBeEnabled();
+    await expect(summary.locator("dt")).toHaveText(["Letzter Teilnahmemonat","Beginn der Pause","Dauer der Pause","Wiederaufnahme ab"]);
+    const options=(await fixtureApi(school,"/enrollment-stops/options",{token,persona:"guardian"})).payload.data;
+    const start=new Date(`${options.schoolMonth}-01T12:00:00Z`);
+    start.setUTCMonth(start.getUTCMonth()+1);
+    const pauseMonth=start.toISOString().slice(0,7);
+    start.setUTCMonth(start.getUTCMonth()+1);
+    await expect(summary.locator("dd")).toHaveText([options.schoolMonth,pauseMonth,"Ein Monat",start.toISOString().slice(0,7)]);
+    await expect(page.locator("#stop-request-child")).toHaveValue(ids.ahmed);
+    const warning=page.locator("#stop-request-warning");
+    await expect(warning).toContainText("ohne Genehmigung erfasst");
+    await expect(warning).toContainText("Der Beitrag für diesen Monat bleibt unverändert");
+    await expect(warning).toContainText("Für den Pausenmonat fällt kein regulärer Monatsbeitrag an");
+    await expect(warning).toContainText("Danach beginnt die Teilnahme automatisch wieder");
+    await expect(page.getByRole("button", {name:"Antrag genehmigen",exact:true})).toHaveCount(0);
+    await expect(page.getByRole("button", {name:"Pause mitteilen",exact:true})).toBeEnabled();
     await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
     expect(await page.getByRole("main").evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await page.evaluate(() => { document.documentElement.style.fontSize = ""; });

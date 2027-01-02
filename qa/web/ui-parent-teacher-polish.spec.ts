@@ -59,9 +59,13 @@ test("Parent iPhone nav floats clear of the last action and keeps all tabs opera
     }
 
     await expect(navigation.getByRole("link", { name: "Einstellungen", exact: true })).toHaveCount(0);
-    await page.locator(".school-header").getByRole("link", { name: "App-Einstellungen", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "App-Einstellungen", exact: true })).toBeVisible();
-    await navigation.getByRole("link", { name: "Kinder" }).click();
+    const header=page.locator(".school-header");
+    await header.getByRole("button", { name: "Profil", exact: true }).click();
+    await header.getByRole("link", { name: "Profil & Einstellungen", exact: true }).click();
+    await expect(page).toHaveURL(/\/de\/account\/profile(?:\?|$)/);
+    await expect(page.getByRole("heading", { name: "Einstellungen", exact: true })).toBeVisible();
+    await expect(navigation).toHaveCount(0);
+    await header.locator(".more-back-link").click();
     await expect(page).toHaveURL(/\/de\/school\/children(?:\?|$)/, { timeout: 20_000 });
     await expect(actions.last()).toBeInViewport({ timeout: 15_000 });
     await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
@@ -75,6 +79,11 @@ test("Parent iPhone nav floats clear of the last action and keeps all tabs opera
     }).toBe(true);
     await page.evaluate(() => { document.documentElement.style.removeProperty("font-size"); });
     await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/de\/school\/more\/finance-reports(?:\?|$)/, { timeout: 20_000 });
+    await expect(page.locator(".school-header-context .more-back-link")).toBeVisible();
+    await page.locator(".school-header-context .more-back-link").click();
+    await expect(page).toHaveURL(/\/de\/school\/children(?:\?|$)/, { timeout: 20_000 });
+    await navigation.getByRole("link", { name: "Kalender", exact:true }).click();
     await expect(page).toHaveURL(/\/de\/school\/calendar(?:\?|$)/, { timeout: 20_000 });
     const classPicker = page.getByRole("combobox", { name: "Klasse", exact: true });
     await expect(classPicker).toHaveCSS("border-top-left-radius", "14px", { timeout: 15_000 });

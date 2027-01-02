@@ -104,7 +104,12 @@ for (const route of ["/ar/school/more/calendar", "/ar/staff/access", "/ar/accoun
       await back.click();
       await expect(page,"Direct return from "+route).toHaveURL(security?"/ar/account/profile?returnTo=%2Far%2Fschool%2Fhome":preferences?"/ar/school/home":"/ar/school/more",{timeout:20_000});
       if(security)await expect(page.getByRole("heading",{name:"الملف الشخصي والإعدادات",exact:true})).toBeVisible();
-      else if(preferences)await expect(page.locator(".admin-start-hero")).toBeVisible();
+      else if(preferences){
+        const home=page.locator("[data-admin-home]");
+        await expect(home).toBeVisible();
+        await expect(home.locator('a[data-admin-home-card="classes"]')).toHaveAttribute("href","/ar/school/more/classes");
+        await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","admin");
+      }
       else {await expect(page.getByRole("heading",{name:"المزيد",exact:true})).toBeVisible();await expect(page.locator(".more-index")).toBeVisible();}
       stamp("More ready");
     }finally{
@@ -270,7 +275,7 @@ test("guardian finance starts in Kinder and retains canonical tab through direct
     await page.locator(".school-nav").getByRole("link",{name:"Kinder",exact:true}).click();
     await expect(page).toHaveURL(url=>url.pathname==="/de/school/children");
     await expect(selected).toHaveText("Kinder");
-    await expect(page.locator(".guardian-child-panel a")).toHaveCount(10);
+    await expect(page.locator(".guardian-child-panel a")).toHaveCount(declaredBaseline?10:9);
     await expect(page).toHaveURL(url=>url.pathname==="/de/school/children");
   }finally{console.log("CRITICAL JOURNEY TRACE "+JSON.stringify(criticalDiagnostics()));await school.close();}
 });

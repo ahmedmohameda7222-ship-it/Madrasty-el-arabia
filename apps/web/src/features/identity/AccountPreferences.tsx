@@ -2,13 +2,14 @@
 
 import { NativeButton, NativeScopeSelect } from "../../ui/NativeControls";
 import Link from "next/link";
-import {useRouter,useSearchParams} from "next/navigation";
+import {useSearchParams} from "next/navigation";
+import {publishConfirmedAppearance} from "@/ui/confirmed-appearance";
 import {noticeListHref,notificationPreferenceReturn} from "@/ui/Shell";
 import { PullToRefresh } from "@/ui/PullToRefresh";
 import { AccountIcon } from "@/ui/AccountIcon";
 import { Icon } from "@/ui/Icon";
 import { SessionControls } from "./SessionControls";
-import { useEffect,useLayoutEffect, useId, useRef, useState, useTransition, type FormEvent } from "react";
+import { useEffect,useLayoutEffect, useId, useRef, useState, type FormEvent } from "react";
 import { appearanceSchema, preferencesSchema, type Locale, type Preferences, type SchoolSession } from "@madrasty/contracts";
 import { ApiResponseError, requestApi } from "@/api/client";
 import { useSchoolCommand } from "@/api/commands";
@@ -35,8 +36,8 @@ const words = {
 export function AccountPreferences({ locale, initial, session, returnTo, embedded=false,singleLanguage=false,onDraftChange,onWorkingChange }: { locale: Locale; initial: Preferences; session:SchoolSession; returnTo:string; embedded?:boolean;singleLanguage?:boolean;onDraftChange?:(value:boolean)=>void;onWorkingChange?:(value:boolean)=>void }) {
   const labels = words[locale], text = dictionary(locale), actor = useAccountScope();
   const {select:selectLanguage,pending:languagePending}=usePresentationLanguage();
-  const router=useRouter();
-  const [themePending,startThemeRefresh]=useTransition();
+  const mounted=useRef(false);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[]);
   const ar=locale==="ar";
   const back=encodeURIComponent(returnTo);
   const noticeReturn=notificationPreferenceReturn(locale,useSearchParams().get("returnTo"));
@@ -58,7 +59,7 @@ export function AccountPreferences({ locale, initial, session, returnTo, embedde
   const hasDraft=value.theme!==confirmed.current.theme||value.correspondenceLocale!==confirmed.current.correspondenceLocale;
   useLayoutEffect(()=>onDraftChange?.(hasDraft),[hasDraft,onDraftChange]);
   const [deviceWorking,setDeviceWorking]=useState(false);
-  const working=pending||languagePending||themePending||deviceWorking;
+  const working=pending||languagePending||deviceWorking;
   useLayoutEffect(()=>onWorkingChange?.(working),[working,onWorkingChange]);
   const [feedback, setFeedback] = useState<{ failed: boolean; message: string }>();
   const [stale, setStale] = useState(false);
@@ -77,14 +78,13 @@ export function AccountPreferences({ locale, initial, session, returnTo, embedde
   }
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if(!interactive||stale||languagePending||themePending)return;
+    if(!interactive||stale||languagePending)return;
     void operation(async () => {
       const next = await command("/account/preferences","PATCH",{...value,uiLocale:locale},preferencesSchema);
-      if (next.uiLocale !== locale) selectLanguage(next.uiLocale);
-      document.documentElement.dataset.theme = next.theme;
-      // A confirmed preference must outlive the account route. Invalidate the
-      // cached signed school layout so returning cannot restore its old theme.
-      if(next.uiLocale===locale&&next.theme!==confirmed.current.theme)startThemeRefresh(()=>router.refresh());
+      // No router refresh: a delayed theme response may otherwise race a later navigation.
+      // Commit only server-confirmed appearance to the current account partition/revision.
+      publishConfirmedAppearance(actor,next);
+      if(mounted.current&&next.uiLocale!==locale)selectLanguage(next.uiLocale);
       confirmed.current=next;
       setValue(next);
       setFeedback({ failed: false, message: text.saved });
@@ -101,10 +101,7 @@ export function AccountPreferences({ locale, initial, session, returnTo, embedde
         headers:{"X-School-Persona":actor.persona},
       });
       const previous=confirmed.current;
-      if(data.theme!==previous.theme){
-        document.documentElement.dataset.theme=data.theme;
-        startThemeRefresh(()=>router.refresh());
-      }
+      publishConfirmedAppearance(actor,data);
       confirmed.current={...data,uiLocale:locale};
       setValue(current=>({
         ...data,uiLocale:locale,
@@ -116,12 +113,12 @@ export function AccountPreferences({ locale, initial, session, returnTo, embedde
   }
 
   return <PullToRefresh locale={locale} refreshing={refreshing} onRefresh={refresh}
-    disabled={embedded||!interactive||hasDraft||languagePending||themePending||manualRefresh||(pending&&!refreshing)}>
+    disabled={embedded||!interactive||hasDraft||languagePending||manualRefresh||(pending&&!refreshing)}>
     {!embedded&&<h1>{labels.title}</h1>}
     <div className="reference-preferences">
       <section>
         <h2 className="reference-preference-heading">{embedded?(ar?"الإعدادات":"Einstellungen"):(ar?"عام":"Allgemein")}</h2>
-        <form className="auth-form reference-preference-form" onSubmit={save} aria-busy={pending||themePending}>
+        <form className="auth-form reference-preference-form" onSubmit={save} aria-busy={pending}>
           <div className="account-preference-field"><Icon name="globe"/><label htmlFor={mailId+"-ui"}>{labels.ui}</label><NativeScopeSelect id={mailId+"-ui"} value={locale} disabled={!interactive||languagePending||pending||singleLanguage&&hasDraft} onChange={event=>selectLanguage(event.target.value as Locale)}><option value="ar" lang="ar">العربية</option><option value="de" lang="de">Deutsch</option></NativeScopeSelect><Icon name="chevronDown"/></div>
           {!singleLanguage&&<div className="account-preference-field"><Icon name="messages"/><label htmlFor={mailId}>{labels.mail}</label><NativeScopeSelect id={mailId} name="correspondenceLocale" disabled={!interactive||pending} value={value.correspondenceLocale}
             onChange={event=>{const correspondenceLocale=event.target.value as Locale;setValue(current=>({...current,correspondenceLocale}));}}>
@@ -133,7 +130,7 @@ export function AccountPreferences({ locale, initial, session, returnTo, embedde
           }}>
             {appearanceSchema.options.map(theme=><option key={theme} value={theme}>{labels[theme]}</option>)}
           </NativeScopeSelect><Icon name="chevronDown"/></div>
-          <NativeButton type="submit" variant="primary" busy={pending&&!refreshing} busyLabel={text.pending} disabled={!interactive||pending||stale||themePending||embedded&&!hasDraft}>{labels.save}</NativeButton>
+          <NativeButton type="submit" variant="primary" busy={pending&&!refreshing} busyLabel={text.pending} disabled={!interactive||pending||stale||embedded&&!hasDraft}>{labels.save}</NativeButton>
           {singleLanguage&&hasDraft&&<NativeButton type="button" disabled={working} onClick={()=>{setValue({...confirmed.current,uiLocale:locale});setFeedback(undefined)}}>{ar?"إلغاء التغييرات":"Änderungen verwerfen"}</NativeButton>}
           {(stale||feedback?.failed||manualRefresh)&&<NativeButton type="button" busy={refreshing&&manualRefresh} busyLabel={text.loading} disabled={pending} onClick={()=>refresh(true)}>{labels.refresh}</NativeButton>}
           {feedback&&<p role={feedback.failed?"alert":"status"}>{feedback.message}</p>}

@@ -139,12 +139,21 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
      const legacy=await context.newPage();try{await legacy.goto("/de/account/preferences?returnTo=%2Fde%2Fschool%2Fhome");await expect(legacy).toHaveURL(/\/account\/profile/);await expect(legacy.getByRole("heading",{name:title,exact:true})).toBeVisible();}finally{await legacy.close();}
    }
    await main.getByRole("link",{name:"Passwort ändern",exact:true}).click();
+   await expect(page).toHaveURL(/\/account\/security\?[^#]*action=password/);
    const fields=page.locator(".password-field input");
    await expect(fields).toHaveCount(3);
    await fields.nth(0).fill("qa-current-example");
    await fields.nth(1).fill("Aa1!Example");
    await fields.nth(2).fill("Aa1!Different");
-   await page.getByRole("button",{name:"Passwort anzeigen",exact:true}).first().click();
+   const eye=page.locator('button[aria-controls="change-currentPassword"]');
+   await expect(eye).toBeEnabled();
+   await expect(eye).toHaveAccessibleName("Passwort anzeigen");
+   await eye.click();
+   await expect(fields.nth(0)).toHaveAttribute("type","text");
+   await expect(fields.nth(0)).toHaveValue("qa-current-example");
+   await eye.press("Enter");
+   await expect(fields.nth(0)).toHaveAttribute("type","password");
+   await eye.click();
    await expect(fields.nth(0)).toHaveAttribute("type","text");
    let requests=0;
    page.on("request",r=>{if(r.method()==="POST"&&new URL(r.url()).pathname==="/api/v1/auth/password-change")requests++});
@@ -192,6 +201,7 @@ test("guardian settings contain only app preferences and Kinder omits redundant 
    expect((await response).status()).toBe(200);
    const saved=(await fixtureApi(school,preferencePath,{token,persona:"guardian"})).payload.data;
    expect(saved.correspondenceLocale).toBe(stored.correspondenceLocale);expect(saved.theme).toBe(t);
+   await expect(page.locator(".school-shell")).toHaveAttribute("data-theme",t);
   }
   await saveTheme(selectedTheme);
   try{await page.reload();await expect(theme).toHaveValue(selectedTheme)}finally{await saveTheme(originalTheme)}

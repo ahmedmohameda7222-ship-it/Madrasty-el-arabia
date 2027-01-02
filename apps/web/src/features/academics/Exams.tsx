@@ -76,7 +76,10 @@ function ParentExamGroup({locale,child,group,version,scopeReady,open,active}:{lo
   const page=useAcademicPage(lease.current!==undefined?`/academics/exams?limit=25&childId=${encodeURIComponent(child)}&group=${group}`:null,examRows,lease.current??version,true,true);
   const raw=page.visible?.items,rows=raw&&scopedExamRows(raw,undefined,true,group);
   const guardianExamCurrent=scopeReady&&active&&!!rows&&page.visible?.refresh===version&&!page.visible.error&&!page.busy&&page.notice===undefined;
-  return <section hidden={!active} style={!active?{display:"none"}:undefined} className="reference-exam-section"><h2>{groupHeading(locale,group)}</h2>{rows?.length===0&&page.visible?.cursor?<><p role="status">{locale==="de"?"Weitere Einträge werden geprüft.":"جارٍ التحقق من المزيد من السجلات."}</p><NativeButton disabled={!guardianExamCurrent} busy={page.busy} onClick={()=>void page.more()}>{locale==="de"?"Weitere anzeigen":"عرض المزيد"}</NativeButton></>:<ExamPageFeedback locale={locale} page={page} rows={rows} current={guardianExamCurrent}>{items=>{
+  // Keep the visited group's read lease mounted for pagination/re-entry, but a
+  // never-opened or covered group has no loading surface: its null path cannot settle.
+  if(!active)return null;
+  return <section className="reference-exam-section"><h2>{groupHeading(locale,group)}</h2>{rows?.length===0&&page.visible?.cursor?<><p role="status">{locale==="de"?"Weitere Einträge werden geprüft.":"جارٍ التحقق من المزيد من السجلات."}</p><NativeButton disabled={!guardianExamCurrent} busy={page.busy} onClick={()=>void page.more()}>{locale==="de"?"Weitere anzeigen":"عرض المزيد"}</NativeButton></>:<ExamPageFeedback locale={locale} page={page} rows={rows} current={guardianExamCurrent}>{items=>{
     return <div>
       <ul className="reference-exam-group" role="list">{items.map(item=><li key={item.id}><button type="button" id={`exam-${group}-row-${item.id}`} className="reference-exam-row"
         aria-disabled={!guardianExamCurrent||undefined} onClick={event=>{if(guardianExamCurrent)open(item,event.currentTarget,event.detail===0);}}>
@@ -251,7 +254,7 @@ function ExamList({locale,revision,initial,child,offering,canPlan,offeringContex
           {teacher&&offering&&canPlan&&<NativeButton id="exam-create" variant="primary" disabled={!examCreateReady}
             onClick={event=>{if(examCreateReady){capture(event.currentTarget,event.detail===0);setExamCreateScope(offering);setNotice("");}}}>{locale==="ar"?"+ امتحان":"+ Prüfung"}</NativeButton>}
         </div>}
-      {child?parentExamGroups.map(group=><ParentExamGroup key={group} locale={locale} child={child} group={group} version={version} scopeReady={scopeReady} open={open} active={guardianView===group}/>):
+      {child?parentExamGroups.map(group=><ParentExamGroup key={group} locale={locale} child={child} group={group} version={version} scopeReady={scopeReady} open={open} active={!preserveExamBrowse&&guardianView===group}/>):
         examPath&&<ExamPageFeedback locale={locale} page={page} rows={rows} current={current}>{items=><TeacherExamRows locale={locale} items={items} current={current} more={!!page.visible?.cursor} open={open}/>}</ExamPageFeedback>}
     </div></div>
     {examCreateScope&&<TeacherExamCreate key={examCreateScope} locale={locale} offering={examCreateScope} context={offeringContext??""}

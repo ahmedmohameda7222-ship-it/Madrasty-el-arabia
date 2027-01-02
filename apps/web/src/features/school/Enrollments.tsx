@@ -287,7 +287,10 @@ export function ClassWorkspace({ locale, manageClasses, manageEnrollment, manage
         {current && manageClasses && <Link className="plain-button" href={`/${locale}/school/more/timetable?year=${yearId}&class=${current.id}&returnToClass=1${current.rosterDate?`&weekOf=${current.rosterDate}`:""}`}>
           {locale === "ar" ? "افتح جدول الفصل" : "Wochenplan der Klasse öffnen"}
         </Link>}
-        {current && canMonitor && <Link className="plain-button" href={`/${locale}/school/more/oversight?year=${yearId}&class=${current.id}`}>
+        {current && canMonitor && <Link className="plain-button" href={`/${locale}/school/more/oversight?year=${yearId}&class=${current.id}`}
+          aria-disabled={pending||rosterRestoring||undefined} aria-busy={pending||rosterRestoring||undefined}
+          style={pending||rosterRestoring?{background:"var(--disabled-container)",color:"var(--on-disabled)",cursor:"default"}:undefined}
+          onClick={event=>{if(pending||rosterRestoring)event.preventDefault();}}>
           {locale==="ar"?"التدريس والنتائج":"Unterricht & Leistungen"}
         </Link>}
       </div>}

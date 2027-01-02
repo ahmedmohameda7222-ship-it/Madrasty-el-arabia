@@ -91,7 +91,6 @@ import de.madrasty.app.identity.HttpFailure
 import de.madrasty.app.identity.IdentityViewModel
 import de.madrasty.app.ui.AsyncSurface
 import de.madrasty.app.ui.AsyncState
-import de.madrasty.app.ui.Persona
 import de.madrasty.app.ui.SkeletonRegion
 import de.madrasty.app.ui.SkeletonShape
 import de.madrasty.app.ui.isolate

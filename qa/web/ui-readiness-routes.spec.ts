@@ -102,7 +102,7 @@ for(const role of roles){
             try{
               await profile.setViewportSize({width:390,height:844});
               await profile.goto(href);
-              await expect(profile.locator(".guardian-child-panel a.guardian-child-action")).toHaveCount(10,{timeout:30_000});
+              await expect(profile.locator(".guardian-child-panel a.guardian-child-action")).toHaveCount(9,{timeout:30_000});
               targets.push(...await linkTargets(profile,".guardian-child-panel a.guardian-child-action","authorized child profile"));
             }finally{await profile.close();}
           }

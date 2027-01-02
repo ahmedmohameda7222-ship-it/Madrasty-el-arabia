@@ -18,3 +18,13 @@ test("guardian exam history is one authority-scoped descending page, not two par
  assert.match(native,/examGroups=listOf\("upcoming","history"\)/);
  assert.match(native,/guardianView by remember\(actor,child\)\{mutableStateOf\("upcoming"\)\}/);
 });
+
+test("Guardian exam detail and inactive group never render a dormant loading state; visited page leases remain retained",()=>{
+ const web=read("apps/web/src/features/academics/Exams.tsx","utf8");
+ const group=web.slice(web.indexOf("function ParentExamGroup("),web.indexOf("export function Exams("));
+ assert.match(group,/if\(scopeReady&&active\)lease\.current=version;/);
+ assert.match(group,/useAcademicPage\(lease\.current!==undefined\?`\/academics\/exams\?limit=25&childId=\$\{encodeURIComponent\(child\)\}&group=\$\{group\}`:null,examRows,lease\.current\?\?version,true,true\)/);
+ assert.match(group,/if\(!active\)return null;\s*return <section className="reference-exam-section">/);
+ assert.match(web,/active=\{!preserveExamBrowse&&guardianView===group\}/);
+ assert.match(web,/useTimetableRead\(id\?`\/academics\/exams\/\$\{id\}\$\{child\?`\?childId=/);
+});
