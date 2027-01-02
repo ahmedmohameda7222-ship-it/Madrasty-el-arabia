@@ -65,13 +65,19 @@ test(teacherClass?"UI-T05-04 signed Admin class News holds (Teacher read-only) a
     const activate=async(control:ReturnType<typeof page.getByRole>)=>{
       if(adapter==="web")await control.click();else await control.tap();
     };
-    await page.goto("/de/school/messages?section=feed");
+    const [publishingRead]=await Promise.all([
+      page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/school/publishing-options"&&r.request().method()==="GET",{timeout:30000}),
+      page.goto("/de/school/more/updates",{waitUntil:"domcontentloaded"}),
+    ]);
+    expect(publishingRead.ok(),"current publishing-options request must succeed").toBe(true);
+    expect((await publishingRead.json()).data.schoolWide).toBe(true);
+    await expect(page).toHaveURL(/\/de\/school\/more\/updates(?:\?|$)/,{timeout:30000});
     await expect(shell).toHaveAttribute("data-platform",adapter);
     await expect(shell).toHaveAttribute("data-persona",persona);
     const create=page.locator("#admin-news-create");
-    await expect(create).toHaveAttribute("href","/de/school/more/news?create=1&from=updates");
+    await expect(create).toHaveAttribute("href","/de/school/more/news?create=1&from=updates",{timeout:30000});
     await activate(create);
-    await expect(page).toHaveURL(/\/school\/more\/news\?create=1&from=updates$/);
+    await expect(page).toHaveURL(/\/school\/more\/news\?create=1&from=updates$/,{timeout:30000});
     const title="QA News "+randomUUID().slice(0,8),body="Synthetische Nachricht für den Veröffentlichungstest.";
     // The label wraps a native select with visible option text. Its exact
     // accessible combobox name, unlike the text of the outer label node,

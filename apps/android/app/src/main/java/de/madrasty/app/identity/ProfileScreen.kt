@@ -391,8 +391,12 @@ private fun TeacherProfileBrowse(
     // SchoolNavigation; wait for actual content before moving focus to its action.
     val credentialFocus=securityReturn?.let{"security:${it.action}"}
     var restored by remember(securityReturn){mutableStateOf(securityReturn==null)}
-    LaunchedEffect(securityReturn,profile,teaching){
-        if(!restored&&profile!=null&&(admin||parent||(teaching !is AsyncState.InitialLoading&&teaching !is AsyncState.Refreshing))){
+    // The Settings and device sections precede the credential controls. Their
+    // initial skeletons have different heights; consuming the one-use return
+    // anchor before both reads settle can leave the focused row offscreen.
+    var settingsLayoutSettled by remember(model.session?.actor){mutableStateOf(false)}
+    LaunchedEffect(securityReturn,profile,teaching,settingsLayoutSettled,refreshing){
+        if(!restored&&profile!=null&&settingsLayoutSettled&&!refreshing&&(admin||parent||(teaching !is AsyncState.InitialLoading&&teaching !is AsyncState.Refreshing))){
             withFrameNanos{};scroll.scrollTo(securityReturn?.offset?.coerceIn(0,scroll.maxValue)?:0);restored=true
         }
     }
@@ -432,7 +436,7 @@ private fun TeacherProfileBrowse(
                 }
             }
             }
-            TeacherProfilePreferences(model,if(german)"de" else "ar",onSettingsBlocked,onSettingsWorking,singleLanguage=admin||parent,onDraftChange=onSettingsDraft)
+            TeacherProfilePreferences(model,if(german)"de" else "ar",onSettingsBlocked,onSettingsWorking,singleLanguage=admin||parent,onDraftChange=onSettingsDraft,onLayoutSettled={settingsLayoutSettled=it})
             Text(stringResource(R.string.teacher_profile_account),Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
             PolishGroup {
                 ProfileRestoreFocus(credentialFocus=="security:password"&&restored&&actionEnabled,onRestored,reveal=true){modifier->

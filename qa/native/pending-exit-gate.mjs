@@ -16,7 +16,7 @@ export function createPendingExitGate(kind,waitForPrivateRelease,{discard=false}
     async beforeForward({method,url}){
       const capture=kind==='voice'&&method==='PUT'?voicePath.exec(url):null;
       const matches=kind==='voice'?capture!==null:kind==='profile'?method==='PATCH'&&url==='/api/v1/account/profile':
-        method==='POST'&&url===(kind==='publication'?'/api/v1/events':'/api/v1/finance/receipts');
+        method==='POST'&&url===(kind==='publication'?'/api/v1/events/publish':'/api/v1/finance/receipts');
       if(!matches)return;
       seen++;
       assert.equal(seen,1,'The guarded synthetic operation must reach the transport once');

@@ -154,7 +154,22 @@ class NativeAssessmentPublicationOwnerTest {
                 touch(button("Prüfungspunkte"));val before=list(root()+"/marks?limit=30");assertEquals(setOf(child,sibling),before.map{it.getString("studentId")}.toSet());assertTrue(before.all{it.isNull("score")&&it.isNull("publishedId")})
                 val target=before.single{it.getString("studentId")==child};val siblingRow=before.single{it.getString("studentId")==sibling}
                 shown(within("exam-mark-row-$child",hasText(target.getString("studentNumber"),substring=true)))
-                touch(within("exam-mark-row-$child",button("Punktzahl erfassen")));shown(field("Punkte")).performTextReplacement("0");touch(button("Speichern"));shown(text("Punktzahl gespeichert."))
+                assertTrue("Exact pupil must have current mark authority",target.getBoolean("canMark"))
+                stage("exact-mark-editor-open"){
+                    touch(within("exam-mark-row-$child",button("Punktzahl erfassen")))
+                    shown(heading("Punktzahl erfassen") and hasText(target.getString("studentName"),substring=true))
+                }
+                stage("exact-mark-zero-entry"){
+                    val points=shown(field("Punkte") and isEnabled())
+                    points.performTextReplacement("0");points.assertTextContains("0")
+                    // The focused decimal IME can cover physical coordinates of
+                    // the action. Activate the actual accessible enabled Save,
+                    // not a screen coordinate behind the IME; provider readback
+                    // below must still prove the precise score and pupil.
+                    val save=shown(button("Speichern") and hasClickAction() and isEnabled())
+                    save.assertIsEnabled().performClick()
+                }
+                stage("exact-mark-zero-receipt"){shown(text("Punktzahl gespeichert."))}
                 val after=list(root()+"/marks?limit=30");val zero=after.single{it.getString("studentId")==child};assertEquals(0.0,zero.getDouble("score"),0.0);assertTrue(zero.isNull("publishedId"));assertTrue(zero.getBoolean("readyToPublish"));assertEquals(siblingRow.toString(),after.single{it.getString("studentId")==sibling}.toString())
             }
             signOut();signIn("guardian-ar",Persona.Guardian)
@@ -216,7 +231,12 @@ class NativeAssessmentPublicationOwnerTest {
                 assertEquals(initial.toString(),obj(root).toString());screenshot("w25-evaluation-review")
                 touch(button("Veröffentlichung bestätigen"));shown(text("Beurteilung veröffentlicht."));val published=obj(root)
                 assertFalse(published.isNull("publishedId"));assertEquals(initial.getInt("revision")+1,published.getInt("revision"));assertEquals(reviewed,published.getString("strengths"));assertEquals(5,published.getInt("participation"));assertTrue(published.isNull("preparation"))
-                shown(hasText(initial.getString("studentName"),substring=true) and hasText("Veröffentlicht",substring=true) and hasClickAction())
+                val publishedRow=hasText(initial.getString("studentName"),substring=true) and
+                    hasText("Beurteilung veröffentlicht",substring=true) and hasClickAction() and isEnabled()
+                shown(publishedRow).assertIsEnabled()
+                // The exact published pupil is visible and no stale open status
+                // survives after the signed result readback.
+                compose.onAllNodes(hasText(initial.getString("studentName"),substring=true) and hasText("Noch offen",substring=true) and hasClickAction()).assertCountEquals(0)
             }
             signOut();signIn("guardian-ar",Persona.Guardian);val public=obj("$root?childId=$child");assertEquals(reviewed,public.getString("strengths"));assertEquals(5,public.getInt("participation"));assertEquals(5,public.getInt("understanding"));assertTrue(public.isNull("preparation"));assertFalse(public.getBoolean("canEdit"));denied("$root?childId="+a.getString("otherChildId"))
             canonical("evaluation",id,child);compose.waitUntil(25_000){nav.value.page==WorkspacePage.Evaluations(child,id)};shown(heading(title));shown(hasText(reviewed,substring=true));compose.onAllNodes(hasText(old,substring=true)).assertCountEquals(0);screenshot("w25-evaluation-family")

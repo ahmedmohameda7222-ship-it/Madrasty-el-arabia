@@ -10,6 +10,7 @@ import de.madrasty.app.school.scheduleRead
 import de.madrasty.app.school.Submit
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -21,6 +22,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import android.net.Uri
 import androidx.compose.foundation.layout.FlowRow
@@ -219,6 +221,8 @@ private fun SimpleInvoicePayment(model:IdentityViewModel,setup:JSONObject,initia
     val initialMethod=if(setup.getBoolean("cashEnabled"))"cash" else "bank"
     val initialAmount=financePlainAmount(outstanding,currency)
     val attempt=remember(recoveryStore,recoveryScopes){MountedReceiptAttempt(recoveryStore,recoveryScopes.single{it.mode==ReceiptRecoveryMode.Simple},recoveryScopes)}
+    val formScope=rememberCoroutineScope()
+    var posting by remember(invoiceId){mutableStateOf(false)}
     var baseline by remember(invoiceId){mutableIntStateOf(activeRevision)}
     var method by remember{mutableStateOf(initialMethod)}
     var date by remember{mutableStateOf(today)}
@@ -314,44 +318,43 @@ private fun SimpleInvoicePayment(model:IdentityViewModel,setup:JSONObject,initia
         }){Text(stringResource(if(originalChanged)R.string.receipt_accept_updated_invoice else R.string.retry))}
     }
     val validForm=minor!=null&&minor>0L&&refValid&&dateValid&&(method!="cash"||setup.getBoolean("cashEnabled"))
-    val ready=!pending&&paymentCurrent&&(freezeAttempt!=null||!originalChanged&&!reloadRequired&&validForm&&!unavailable)
+    val ready=!pending&&!posting&&paymentCurrent&&(freezeAttempt!=null||!originalChanged&&!reloadRequired&&validForm&&!unavailable)
     val actionLabel=if(freezeAttempt==null)R.string.receipt_confirm_payment else R.string.receipt_retry_same_payment
-    @Composable fun confirm(){
-        val exchange:suspend ()->Unit={
-            focus.clearFocus(force=true);keyboard?.hide()
-            if(accountCurrent()&&activeRead){
-                val claim=freezeAttempt?:NativePaymentClaim(JSONObject().put("externalReceiptRef",ref).put("receivedDate",date)
-                    .put("method",method).put("currency",currency).put("amountMinor",minor).put("verified",true)
-                    .put("allocations",JSONArray().put(JSONObject().put("invoiceId",invoiceId).put("invoiceRevision",initial.getInt("revision")).put("amountMinor",minor))),
-                    invoiceId,initial.getInt("revision"),outstanding)
-                onPending(true);message=null
-                try{
-                    val posted=model.postRecoverableReceipt(attempt,claim.input,accountCurrent)
-                    if(accountCurrent()){
-                        if(!nativeSimplePostingMatches(posted,claim)){
-                            freezeAttempt=null;ambiguous=true;message=R.string.receipt_proof_mismatch
-                        }else{
-                            // Submit owns the coroutine. Keep this branch mounted until
-                            // the proof read completes; only a failed read opens retry.
-                            verifyRecorded(NativePaymentProof(posted,claim))
-                        }
+    // Keep confirmation and proof under the selected invoice's mounted form,
+    // not the composable button whose pending presentation changes immediately.
+    SchoolButton(stringResource(actionLabel),enabled=ready,busy=posting,reserveBusy=true,variant=SchoolButtonVariant.Primary,
+        modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),onClick={
+        if(posting||!ready)return@SchoolButton
+        if(!accountCurrent()||!activeRead){reloadRequired=true;message=R.string.conflict;return@SchoolButton}
+        val claim=freezeAttempt?:NativePaymentClaim(JSONObject().put("externalReceiptRef",ref).put("receivedDate",date)
+            .put("method",method).put("currency",currency).put("amountMinor",minor).put("verified",true)
+            .put("allocations",JSONArray().put(JSONObject().put("invoiceId",invoiceId).put("invoiceRevision",initial.getInt("revision")).put("amountMinor",minor))),
+            invoiceId,initial.getInt("revision"),outstanding)
+        posting=true;onPending(true);message=null
+        formScope.launch{
+            try{
+                // Keyboard housekeeping must not block a verified financial action.
+                runCatching{focus.clearFocus(force=true);keyboard?.hide()}
+                if(!accountCurrent()||!activeRead){if(accountCurrent()){reloadRequired=true;message=R.string.conflict};return@launch}
+                val posted=model.postRecoverableReceipt(attempt,claim.input,accountCurrent)
+                if(accountCurrent()){
+                    if(!nativeSimplePostingMatches(posted,claim)){
+                        freezeAttempt=null;ambiguous=true;message=R.string.receipt_proof_mismatch
+                    }else{
+                        verifyRecorded(NativePaymentProof(posted,claim))
                     }
-                }catch(error:CancellationException){throw error}
-                catch(error:HttpFailure){
-                    if(accountCurrent()){
-                        if(error.status>=500||error.status in setOf(408,429)){freezeAttempt=claim;message=R.string.receipt_uncertain_info}
-                        else if(attempt.definiteRejection(error.status,error.code)){freezeAttempt=null;reloadRequired=error.status==409;message=if(reloadRequired)R.string.conflict else R.string.fee_save_failed}
-                        else{freezeAttempt=null;ambiguous=true;message=R.string.receipt_recovery_review}
-                    }
-                }catch(_:Exception){if(accountCurrent()){freezeAttempt=claim;message=R.string.receipt_uncertain_info}}
-                finally{onPending(false)}
-            }
+                }
+            }catch(error:CancellationException){throw error}
+            catch(error:HttpFailure){
+                if(accountCurrent()){
+                    if(error.status>=500||error.status in setOf(408,429)){freezeAttempt=claim;message=R.string.receipt_uncertain_info}
+                    else if(attempt.definiteRejection(error.status,error.code)){freezeAttempt=null;reloadRequired=error.status==409;message=if(reloadRequired)R.string.conflict else R.string.fee_save_failed}
+                    else{freezeAttempt=null;ambiguous=true;message=R.string.receipt_recovery_review}
+                }
+            }catch(_:Exception){if(accountCurrent()){freezeAttempt=claim;message=R.string.receipt_uncertain_info}}
+            finally{posting=false;onPending(false)}
         }
-        if(actionLabel==R.string.receipt_confirm_payment)Submit(ready,R.string.receipt_confirm_payment,success=null,
-            modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),onPendingChange=onPending,action=exchange)
-        else Submit(ready,actionLabel,success=null,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),onPendingChange=onPending,action=exchange)
-    }
-    confirm()
+    })
     if(freezeAttempt==null)SchoolButton(if(de)"Mehrere Rechnungen bezahlen" else "سداد عدة فواتير",onClick=openAdvanced,enabled=!pending,modifier=Modifier.fillMaxWidth())
 }
 

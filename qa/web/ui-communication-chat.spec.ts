@@ -485,6 +485,20 @@ async function signInForWrite(page:Page,school:FixtureSchool,principal:"admin"|"
   await expect(page).toHaveURL(/\/de\/school\/home(?:\?.*)?$/, {timeout:20000});
 }
 
+// The canonical page loads authorization asynchronously. Require a real
+// successful publishing-options read and the actual Admin shell before
+// exercising its CTA; legacy alias redirects are covered by mobile sections.
+async function openAdminNewsFeed(page:Page){
+  const [options]=await Promise.all([
+    page.waitForResponse(r=>new URL(r.url()).pathname==="/api/v1/school/publishing-options"&&r.request().method()==="GET",{timeout:30000}),
+    page.goto("/de/school/more/updates",{waitUntil:"domcontentloaded"}),
+  ]);
+  expect(options.ok(),"current publishing-options request must succeed").toBe(true);
+  expect((await options.json()).data.schoolWide).toBe(true);
+  await expect(page).toHaveURL(/\/de\/school\/more\/updates(?:\?|$)/,{timeout:30000});
+  await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","admin",{timeout:30000});
+}
+
 test("private attachment staging never appears in feed; canonical news publishes and withdraws exactly once",async({page})=>{
   test.setTimeout(90000);
   const school=schoolFixtures();
@@ -495,11 +509,11 @@ test("private attachment staging never appears in feed; canonical news publishes
     const guardian=await school.bearer("guardian-de","guardian");
     await signInForWrite(page,school,"admin");
     await page.setViewportSize({width:390,height:844});
-    await page.goto("/de/school/messages?section=feed");
+    await openAdminNewsFeed(page);
     const create=page.locator("#admin-news-create");
-    await expect(create).toHaveAttribute("href","/de/school/more/news?create=1&from=updates");
+    await expect(create).toHaveAttribute("href","/de/school/more/news?create=1&from=updates",{timeout:30000});
     await create.click();
-    await expect(page).toHaveURL(/\/school\/more\/news\?create=1&from=updates$/);
+    await expect(page).toHaveURL(/\/school\/more\/news\?create=1&from=updates$/,{timeout:30000});
     const title="QA draft "+randomUUID().slice(0,8);
     await page.getByRole("combobox",{name:"Zielgruppe",exact:true}).selectOption("school");
     await page.getByLabel("Titel",{exact:true}).fill(title);
@@ -543,11 +557,11 @@ test("ordinary Admin news publishes directly without staging and withdraws the e
     const managed=async()=>(await fixtureApi(school,"/news?view=managed&limit=100",{token:admin,persona:"admin"})).payload.data.filter((item:{copy?:{de?:{title?:string}}})=>item.copy?.de?.title===title);
     await signInForWrite(page,school,"admin");
     await page.setViewportSize({width:390,height:844});
-    await page.goto("/de/school/more/updates");
+    await openAdminNewsFeed(page);
     const create=page.locator("#admin-news-create");
-    await expect(create).toHaveAttribute("href","/de/school/more/news?create=1&from=updates");
+    await expect(create).toHaveAttribute("href","/de/school/more/news?create=1&from=updates",{timeout:30000});
     await create.click();
-    await expect(page).toHaveURL(/\/school\/more\/news\?create=1&from=updates$/);
+    await expect(page).toHaveURL(/\/school\/more\/news\?create=1&from=updates$/,{timeout:30000});
     const writes:string[]=[];
     page.on("request",request=>{
       const path=new URL(request.url()).pathname;

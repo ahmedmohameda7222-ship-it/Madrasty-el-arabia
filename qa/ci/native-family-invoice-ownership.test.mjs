@@ -31,5 +31,6 @@ test("invoice QA tests aggregate and exact pupil total separately without waivin
   assert.match(section,/visible\(hasTestTag\("finance-preview-summary-total-EUR"\) and total\)/);
   assert.match(section,/visible\(hasTestTag\("finance-preview-pupil-total-\$child"\) and total\)/);
   assert.match(section,/assertNoIssue\(\)/);
+  assert.match(journey,/captureWorkflowMatrix\("admin-family-custom-review",language,dark,"Bereit zur Ausstellung","جاهزة للإصدار",anchorTag="finance-preview-pupil-total-\$child",scroll=true\)[\s\S]*?Preview can never issue the invoice/);
   assert.match(section,/visible\(hasClickAction\(\) and hasText\("Ausstellung bestätigen"\)\)\.assertIsEnabled\(\)/);
 });

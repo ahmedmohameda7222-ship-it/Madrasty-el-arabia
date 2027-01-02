@@ -106,7 +106,12 @@ class NativeTeacherAttendanceHistoryTest {
             approve(first);assertEquals(listOf(first),history().map{it.getString("slotId")})
             approve(second);assertEquals(listOf(second,first),history().map{it.getString("slotId")})
             val otherBefore=sheet(second)
-            touch(tab("Anwesenheit"));touch(text("Verlauf"))
+            touch(tab("Anwesenheit"))
+            compose.waitUntil(25_000){nav.value.tab==SchoolTab.Attendance}
+            val historyFilter=hasTestTag("teacher-attendance-history-filter") and text("Verlauf") and hasClickAction() and isEnabled()
+            shown(historyFilter).assertIsNotSelected().performClick()
+            compose.waitUntil(25_000){nav.value.teacherAttendanceHistory}
+            shown(historyFilter).assertIsSelected()
             shown(hasTestTag("teacher-attendance-history-$day/$second"));shown(hasTestTag("teacher-attendance-history-$day/$first"))
             screenshot("teacher-attendance-history-approved")
             touch(hasTestTag("teacher-attendance-history-$day/$first"))

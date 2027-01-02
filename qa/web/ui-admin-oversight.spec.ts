@@ -28,6 +28,9 @@ test("Admin sees class list first, then a read-only class dashboard and student 
   }
   await signInAdmin(context,admin);
   await page.goto("/de/school/more/oversight");
+  // The actual dev-only cold redirect can finish during the 5s poll deadline.
+  // Keep the existing 5s production bound and await the exact committed route.
+  await page.waitForURL(url=>url.pathname==="/de/school/more/classes",{waitUntil:"load",timeout:performanceProduction?5000:20000});
   await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/classes");
   await expect(page.getByRole("heading",{name:"Klassen und Einschreibungen",exact:true})).toBeVisible();
   await expect(page.getByRole("heading",{name:"Unterricht & Leistungen",exact:true})).toHaveCount(0);
@@ -132,6 +135,9 @@ test("Admin sees only announced exams for selected class; another class and teac
   await createExam(other,berryOffering.offeringId,"PRIVATE BERRY DRAFT EXAM",false);
   await signInAdmin(context,admin);
   await page.goto("/de/school/more/oversight");
+  // The actual dev-only cold redirect can finish during the 5s poll deadline.
+  // Keep the existing 5s production bound and await the exact committed route.
+  await page.waitForURL(url=>url.pathname==="/de/school/more/classes",{waitUntil:"load",timeout:performanceProduction?5000:20000});
   await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/classes");
   await page.getByRole("button",{name:new RegExp(berry.code)}).and(page.locator(".class-directory-row")).click();
   await page.getByRole("link",{name:"Unterricht & Leistungen",exact:true}).click();

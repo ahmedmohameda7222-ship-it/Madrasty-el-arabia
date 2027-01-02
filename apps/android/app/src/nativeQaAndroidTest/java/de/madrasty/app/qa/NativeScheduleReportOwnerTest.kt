@@ -383,8 +383,19 @@ class NativeScheduleReportOwnerTest {
             val opened=sheet(first)
             val childRow=opened.getJSONArray("rows").rows().single{it.getString("studentId")==child}
             assertEquals("absent_excused",childRow.getString("status"));assertTrue(childRow.getBoolean("locked"))
-            if(opened.getJSONArray("rows").rows().any{it.isNull("status")&&!it.getBoolean("locked")})
-                touch(text("Nicht erfasste als anwesend markieren"))
+            val unmarked=opened.getJSONArray("rows").rows().filter{it.isNull("status")&&!it.getBoolean("locked")}
+            if(unmarked.isNotEmpty())touch(text("Alle anwesend (nur nicht erfasste)") and isEnabled())
+            // Approval becomes enabled only after the actual authorized roster GET
+            // reconciles the bulk command. Verify exact row effects before approval.
+            shown(text("Anwesenheit bestätigen") and isEnabled())
+            val marked=sheet(first).getJSONArray("rows").rows()
+            val preserved=marked.single{it.getString("id")==childRow.getString("id")}
+            assertEquals("absent_excused",preserved.getString("status"));assertTrue(preserved.getBoolean("locked"))
+            assertEquals(childRow.getInt("revision"),preserved.getInt("revision"))
+            unmarked.forEach{prior->
+                val actual=marked.single{it.getString("id")==prior.getString("id")}
+                assertEquals("present",actual.getString("status"));assertTrue(actual.getInt("revision")>prior.getInt("revision"))
+            }
             touch(text("Anwesenheit bestätigen") and isEnabled());touch(text("Bestätigen") and isEnabled())
             shown(text("Bestätigt"))
             assertEquals("approved",sheet(first).getJSONObject("lesson").getString("state"))

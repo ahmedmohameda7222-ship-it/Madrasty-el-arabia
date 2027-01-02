@@ -64,6 +64,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -675,7 +676,7 @@ internal fun NotificationOnboarding(model:IdentityViewModel,openPreferences:()->
 }
 
 @Composable
-internal fun DeviceNotificationSettings(model:IdentityViewModel,locale:String,preferences:(()->Unit)?=null,showCorrespondence:Boolean=true){
+internal fun DeviceNotificationSettings(model:IdentityViewModel,locale:String,preferences:(()->Unit)?=null,showCorrespondence:Boolean=true,onLayoutSettled:(Boolean)->Unit={}){
     val context=LocalContext.current.applicationContext
     val actor=model.session?.actor?:return
     val scope=rememberCoroutineScope()
@@ -737,6 +738,10 @@ internal fun DeviceNotificationSettings(model:IdentityViewModel,locale:String,pr
         finally{deviceReadPending=false}
     }
     LaunchedEffect(busy,deferredDeviceRead){if(!busy&&deferredDeviceRead){deferredDeviceRead=false;settingsRetry++}}
+    SideEffect{
+        onLayoutSettled(!deviceReadPending&&options !is AsyncState.InitialLoading&&options !is AsyncState.Refreshing&&
+            (!showCorrespondence||(!correspondencePending&&correspondence !is AsyncState.InitialLoading&&correspondence !is AsyncState.Refreshing)))
+    }
     val provided=(options as? AsyncState.Ready)?.content
     fun bind(){
         if(provided==null||model.session?.actor!=actor){busy=false;permissionPending=false;pendingEnable=null;return}

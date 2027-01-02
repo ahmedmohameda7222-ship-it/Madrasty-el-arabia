@@ -173,7 +173,7 @@ fun AccountScreen(model: IdentityViewModel, openProfile: () -> Unit, openSecurit
 }
 
 @Composable
-internal fun TeacherProfilePreferences(model:IdentityViewModel,locale:String,onBlocked:(Boolean)->Unit,onWorking:(Boolean)->Unit,singleLanguage:Boolean=false,onDraftChange:(Boolean)->Unit={}){
+internal fun TeacherProfilePreferences(model:IdentityViewModel,locale:String,onBlocked:(Boolean)->Unit,onWorking:(Boolean)->Unit,singleLanguage:Boolean=false,onDraftChange:(Boolean)->Unit={},onLayoutSettled:(Boolean)->Unit={}){
     val actor=model.session?.actor
     var reload by remember(actor){mutableStateOf(0)}
     var refreshing by remember(actor){mutableStateOf(false)}
@@ -183,8 +183,9 @@ internal fun TeacherProfilePreferences(model:IdentityViewModel,locale:String,onB
     var blocked by remember(actor){mutableStateOf(false)}
     var deviceOperation by remember(actor){mutableStateOf<State<Boolean>?>(null)}
     val devicePending=deviceOperation?.value==true
+    var deviceLayoutSettled by remember(actor,locale){mutableStateOf(false)}
     val registerDeviceOperation=remember(actor){ { operation:State<Boolean>? -> deviceOperation=operation } }
-    SideEffect{onBlocked(blocked||saving||devicePending||refreshing);onWorking(saving||devicePending)}
+    SideEffect{onBlocked(blocked||saving||devicePending||refreshing);onWorking(saving||devicePending);onLayoutSettled(deviceLayoutSettled&&!refreshing&&state !is AsyncState.InitialLoading&&state !is AsyncState.Refreshing)}
     fun refresh(){if(!refreshing&&!saving&&!devicePending){refreshing=true;model.refreshSessionOnResume();reload++}}
     LaunchedEffect(actor,reload,locale){
         try{
@@ -203,7 +204,7 @@ internal fun TeacherProfilePreferences(model:IdentityViewModel,locale:String,onB
         Text(stringResource(R.string.generic_error),color=MaterialTheme.colorScheme.error)
         SchoolButton(stringResource(R.string.retry),onClick=::refresh,enabled=!refreshing,busy=refreshing,reserveBusy=true,busyLabel=stringResource(R.string.loading))
     }
-    CompositionLocalProvider(LocalSettingsOperation provides registerDeviceOperation){AppDeviceNotificationPreferences(model,locale,showCorrespondence=!singleLanguage)}
+    CompositionLocalProvider(LocalSettingsOperation provides registerDeviceOperation){AppDeviceNotificationPreferences(model,locale,showCorrespondence=!singleLanguage,onLayoutSettled={deviceLayoutSettled=it})}
 }
 
 @Composable
@@ -259,12 +260,12 @@ private fun AccountSignOutConfirmation(all:Boolean,enabled:Boolean,onDismiss:()-
 }
 
 @Composable
-internal fun AppDeviceNotificationPreferences(model:IdentityViewModel,locale:String,showCorrespondence:Boolean=true){
+internal fun AppDeviceNotificationPreferences(model:IdentityViewModel,locale:String,showCorrespondence:Boolean=true,onLayoutSettled:(Boolean)->Unit={}){
     val context=LocalContext.current
     val parentOperation=LocalSettingsOperation.current
     var deviceOperation by remember{mutableStateOf<State<Boolean>?>(null)}
     val registerDeviceOperation=remember(parentOperation){ { operation:State<Boolean>? -> deviceOperation=operation;parentOperation?.invoke(operation);Unit } }
-    CompositionLocalProvider(LocalSettingsOperation provides registerDeviceOperation){DeviceNotificationSettings(model,locale,showCorrespondence=showCorrespondence)}
+    CompositionLocalProvider(LocalSettingsOperation provides registerDeviceOperation){DeviceNotificationSettings(model,locale,showCorrespondence=showCorrespondence,onLayoutSettled=onLayoutSettled)}
     TextButton(enabled=deviceOperation?.value!=true,onClick={
         val intent=Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,context.packageName)
         context.startActivity(intent)

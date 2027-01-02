@@ -81,12 +81,21 @@ test("an Admin with legacy finance label has full operational parity but no Haup
     await expect(page.getByRole("navigation").getByRole("link",{name:"Schüler",exact:true})).toHaveAttribute("href","/de/school/students");
     await page.goto("/de/school/home");
     await expect(page.locator('a[data-admin-home-card=students]')).toBeVisible();
-    await expect(page.locator('a[data-admin-home-card=finance]')).toBeVisible({timeout:15_000});
-    await page.locator('a[data-admin-home-card=finance]').click();
+    const finance=(await fixtureApi(school,"/finance/overview",{token,persona:"admin"})).payload.data;
+    const financeCard=page.locator('a[data-admin-home-card=finance]');
+    const financePath="/de/school/more/finance-reports?period="+finance.month;
+    await expect(financeCard).toHaveAttribute("href",financePath,{timeout:15_000});
+    // WebKit can paint the destination while its previous navigation is still
+    // committing. Wait for the exact authorized month route before another goto.
+    await Promise.all([page.waitForURL(url=>url.pathname==="/de/school/more/finance-reports"&&url.searchParams.get("period")===finance.month,{waitUntil:"load"}),financeCard.click()]);
     await expect(page.locator("[data-admin-finance-overview]")).toBeVisible();
+    await expect(page.locator("[data-finance-cohort] [data-finance-metric]")).toHaveCount(3);
+    await expect(page.locator('[data-finance-metric="billedMinor"]')).toHaveAttribute("href",`/de/school/more/invoices?view=all&period=${finance.month}`);
     await page.getByRole("button",{name:"Weitere Optionen",exact:true}).click();
-    await expect(page.getByRole("link",{name:"Rechnung erstellen",exact:true})).toHaveAttribute("href",/\/more\/issue-invoices\?period=\d{4}-\d{2}/);
+    await expect(page.getByRole("link",{name:"Rechnung erstellen",exact:true})).toHaveAttribute("href",`/de/school/more/issue-invoices?period=${finance.month}`);
+    await expect(page).toHaveURL(url=>url.pathname==="/de/school/more/finance-reports"&&url.searchParams.get("period")===finance.month);
     await page.goto("/de/school/more/assignments");
+    await expect(page.getByRole("heading",{name:"Lehrkräfte und Verwaltung",exact:true})).toBeVisible();
     await expect(page.getByRole("button",{name:"Admin hinzufügen",exact:true})).toHaveCount(0);
   } finally {
     await school.close();

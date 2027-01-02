@@ -146,7 +146,7 @@ internal fun TeacherLessonAttendanceEntry(model:IdentityViewModel,initialClass:S
     Column(Modifier.fillMaxSize()){
         Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
             FilterChip(!historySelected,enabled=!locked,onClick={selectHistory(false)},label={Text(lessonText(de,"Heute","اليوم"))},modifier=Modifier.weight(1f).heightIn(min=48.dp))
-            FilterChip(historySelected,enabled=!locked,onClick={selectHistory(true)},label={Text(lessonText(de,"Verlauf","السجل"))},modifier=Modifier.weight(1f).heightIn(min=48.dp))
+            FilterChip(historySelected,enabled=!locked,onClick={selectHistory(true)},label={Text(lessonText(de,"Verlauf","السجل"))},modifier=Modifier.weight(1f).heightIn(min=48.dp).testTag("teacher-attendance-history-filter"))
         }
         if(recovery)TextButton(enabled=!locked,onClick=openRecovery,modifier=Modifier.padding(horizontal=16.dp)){
             Text(lessonText(de,"Nicht übermittelte Anwesenheit wiederherstellen","استعادة الحضور غير المرسل"))

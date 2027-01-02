@@ -1209,6 +1209,21 @@ try{
     await fixtureApi(school,"/internal/dispatch",{method:"POST",token:worker});
   }
   assert.ok(scheduled&&resultNotice,"actual exam notices must be projected before native QA");
+  // This exact isolated journey needs a third actual unread notice to exercise
+  // mark-all independently of the external result-read foreground wake.
+  let markAllNotice:string|undefined;
+  if(process.env.QA_NATIVE_JOURNEY==="nativeNoticeInboxRefreshReadAndAuthorizedChildNavigation"){
+    const additional=(await fixtureApi(school,"/academics/exams",{...command("mark-all-exam"),body:{...examBody,time:"13:00",title:"Native mark-all exam"},status:201})).payload.data;
+    await fixtureApi(school,`/academics/exams/${additional.id}/announce`,{...command("announce-mark-all-exam"),body:{revision:additional.revision,date:schoolClock.day,time:"13:00"},status:200});
+    for(let i=0;i<24;i++){
+      const evidence=await school.notificationSourceEvidence("guardian-ar",additional.id);
+      markAllNotice=evidence.notices.find(n=>n.template==="exam_scheduled"&&!n.superseded)?.id;
+      if(markAllNotice)break;
+      await fixtureApi(school,"/internal/dispatch",{method:"POST",token:worker});
+    }
+    assert.ok(markAllNotice,"actual additional exam announcement must project an unread mark-all notice");
+    assert.notEqual(markAllNotice,scheduled);assert.notEqual(markAllNotice,resultNotice);
+  }
   const noticesToken=await school.bearer("guardian-ar","guardian");
   const destination=(await fixtureApi(school,"/notifications/"+scheduled,{token:noticesToken})).payload.data;
   assert.equal(destination.state,"open");
@@ -1359,7 +1374,7 @@ try{
   assert.equal(familyDetail.children.find((c:{id:string})=>c.id===child)?.enrolled,false);
   const customFinance={family:family.familyId,familyName,child,childName,siblingName,month:schoolClock.month,nextMonth:schoolClock.nextMonth};
   await writeFile(output,JSON.stringify({emails,password:school.password,ids,academicScope,customFinance,chat:{thread,greeting,initial,splitSibling},finance:{invoiceId,secondInvoiceId,amountMinor:4500,paymentMinor:2000},
-    notifications:{examId:exam.id,scheduled,resultNotice},
+    notifications:{examId:exam.id,scheduled,resultNotice,markAllNotice},
     monitorStudent:report.student.name,
     attendance:{classId:apple.id,date:schoolClock.day},
     monitorAttendance:{date:day,classId:apple.id,otherClassId:berry.id,rowId:approved.rows[0].id,names:approved.rows.map((row:{displayName:string})=>row.displayName)}}),{flag:"wx",mode:0o600});

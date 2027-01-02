@@ -37,21 +37,28 @@ test("Parent learning selector keeps child scope and legacy report is retired", 
     await expect(scope).toHaveText(children[0].displayName);
     await expect(page.locator("main .guardian-child-trigger")).toHaveCount(0);
 
-    const report = await context.newPage();
-    try {
-      // Cold development route compilation in WebKit is not a user-facing
-      // production timeout. Verify the real unscoped legacy route redirects
-      // on the server and still exercise browser navigation with exact child.
-      const alias=await context.request.get(localOrigin+"/de/school/more/reports",{maxRedirects:0});
-      expect(alias.status()).toBe(307);
-      expect(new URL(alias.headers().location,localOrigin).pathname).toBe("/de/school/children");
-      await alias.dispose();
-      await report.goto(`/de/school/more/reports?child=${children[0].id}`);
-      await expect(report).toHaveURL(url=>url.pathname==="/de/school/children"&&url.searchParams.get("child")===children[0].id,{timeout:performanceProduction?5000:30000});
-      await expect(report.locator(".guardian-child-panel")).toHaveAttribute("data-children-scope",children[0].id,{timeout:20000});
-      await expect(report.getByRole("link",{name:"Lernbericht",exact:true})).toHaveCount(0);
-      await expect(report.locator(".reference-report-panel")).toHaveCount(0);
-    }finally{await report.close();}
+    // Next can stream its server redirect as a 200 response with a client-side
+    // redirect instruction. Verify the actual browser destination, not the
+    // intermediate HTTP status. Both unscoped and exact child aliases are real
+    // direct document visits; neither is allowed to read retired report data.
+    for(const childAlias of [false,true]){
+      const report=await context.newPage(),reportReads:string[]=[];
+      report.on("request",request=>{
+        const path=new URL(request.url()).pathname;
+        if(path.startsWith("/api/v1/academics/reports"))reportReads.push(path);
+      });
+      try {
+        await report.goto(`/de/school/more/reports${childAlias?"?child="+children[0].id:""}`);
+        await expect(report).toHaveURL(url=>url.pathname==="/de/school/children"&&url.searchParams.get("child")===(childAlias?children[0].id:null),{timeout:performanceProduction?5000:30000});
+        const panel=report.locator(".guardian-child-panel");
+        await expect(panel).toHaveAttribute("data-children-scope",children[0].id,{timeout:20000});
+        await expect(panel.locator(".guardian-child-identity h2")).toHaveText(children[0].displayName);
+        await expect(panel.getByRole("link",{name:"Hausaufgaben",exact:true})).toHaveAttribute("href",`/de/school/more/homework?returnChild=${children[0].id}&child=${children[0].id}`);
+        await expect(report.getByRole("link",{name:"Lernbericht",exact:true})).toHaveCount(0);
+        await expect(report.locator(".reference-report-panel,[data-async-state=forbidden]")).toHaveCount(0);
+        expect(reportReads).toEqual([]);
+      }finally{await report.close();}
+    }
 
   } finally {
     await school.close();

@@ -82,14 +82,17 @@ class NativeInvitationGuideOwnerTest {
         val guideSteps=mapOf(Persona.Guardian to "Wählen Sie das Kind aus, das Sie auf der Startseite begleiten möchten.",Persona.Teacher to "Prüfen Sie auf der Startseite Ihre Klassen und die laufende oder nächste Stunde.",Persona.Admin to "Beginnen Sie mit Schule, Schuljahr und Klassen in den für Sie freigegebenen Verwaltungsbereichen.")
         fun guide(persona:Persona){
             val step=guideSteps.getValue(persona)
-            if(persona==Persona.Guardian){
-                // Parent Home deliberately no longer exposes the first-use guide.
-                compose.waitForIdle();compose.onAllNodes(text(step)).assertCountEquals(0)
-                compose.onAllNodes(button("Erste Schritte anzeigen")).assertCountEquals(0)
-                compose.onAllNodes(button("Anleitung ausblenden")).assertCountEquals(0)
+            if(persona!=Persona.Teacher){
+                // Approved Parent and Admin Home have no duplicated first-use
+                // guide; Teacher retains the actual role-specific guide.
+                fun assertNoGuide(){
+                    for(retired in guideSteps.values)compose.onAllNodes(text(retired)).assertCountEquals(0)
+                    compose.onAllNodes(button("Erste Schritte anzeigen")).assertCountEquals(0)
+                    compose.onAllNodes(button("Anleitung ausblenden")).assertCountEquals(0)
+                }
+                compose.waitForIdle();assertNoGuide()
                 scenario.recreate();shown(hasTestTag("workspace-account-menu"));assertEquals(persona,model().session?.actor?.persona)
-                compose.onAllNodes(text(step)).assertCountEquals(0);compose.onAllNodes(button("Erste Schritte anzeigen")).assertCountEquals(0)
-                screenshot("guide-guardian");return
+                assertNoGuide();screenshot("guide-${persona.name.lowercase()}");return
             }
             shown(text(step));for(other in guideSteps.values.filter{it!=step})compose.onAllNodes(text(other)).assertCountEquals(0)
             touch(button("Anleitung ausblenden"));shown(button("Erste Schritte anzeigen"));compose.onAllNodes(text(step)).assertCountEquals(0)

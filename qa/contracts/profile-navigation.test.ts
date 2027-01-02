@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {parseProfileCredentialReturn,profileCredentialReturnParams,rememberChildProfileReturn,takeChildProfileReturn} from "../../apps/web/src/features/identity/profile-navigation";
+import {parseProfileCredentialReturn,profileCredentialReturnParams,rememberChildProfileReturn,takeChildProfileReturn,rememberOwnCredentialReturn,takeOwnCredentialReturn} from "../../apps/web/src/features/identity/profile-navigation";
 
 test("credential return accepts only the existing email/password action and nonnegative bounded offset",()=>{
   assert.deepEqual(parseProfileCredentialReturn("email","125"),{action:"email",offset:125});
@@ -39,4 +39,20 @@ test("selected child stays in memory and return is exact, scoped and one-use",()
   rememberChildProfileReturn({key:other,scope:"guardian-session",action:"password",childId:"selected",listAnchor:anchor});
   assert.equal(takeChildProfileReturn(other,"different-session","password"),null);
   assert.equal(takeChildProfileReturn(other,"guardian-session","password"),null);
+});
+
+test("own credential navigation keeps a scoped, exact caller, one-use memory anchor without writing URL state",()=>{
+ const value={action:"password",offset:125} as const;
+ rememberOwnCredentialReturn("session+a+guardian+de","home",value);
+ assert.deepEqual(takeOwnCredentialReturn("session+a+guardian+de","home","password"),value);
+ assert.equal(takeOwnCredentialReturn("session+a+guardian+de","home"),null);
+ rememberOwnCredentialReturn("session+a+guardian+de","home",value);
+ assert.equal(takeOwnCredentialReturn("session+b+guardian+de","home"),null);
+ assert.equal(takeOwnCredentialReturn("session+a+guardian+de","home"),null);
+ rememberOwnCredentialReturn("session+a+guardian+de","home",value);
+ assert.equal(takeOwnCredentialReturn("session+a+guardian+de","calendar"),null);
+ rememberOwnCredentialReturn("session+a+guardian+de","home",value);
+ assert.equal(takeOwnCredentialReturn("session+a+guardian+de","home","email"),null);
+ rememberOwnCredentialReturn("session+a+guardian+de","home",value);
+ assert.deepEqual(takeOwnCredentialReturn("session+a+guardian+de","home"),value);
 });

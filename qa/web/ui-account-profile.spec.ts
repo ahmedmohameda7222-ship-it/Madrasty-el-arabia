@@ -136,7 +136,6 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
      else await expect(main.getByLabel("Sprache für Schulmitteilungen",{exact:true})).toHaveCount(0);
      await expect(main.getByRole("button",{name:"Abmelden",exact:true})).toBeVisible();
      await expect(main.getByRole("heading",{name:"Konto",exact:true})).toHaveCount(1);
-     const legacy=await context.newPage();try{await legacy.goto("/de/account/preferences?returnTo=%2Fde%2Fschool%2Fhome");await expect(legacy).toHaveURL(/\/account\/profile/);await expect(legacy.getByRole("heading",{name:title,exact:true})).toBeVisible();}finally{await legacy.close();}
    }
    await main.getByRole("link",{name:"Passwort ändern",exact:true}).click();
    await expect(page).toHaveURL(/\/account\/security\?[^#]*action=password/);
@@ -166,6 +165,8 @@ for(const [principal,persona] of [["guardian-de","guardian"],["teacher","teacher
    await expect(main.getByRole("heading",{name:title,exact:true})).toBeVisible();
    await page.locator(".school-header a.more-back-link:visible, #school-content a.more-back-link:visible").first().click();
    await expect(page).toHaveURL(/\/school\/home$/);
+   // Keep the main user journey foreground throughout. Verify legacy redirect afterward.
+   if(!baseline){const legacy=await context.newPage();try{await legacy.goto("/de/account/preferences?returnTo=%2Fde%2Fschool%2Fhome");await expect(legacy).toHaveURL(/\/account\/profile/);await expect(legacy.getByRole("heading",{name:title,exact:true})).toBeVisible();}finally{await legacy.close();}}
   }finally{await school.close();}
  });
 }

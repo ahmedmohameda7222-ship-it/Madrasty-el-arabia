@@ -85,9 +85,26 @@ test("Parent iPhone nav floats clear of the last action and keeps all tabs opera
     await expect(page).toHaveURL(/\/de\/school\/children(?:\?|$)/, { timeout: 20_000 });
     await navigation.getByRole("link", { name: "Kalender", exact:true }).click();
     await expect(page).toHaveURL(/\/de\/school\/calendar(?:\?|$)/, { timeout: 20_000 });
-    const classPicker = page.getByRole("combobox", { name: "Klasse", exact: true });
-    await expect(classPicker).toHaveCSS("border-top-left-radius", "14px", { timeout: 15_000 });
-    expect((await classPicker.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // Approved Parent calendar is one school event calendar, no class picker.
+    await expect(page.getByRole("combobox", {name:"Klasse",exact:true})).toHaveCount(0);
+    const grid=page.getByRole("group",{name:"Veranstaltungskalender",exact:true});
+    await expect(grid).toHaveAttribute("data-calendar-ready","true",{timeout:15_000});
+    const previous=page.getByRole("button",{name:"Vorheriger Monat",exact:true});
+    const next=page.getByRole("button",{name:"Nächster Monat",exact:true});
+    for(const action of [previous,next]){
+      await expect(action).toBeVisible();
+      const bounds=(await action.boundingBox())!;
+      expect(bounds.height).toBeGreaterThanOrEqual(44);
+      expect(bounds.width).toBeGreaterThanOrEqual(44);
+    }
+    const month=(await grid.getAttribute("data-month"))!;
+    await next.click();
+    await expect(grid).not.toHaveAttribute("data-month",month);
+    await expect(grid).toHaveAttribute("data-calendar-ready","true");
+    await previous.click();
+    await expect(grid).toHaveAttribute("data-month",month);
+    await expect(grid).toHaveAttribute("data-calendar-ready","true");
+    expect(await page.getByRole("main").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
   } finally {
     await school.close();
   }

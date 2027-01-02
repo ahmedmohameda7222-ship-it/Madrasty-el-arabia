@@ -78,6 +78,14 @@ for (const route of ["/ar/school/more/calendar", "/ar/staff/access", "/ar/accoun
     try {
       await school.seed();
       const token=await school.bearer("admin","admin");
+      if(route==="/ar/account/preferences"){
+        // A fresh disposable school has no configured clock. Without settings,
+        // /school/home correctly renders school setup rather than the dashboard.
+        await ensureReferenceSchool(school);
+        const summary=(await fixtureApi(school,"/school/work-queues",{token,persona:"admin"})).payload.data;
+        expect(summary.setupRequired).not.toBe(true);
+        expect(summary.asOf).toBeTruthy();
+      }
       await context.addCookies([{name:performanceProduction?"__Host-madrasty-session":"madrasty-session",value:token,url:localOrigin,httpOnly:true,secure:performanceProduction,sameSite:"Lax"}]);
       await page.setViewportSize({width:390,height:844});
       if(!performanceProduction&&route==="/ar/account/security"){
@@ -85,6 +93,16 @@ for (const route of ["/ar/school/more/calendar", "/ar/staff/access", "/ar/accoun
         // otherwise cancels the document request. Production retains cold navigation.
         const warm=await context.newPage();
         try{await warm.goto("/ar/account/profile?returnTo=%2Far%2Fschool%2Fhome");await expect(warm.getByRole("heading",{name:"الملف الشخصي والإعدادات",exact:true})).toBeVisible();}finally{await warm.close();}
+      }
+      if(!performanceProduction&&route==="/ar/account/preferences"){
+        // Hosted traces showed a full HMR document reload during the initial
+        // Home read. Precompile only in dev; use an independent document, and
+        // require the real configured dashboard and actionable classes link.
+        const warm=await context.newPage();
+        try{
+          await warm.goto("/ar/school/home",{waitUntil:"domcontentloaded"});
+          await expect(warm.locator('[data-admin-home] a[data-admin-home-card="classes"]')).toHaveAttribute("href","/ar/school/more/classes",{timeout:30000});
+        }finally{await warm.close();}
       }
       await page.goto(route,{waitUntil:"domcontentloaded",timeout:30_000});
       await expect(page).toHaveURL(route==="/ar/staff/access"?"/ar/school/more/assignments":route==="/ar/account/preferences"?"/ar/account/profile?returnTo=%2Far%2Fschool%2Fhome":route);
@@ -106,8 +124,8 @@ for (const route of ["/ar/school/more/calendar", "/ar/staff/access", "/ar/accoun
       if(security)await expect(page.getByRole("heading",{name:"الملف الشخصي والإعدادات",exact:true})).toBeVisible();
       else if(preferences){
         const home=page.locator("[data-admin-home]");
-        await expect(home).toBeVisible();
-        await expect(home.locator('a[data-admin-home-card="classes"]')).toHaveAttribute("href","/ar/school/more/classes");
+        await expect(home).toBeVisible({timeout:performanceProduction?5000:20000});
+        await expect(home.locator('a[data-admin-home-card="classes"]')).toHaveAttribute("href","/ar/school/more/classes",{timeout:performanceProduction?5000:20000});
         await expect(page.locator(".school-shell")).toHaveAttribute("data-persona","admin");
       }
       else {await expect(page.getByRole("heading",{name:"المزيد",exact:true})).toBeVisible();await expect(page.locator(".more-index")).toBeVisible();}

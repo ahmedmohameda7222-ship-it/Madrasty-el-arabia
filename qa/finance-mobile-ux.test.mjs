@@ -135,7 +135,18 @@ test("finance date controls are visible and never transparent required inputs",(
 test("native invoice payments also use a single confirmation and revision-checked allocation",()=>{
   const native=readFileSync(new URL("../apps/android/app/src/main/java/de/madrasty/app/finance/RecordPayment.kt",import.meta.url),"utf8");
   const simple=native.slice(native.indexOf("private fun SimpleInvoicePayment("),native.indexOf("private fun PaymentForm("));
-  assert.match(simple,/Submit\(ready,R.string.receipt_confirm_payment/);
+  assert.match(simple,/val actionLabel=if\(freezeAttempt==null\)R.string.receipt_confirm_payment else R.string.receipt_retry_same_payment/);
+  assert.match(simple,/SchoolButton\(stringResource\(actionLabel\),enabled=ready,busy=posting,reserveBusy=true/);
+  assert.equal((simple.match(/SchoolButton\(stringResource\(actionLabel\)/g)??[]).length,1);
+  assert.match(simple,/val ready=!pending&&!posting&&paymentCurrent&&/);
+  assert.match(simple,/if\(posting\|\|!ready\)return@SchoolButton/);
+  assert.match(simple,/if\(!accountCurrent\(\)\|\|!activeRead\)\{reloadRequired=true;message=R.string.conflict;return@SchoolButton\}/);
+  assert.match(simple,/val claim=freezeAttempt\?:NativePaymentClaim/);
+  assert.match(simple,/posting=true;onPending\(true\);message=null/);
+  assert.match(simple,/val formScope=rememberCoroutineScope\(\)/);
+  assert.match(simple,/formScope.launch[\s\S]*if\(!accountCurrent\(\)\|\|!activeRead\)[\s\S]*val posted=model.postRecoverableReceipt\(attempt,claim.input,accountCurrent\)/);
+  assert.match(simple,/nativeSimplePostingMatches\(posted,claim\)[\s\S]*verifyRecorded\(NativePaymentProof\(posted,claim\)\)/);
+  assert.match(simple,/finally\{posting=false;onPending\(false\)\}/);
   assert.match(simple,/put\("invoiceRevision",initial.getInt\("revision"\)\)/);
   assert.match(simple,/put\("verified",true\)/);
   assert.doesNotMatch(simple,/receipt_confirmed_external|fee_preview|ReceiptInvoicePicker/);

@@ -10,7 +10,7 @@ import Link from "next/link";
 import {createPortal} from "react-dom";
 import {useRouter,useSearchParams} from "next/navigation";
 import {profileReturn} from "@/ui/contextual-back";
-import {parseProfileCredentialReturn,profileCredentialReturnParams,rememberChildProfileReturn,takeChildProfileReturn,type ProfileCredentialReturn} from "./profile-navigation";
+import {parseProfileCredentialReturn,profileCredentialReturnParams,rememberChildProfileReturn,takeChildProfileReturn,rememberOwnCredentialReturn,takeOwnCredentialReturn,type ProfileCredentialReturn} from "./profile-navigation";
 import {z} from "zod";
 import {accountProfilePatch,accountProfileSchema,profileSavedSchema,childSummarySchema,teachingViewSchema,type AccountProfile,type AccountProfilePatch,type Locale,type Preferences,type SchoolSession} from "@madrasty/contracts";
 import {useAccountScope} from "@/ui/AccountScope";
@@ -239,10 +239,16 @@ export function ProfileEditor({locale,initial,initialConfirmedAt,staffSettings,a
   retryReturn.current=null;
  },[retrying,readDenied,selected]);
  // Only the two existing credential destinations may carry presentation state.
- // Replace the current history entry (never insert a synthetic Back entry).
+ // Current own-profile security links use Next Link directly. Legacy child
+ // restoration retains its existing opaque marker and exact scoped history.
  function openCredential(event:ReactMouseEvent<HTMLAnchorElement>,action:ProfileCredentialReturn["action"]){
   if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
   const anchor=captureProfileAnchor(event.currentTarget);
+  if(!selected){
+   departure.current=true;
+   rememberOwnCredentialReturn(credentialScope,returnTo,{action,offset:Math.max(0,Math.round(anchor.top))});
+   return; // Do not cancel the semantic link or concurrently write current history.
+  }
   const childKey=selected?window.crypto?.randomUUID?.():undefined;
   if(childKey&&selected)rememberChildProfileReturn({key:childKey,scope:credentialScope,action,childId:selected,listAnchor:childReturn.current});
   const params=profileCredentialReturnParams({action,offset:Math.max(0,Math.round(anchor.top)),childKey});
@@ -256,7 +262,9 @@ export function ProfileEditor({locale,initial,initialConfirmedAt,staffSettings,a
  function restoreCredential(){
   const current=new URL(window.location.href);
   if(!current.pathname.endsWith("/account/profile")||departure.current||!hydrated||profilePending)return;
-  const origin=parseProfileCredentialReturn(current.searchParams.get("profileOrigin"),current.searchParams.get("profileOffset"),current.searchParams.get("profileChildReturn"));
+  const explicit=parseProfileCredentialReturn(current.searchParams.get("profileOrigin"),current.searchParams.get("profileOffset"),current.searchParams.get("profileChildReturn"));
+  const own=explicit?.childKey?null:takeOwnCredentialReturn(credentialScope,returnTo,explicit?.action);
+  const origin=explicit?{...explicit,offset:explicit.offset??own?.offset??null}:own;
   if(!origin)return;
   const saved=origin.childKey?takeChildProfileReturn(origin.childKey,credentialScope,origin.action):null;
   if(!readDenied&&!editing){
@@ -270,15 +278,17 @@ export function ProfileEditor({locale,initial,initialConfirmedAt,staffSettings,a
     else restoreProfileAnchor({top:origin.offset??0,opener},"profile-heading");
    }
   }
-  current.searchParams.delete("profileOrigin");current.searchParams.delete("profileOffset");current.searchParams.delete("profileChildReturn");
-  window.history.replaceState(window.history.state,"",current.pathname+current.search+current.hash);
+  if(explicit){
+   current.searchParams.delete("profileOrigin");current.searchParams.delete("profileOffset");current.searchParams.delete("profileChildReturn");
+   window.history.replaceState(window.history.state,"",current.pathname+current.search+current.hash);
+  }
  }
- useLayoutEffect(()=>{if(credentialReturn)restoreCredential()},[credentialReturn?.action,credentialReturn?.offset,credentialReturn?.childKey,hydrated,profilePending,readDenied,editing,selected,profile,credentialScope]);
+ useLayoutEffect(()=>{restoreCredential()},[credentialReturn?.action,credentialReturn?.offset,credentialReturn?.childKey,hydrated,profilePending,readDenied,editing,selected,profile,credentialScope,returnTo]);
  useEffect(()=>{
   const returned=()=>{departure.current=false;restoreCredential()};
   window.addEventListener("popstate",returned);window.addEventListener("pageshow",returned);
   return()=>{window.removeEventListener("popstate",returned);window.removeEventListener("pageshow",returned)};
- },[hydrated,profilePending,readDenied,editing,selected,profile,credentialScope]);
+ },[hydrated,profilePending,readDenied,editing,selected,profile,credentialScope,returnTo]);
  useEffect(()=>{
   if(!busy&&feedback?.field)document.getElementById(`profile-${feedback.field}`)?.focus();
   else if(!busy&&feedback?.error&&!feedback.field)document.getElementById("profile-form-error")?.focus();

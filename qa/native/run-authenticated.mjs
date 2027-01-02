@@ -1217,7 +1217,7 @@ const profileStatuses=[];
 const publicationStatuses=[];
 const observeAppStatus=(profilePending||publicationPending)?({method,url,status})=>{
   if(method==="PATCH"&&url==="/api/v1/account/profile")profileStatuses.push(status);
-  if(method==="POST"&&url==="/api/v1/events")publicationStatuses.push(status);
+  if(method==="POST"&&url==="/api/v1/events/publish")publicationStatuses.push(status);
 }:observeExpiryStatus;
 const pendingGate=guardedOperation?createPendingExitGate(guardedOperation,async()=>{
   await qaShell("umask 077; touch files/native-qa-hold-ready");
@@ -1383,7 +1383,7 @@ try{
       receiptRefundGate.observeCompletedDelivery(event,outcome);
       if(receiptRefundGate.matches(event.method,event.url))console.log("Native Unapply: response transport "+(outcome==="forwarded"?"flushed":"aborted")+".");
     }:receiptRefundGate?.observeCompletedDelivery)??observeThemeCold??completeFinalFinance??coldComplete,
-    isolatedNewsIdentity:newsGate,
+    isolatedNewsIdentity:newsGate,isolatedEventIdentity:publicationRetryGate,
     isolatedVoiceAck:knownVoiceGate,
     isolatedVoiceRetryMessage:voiceRetryGate,
     isolatedReportReadRecovery:reportManualRangeGate,
@@ -2213,7 +2213,7 @@ try{
         console.log("Verified signed Native Staff actual field-purpose, retained invalid values and zero Staff writes.");
       }
       if(profilePending)assert.deepEqual(profileStatuses,[200],"Expected exactly one successful native Profile PATCH after release");
-      if(publicationPending)assert.deepEqual(publicationStatuses,[201],"Expected exactly one successful native calendar draft POST after release");
+      if(publicationPending)assert.deepEqual(publicationStatuses,[201],"Expected exactly one successful native calendar direct publication POST after release");
       if(publicationRetryGate){
         await qaShell("test -f "+publicationRetryFiles[3]);
         publicationRetryGate.verifyCompleted();
@@ -2379,7 +2379,7 @@ try{
       if(dirtyPayment)console.log("Verified synthetic dirty native payment retains its draft on cancel without a receipt.");
     }
     catch(error){
-      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeSavedImportResumeTest|NativeImportMappingCommitTest|NativeMicrophonePermissionDenialTest|NativeKnownVoicePlaybackTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeInboxSearchClearTest|NativeMonitorClassSearchTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest|NativeInvoiceHistoryDisclosureTest|NativeProfileColdLoadTest|NativeHomeworkDisclosureTest|NativeNewsPublicationRetryTest|NativeHomeworkCreateRetryTest|NativeOwnedDetailReselectionTest|NativeAttendanceNumericPresentationTest|NativeAttendanceSaveRetryTest|NativeAdminCredentialSecurityTest|NativeGradebookNumericPresentationTest|NativeStaffFieldPurposeTest|NativeGuardianPauseTest|NativePayerScopeClipboardTest|NativeScheduleReportOwnerTest|NativeMonthlyBatchOwnerTest|NativeLessonSummaryOwnerTest|NativeTransferDateCapacityTest|NativeAttendanceRosterThirtyTest|NativeAssessmentPublicationOwnerTest|NativeProfileRoleGroupsTest|NativeStaffAssignmentDayTest|NativeGuardianInvitationRecoveryTest|NativeCommsOwnerTest|NativeInvitationGuideOwnerTest|NativeChildHomeSummaryTest|NativeHomeworkTeacherStatesTest|NativeFamilyCreationOwnerTest|NativeOfflineExcuseOwnerTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
+      const sites=[...new Set([...raw.matchAll(/(?:AuthenticatedJourneyTest|NativeFinanceSummaryRecoveryTest|NativeFinanceNumericPresentationTest|NativeSavedImportResumeTest|NativeImportMappingCommitTest|NativeMicrophonePermissionDenialTest|NativeKnownVoicePlaybackTest|NativeGuardianBrowseAnchorTest|NativeGuardianBrowseRevocationTest|NativeGuardianPersistentNavigationTest|NativeInboxReselectionTest|NativeInboxSearchClearTest|NativeMonitorClassSearchTest|NativeGuardianNavigationRippleTest|NativeAccountSwitchIsolationTest|NativeClassDisclosureTargetTest|NativeGradeSaveRetryTest|NativeInvoiceHistoryDisclosureTest|NativeProfileColdLoadTest|NativeHomeworkDisclosureTest|NativeNewsPublicationRetryTest|NativeHomeworkCreateRetryTest|NativeOwnedDetailReselectionTest|NativeAttendanceNumericPresentationTest|NativeAttendanceSaveRetryTest|NativeAdminCredentialSecurityTest|NativeGradebookNumericPresentationTest|NativeStaffFieldPurposeTest|NativeGuardianPauseTest|NativePayerScopeClipboardTest|NativeScheduleReportOwnerTest|NativeMonthlyBatchOwnerTest|NativeLessonSummaryOwnerTest|NativeTeacherAttendanceHistoryTest|NativeTransferDateCapacityTest|NativeAttendanceRosterThirtyTest|NativeAssessmentPublicationOwnerTest|NativeProfileRoleGroupsTest|NativeStaffAssignmentDayTest|NativeGuardianInvitationRecoveryTest|NativeCommsOwnerTest|NativeInvitationGuideOwnerTest|NativeChildHomeSummaryTest|NativeHomeworkTeacherStatesTest|NativeFamilyCreationOwnerTest|NativeOfflineExcuseOwnerTest)\.kt:\d+/g)].map(match=>match[0]))].slice(0,12);
       if(sites.length)console.error("Native assertion source locations: "+sites.join(", "));
       if(customInvoiceReviewEdit){
         console.error("Native revised invoice transport: "+JSON.stringify({
