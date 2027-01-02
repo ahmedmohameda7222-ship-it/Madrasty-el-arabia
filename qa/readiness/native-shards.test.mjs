@@ -127,7 +127,7 @@ test("native calendar Back and broadcast use the current focused Android window,
  assert.doesNotMatch(hideOnly,/pressBack|KEYCODE_BACK/);
  const calendar=source.split("@Test fun nativeCalendarDraftExitAndPublicationPersistAcrossRoles(){")[1].split("@Test fun ")[0];
  const broadcast=source.split("@Test fun nativeAdminContactBroadcastBothCohorts(){")[1].split("@Test fun ")[0];
- assert.match(calendar,/try\{awaitFocusedImeHidden\(\)\}catch\(failure:AssertionError\)\{[\s\S]*?captureProfile\("calendar-draft-ime-failure",fullWindow=true\)[\s\S]*?throw failure\s*\}\s*click\("Zurück"\)/);
+ assert.match(calendar,/enterField\("Titel",discarded\)\s*try\{awaitFocusedImeHidden\(stableMillis=350\)\}catch\(failure:AssertionError\)\{[\s\S]*?captureProfile\("calendar-draft-ime-failure",fullWindow=true\)[\s\S]*?throw failure\s*\}\s*click\("Zurück"\)/);
  const systemBack=calendar.split('phase="wait for focused window and IME"')[1]?.split('try{waitForText')[0];
  assert.ok(systemBack);
  assert.match(systemBack,/awaitFocusedImeHidden\(\)[\s\S]*field\("Titel"\)\.assertIsNotFocused\(\)[\s\S]*onNode\(hasClickAction\(\) and hasText\("Zurück",substring=false\)\)\.assertIsDisplayed\(\)[\s\S]*awaitFocusedImeHidden\(stableMillis=350\)[\s\S]*assertFalse\(focusedImeVisible\(\)\)[\s\S]*instrumentation\.sendKeyDownUpSync\(android\.view\.KeyEvent\.KEYCODE_BACK\)/);

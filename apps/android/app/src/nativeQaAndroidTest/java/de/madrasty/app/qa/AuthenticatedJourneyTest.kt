@@ -5878,6 +5878,15 @@ class AuthenticatedJourneyTest {
             if(touch)node.performTouchInput{click()} else node.performClick()
         }
         fun field(label:String)=compose.onNode(hasSetTextAction() and hasText(label,substring=false))
+        fun enterField(label:String,value:String){
+            val target=hasSetTextAction() and hasText(label,substring=false) and isEnabled()
+            compose.waitUntil(30_000){compose.onAllNodes(target).fetchSemanticsNodes().size==1}
+            val editor=compose.onNode(target).performScrollTo().assertIsDisplayed().assertIsEnabled()
+            // Focus the actual input by touch, not a semantics-only edit which
+            // can leave the Android keyboard owning focus without an editor.
+            editor.performTouchInput{click()};editor.assertIsFocused()
+            editor.performTextReplacement(value);editor.assertTextContains(value,substring=false)
+        }
         // Test-only bounded diagnostics: no fixture text, account, token or window dump.
         // Read actual app-window/IME metadata; never change focus or dispatch an extra Back.
         fun calendarBackDiagnostic(stage:String){
@@ -5936,8 +5945,8 @@ class AuthenticatedJourneyTest {
                 click("+ Neue Veranstaltung")
                 waitForText("Titel")
                 compose.onAllNodes(hasText("Zurück",substring=false) and hasClickAction()).assertCountEquals(1)
-                field("Titel").performScrollTo().performTextInput(discarded)
-                try{awaitFocusedImeHidden()}catch(failure:AssertionError){
+                enterField("Titel",discarded)
+                try{awaitFocusedImeHidden(stableMillis=350)}catch(failure:AssertionError){
                     runCatching{captureProfile("calendar-draft-ime-failure",fullWindow=true)}
                     throw failure
                 }
@@ -5991,17 +6000,43 @@ class AuthenticatedJourneyTest {
             phase="class selection and direct publication"
             val classChoice=hasClickAction() and hasText("Klasse A",substring=true)
             compose.waitUntil(30_000){compose.onAllNodes(classChoice).fetchSemanticsNodes().size==1}
-            compose.onNode(classChoice).performScrollTo().performClick()
-            field("Titel").performScrollTo().performTextInput(title)
-            field("Text der Mitteilung").performScrollTo().performTextInput(message)
-            click("Vorschau")
+            compose.onNode(classChoice).performScrollTo().assertIsDisplayed().assertIsEnabled().performTouchInput{click()}
+            compose.onNode(classChoice).assertIsSelected()
+            phase="publication title entry"
+            enterField("Titel",title)
+            awaitFocusedImeHidden(stableMillis=350)
+            phase="publication body entry"
+            enterField("Text der Mitteilung",message)
+            awaitFocusedImeHidden(stableMillis=350)
+            field("Titel").assertTextContains(title,substring=false)
+            field("Text der Mitteilung").assertTextContains(message,substring=false)
+            phase="exact publication preview"
+            click("Vorschau",touch=true)
+            // Prove the actual immutable preview replaced the editor before
+            // looking for its publish action; do not mistake a validation
+            // error or lost input for a missing button.
+            val previewHeading=hasText("Vorschau",substring=false) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+            compose.waitUntil(30_000){compose.onAllNodes(previewHeading).fetchSemanticsNodes().size==1}
+            compose.onNode(previewHeading).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText(de.madrasty.app.ui.isolate(title),substring=false).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText(de.madrasty.app.ui.isolate(message),substring=false).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Klasse A",substring=false).performScrollTo().assertIsDisplayed()
+            field("Titel").assertDoesNotExist()
+            field("Text der Mitteilung").assertDoesNotExist()
+            awaitFocusedImeHidden(stableMillis=350)
+            phase="one exact publication action"
+            val exactPublish=hasClickAction() and hasText("Veröffentlichen",substring=false) and isEnabled()
+            compose.waitUntil(30_000){compose.onAllNodes(exactPublish).fetchSemanticsNodes().size==1}
+            compose.onNode(exactPublish).performScrollTo().assertIsDisplayed().assertIsEnabled()
+            captureProfile("calendar-direct-publication-preview-action",fullWindow=true)
+            compose.onNode(exactPublish).assertIsDisplayed().assertIsEnabled()
             assertFalse(rows(managed).any{matches(it,title)})
             compose.onNodeWithText("Speichern",substring=false).assertDoesNotExist()
             compose.onNodeWithText("Entwurf",substring=false).assertDoesNotExist()
             if(publicationPending){
                 val actor=requireNotNull(model.session).actor
                 awaitFocusedImeHidden()
-                click("Veröffentlichen")
+                click("Veröffentlichen",touch=true)
                 assertEquals("publication",InstrumentationRegistry.getArguments().getString("pendingExitGate"))
                 guardedExit("publication"){
                     val publish=compose.onNodeWithText("Veröffentlichen",substring=false)
@@ -6053,7 +6088,7 @@ class AuthenticatedJourneyTest {
                 captureProfile("admin-de-calendar-publish-rejected",fullWindow=true)
                 phase="real Calendar direct publication retry"
                 click("Veröffentlichung erneut bestätigen",touch=true)
-            }else click("Veröffentlichen")
+            }else click("Veröffentlichen",touch=true)
             phase="verify one authoritative direct event"
             waitForText("Veröffentlicht.")
             waitForText("+ Neue Veranstaltung")

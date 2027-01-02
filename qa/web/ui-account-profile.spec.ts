@@ -450,11 +450,26 @@ test("server rendered profile never offers an inert edit action before hydration
   });
   const result=await page.goto("/de/account/profile",{waitUntil:"commit"});
   expect(result?.status()).toBe(200);
-  await expect(page.locator("#school-content").getByRole("heading",{name:"Profil & Einstellungen",exact:true})).toBeVisible({timeout:30000});
+  const heading=page.locator("#school-content").getByRole("heading",{name:"Profil & Einstellungen",exact:true});
   const edit=page.getByRole("button",{name:"Bearbeiten",exact:true}).first();
+  const fallback=page.locator(".profile-route-loading [data-async-state=loading][aria-busy=true]");
   await expect.poll(()=>blocked).toBeGreaterThan(0);
-  await expect(edit).toBeDisabled();
+  // In a streamed document WebKit may keep the actual server segment hidden
+  // until the blocked Next scripts execute. Either the real profile is visible
+  // with its inert edit disabled, or the real private-free route fallback is
+  // visibly loading with no visible profile/edit/input whatsoever. A blank
+  // document, fake heading or enabled pre-hydration action cannot pass.
+  await expect.poll(async()=>{
+   if(await heading.isVisible())return await edit.count()===1&&await edit.isDisabled()?"safe-server-profile":"unsafe-server-profile";
+   if(await fallback.count()===1&&await fallback.isVisible()&&await fallback.getByRole("status").isVisible()){
+    const privateVisible=await page.locator("#school-content:visible,input:visible,textarea:visible").count();
+    return privateVisible===0&&await page.getByRole("button",{name:"Bearbeiten",exact:true}).count()===0?"safe-streaming-fallback":"unsafe-streaming-fallback";
+   }
+   return "not-ready";
+  },{timeout:30000}).toMatch(/^safe-(server-profile|streaming-fallback)$/);
   resume();
+  await expect(heading).toBeVisible({timeout:30000});
+  await expect(fallback).toHaveCount(0);
   await expect(edit).toBeEnabled({timeout:30000});
   await edit.click();
   await expect(page.locator('#school-content input[name="phone"]')).toBeVisible();
